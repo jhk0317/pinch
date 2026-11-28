@@ -20,6 +20,8 @@ public enum PresentationCommand: Equatable, Sendable {
     /// Bounce again while waiting; `sound` is set only when the user turned on sound-on-rebounce.
     case rebounce(sound: AlertKind?)
     case returnToMenuBar
+    /// A new alert while jumping is held back (screen sharing in "don't jump" mode): sound only.
+    case sound(AlertKind)
 }
 
 /// Decides when Clawd jumps, hops, rebounces and returns (spec §5.2–5.3, §5.5 snooze).
@@ -56,12 +58,12 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
     }
 
     public mutating func handle(
-        _ effects: [StoreEffect], prefs: AppPreferences, now: Date, quiet: Bool = false,
+        _ effects: [StoreEffect], prefs: AppPreferences, now: Date, quiet: Bool = false, sharing: Bool = false,
         isLookingAt: (String) -> Bool
     ) -> [PresentationCommand] {
         var added: [AttentionLine] = []
         var removed = false
-        if prefs.suppressesJump(at: now) { wasJumpSuppressed = true }
+        if prefs.stopsJump(at: now, sharing: sharing) { wasJumpSuppressed = true }
         for effect in effects {
             switch effect {
             case let .raise(id, kind, at):
@@ -82,10 +84,10 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             }
         }
         if quiet { return [] }
-        return present(added: added, removed: removed, prefs: prefs, now: now)
+        return present(added: added, removed: removed, prefs: prefs, now: now, sharing: sharing)
     }
 
-    public mutating func tick(prefs: AppPreferences, now: Date, isLookingAt: (String) -> Bool) -> [PresentationCommand] {
+    public mutating func tick(prefs: AppPreferences, now: Date, sharing: Bool = false, isLookingAt: (String) -> Bool) -> [PresentationCommand] {
         var added: [AttentionLine] = []
         let due = scheduled.filter { $0.raisedAt <= now }
         scheduled.removeAll { $0.raisedAt <= now }
@@ -98,15 +100,16 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             acknowledged.append(line.sessionID)
             return true
         }
-        var commands = present(added: added, removed: lines.count < before, prefs: prefs, now: now)
+        var commands = present(added: added, removed: lines.count < before, prefs: prefs, now: now, sharing: sharing)
 
-        let suppressed = prefs.suppressesJump(at: now)
+        let suppressed = prefs.stopsJump(at: now, sharing: sharing)
         if suppressed && isOut {
             isOut = false
             commands.append(.returnToMenuBar)
         }
         if wasJumpSuppressed && !suppressed && !lines.isEmpty && !isOut {
-            commands.append(jumpOut(sound: prefs.soundEnabled ? lines.last?.kind : nil, now: now))
+            let audible = prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing)
+            commands.append(jumpOut(sound: audible ? lines.last?.kind : nil, now: now))
         }
         wasJumpSuppressed = suppressed
 
@@ -115,7 +118,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             case .stayUntilAcknowledged:
                 if let hop = lastHop, now.timeIntervalSince(hop) >= prefs.rebounceInterval {
                     lastHop = now
-                    let replay = prefs.soundOnRebounce && prefs.soundEnabled && !prefs.isSnoozed(at: now)
+                    let replay = prefs.soundOnRebounce && prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing)
                     commands.append(.rebounce(sound: replay ? lines.last?.kind : nil))
                 }
             case .notifyOnce:
@@ -128,11 +131,11 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
         return commands
     }
 
-    public mutating func acknowledge(sessionID: String, prefs: AppPreferences, now: Date) -> [PresentationCommand] {
+    public mutating func acknowledge(sessionID: String, prefs: AppPreferences, now: Date, sharing: Bool = false) -> [PresentationCommand] {
         scheduled.removeAll { $0.sessionID == sessionID }
         acknowledged.append(sessionID)
         guard remove(sessionID) else { return [] }
-        return present(added: [], removed: true, prefs: prefs, now: now)
+        return present(added: [], removed: true, prefs: prefs, now: now, sharing: sharing)
     }
 
     // MARK: -
@@ -156,10 +159,10 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
         return lines.count < before
     }
 
-    private mutating func present(added: [AttentionLine], removed: Bool, prefs: AppPreferences, now: Date) -> [PresentationCommand] {
+    private mutating func present(added: [AttentionLine], removed: Bool, prefs: AppPreferences, now: Date, sharing: Bool) -> [PresentationCommand] {
         if !added.isEmpty {
-            if prefs.suppressesJump(at: now) { return [] }
-            let sound = (prefs.soundEnabled && !prefs.isSnoozed(at: now)) ? added.last?.kind : nil
+            let sound = (prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing)) ? added.last?.kind : nil
+            if prefs.stopsJump(at: now, sharing: sharing) { return sound.map { [.sound($0)] } ?? [] }
             if isOut {
                 lastHop = now
                 lastJump = now

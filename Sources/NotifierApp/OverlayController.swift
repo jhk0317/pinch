@@ -111,6 +111,9 @@ final class OverlayController: Presenter {
         case .returnToMenuBar:
             guard isOut else { return done() }
             returnToMenuBar(then: done)
+        case let .sound(kind):
+            play(kind)
+            done()
         }
     }
 

@@ -24,6 +24,11 @@ final class MenuBuilder: NSObject {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        if model.isQuietForSharing {
+            let quiet = NSMenuItem(title: L10n.t("menu.sharingQuiet"), action: nil, keyEquivalent: "")
+            quiet.isEnabled = false
+            menu.addItem(quiet)
+        }
         menu.addItem(snoozeItem(model.preferences, now: now))
         let settings = NSMenuItem(title: L10n.t("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self

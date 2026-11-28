@@ -16,6 +16,7 @@ struct OnboardingView: View {
             switch step {
             case 1: install
             case 2: sound
+            case 3: sharing
             default: tryIt
             }
         }
@@ -57,6 +58,19 @@ struct OnboardingView: View {
             HStack {
                 Spacer()
                 Button(L10n.t("onboarding.next")) { step = 3 }.keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private var sharing: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.t("sharing.title")).font(.headline)
+            Text(L10n.t("sharing.body")).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            SharingModePicker(model: model)
+            HStack {
+                Spacer()
+                Button(L10n.t("onboarding.next")) { step = 4 }.keyboardShortcut(.defaultAction)
             }
         }
     }

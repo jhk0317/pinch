@@ -85,3 +85,14 @@
 "onboarding.test" = "테스트 알림 보기";
 "onboarding.done" = "완료";
 "onboarding.testSession" = "테스트-세션";
+
+/* Screen sharing */
+"settings.sharing" = "화면 공유";
+"settings.sharing.enabled" = "화면을 공유·녹화·미러링하는 동안 조용히";
+"settings.sharing.mode" = "끌 것";
+"sharing.title" = "화면을 공유하거나 녹화하는 동안";
+"sharing.body" = "회의, 발표, 화면 녹화 중에는 모두 앞에 튀어나오지 않게 조용히 있을게요. 끝나면 놓친 알림을 한 번에 보여 드릴게요.";
+"sharing.mode.both" = "소리와 뛰어내리기 둘 다 (추천)";
+"sharing.mode.muteSound" = "소리만 끄기 (뛰어내리기는 그대로)";
+"sharing.mode.noJump" = "뛰어내리기만 끄기 (소리는 그대로)";
+"menu.sharingQuiet" = "화면 공유 중이라 조용히 하는 중";

@@ -248,3 +248,50 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     #expect(a.takeAcknowledged().isEmpty)
     #expect(a.hasPendingWork)
 }
+
+@Test func sharingWithBothStaysSilentAndStill() {
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), sharing: true, isLookingAt: nobody) == [])
+    #expect(a.badgeCount == 1 && !a.isOut)
+}
+
+@Test func sharingWithNoJumpOnlyPlaysTheSound() {
+    var p = prefs
+    p.sharingQuietMode = .noJump
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", .waiting, at: 100)], prefs: p, now: t(100), sharing: true, isLookingAt: nobody) == [.sound(.waiting)])
+    #expect(!a.isOut)
+}
+
+@Test func sharingWithMuteOnlyJumpsSilently() {
+    var p = prefs
+    p.sharingQuietMode = .muteSound
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), sharing: true, isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: nil)])
+}
+
+@Test func sharingStartSendsClawdBackAndSharingEndReminds() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: prefs, now: t(101), sharing: true, isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: prefs, now: t(150), sharing: true, isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(151), sharing: false, isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: .done)])
+}
+
+@Test func sharingIgnoredWhenTheFeatureIsOff() {
+    var p = prefs
+    p.quietWhileSharing = false
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), sharing: true, isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: .done)])
+}
+
+@Test func snoozeJumpOnlyStillPlaysNothing() {
+    var p = prefs
+    p.snoozeMode = .soundAndJump
+    p.snoozeUntil = t(1000)
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody) == [])
+}

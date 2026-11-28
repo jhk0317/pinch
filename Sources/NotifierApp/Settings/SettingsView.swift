@@ -98,6 +98,20 @@ struct SoundPicker: View {
     }
 }
 
+/// Mute only / don't jump only / both, for screen sharing (spec addition, 2026-11-29).
+struct SharingModePicker: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        Picker(L10n.t("settings.sharing.mode"), selection: model.binding(\.sharingQuietMode)) {
+            Text(L10n.t("sharing.mode.both")).tag(SharingQuietMode.both)
+            Text(L10n.t("sharing.mode.muteSound")).tag(SharingQuietMode.muteSound)
+            Text(L10n.t("sharing.mode.noJump")).tag(SharingQuietMode.noJump)
+        }
+        .pickerStyle(.radioGroup)
+    }
+}
+
 struct SettingsView: View {
     @Bindable var model: SettingsViewModel
 
@@ -119,6 +133,10 @@ struct SettingsView: View {
                 Toggle(L10n.t("settings.sound.enabled"), isOn: model.binding(\.soundEnabled))
                 Slider(value: model.binding(\.volume), in: 0...1) { Text(L10n.t("settings.volume")) }
                 SoundPicker(model: model)
+            }
+            Section(L10n.t("settings.sharing")) {
+                Toggle(L10n.t("settings.sharing.enabled"), isOn: model.binding(\.quietWhileSharing))
+                SharingModePicker(model: model).disabled(!model.preferences.value.quietWhileSharing)
             }
             Section(L10n.t("settings.general")) {
                 Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))

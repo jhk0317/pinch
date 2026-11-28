@@ -13,6 +13,13 @@ public enum SnoozeMode: String, Codable, Sendable {
     case soundAndJump
 }
 
+/// What to hold back while the screen is shared, recorded or mirrored.
+public enum SharingQuietMode: String, Codable, Sendable, CaseIterable {
+    case muteSound
+    case noJump
+    case both
+}
+
 /// User settings (spec §5.7). Every key is optional when decoding, so older or partial
 /// stored values fall back to the defaults below.
 public struct AppPreferences: Codable, Equatable, Sendable {
@@ -29,6 +36,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var onboardingDone = false
     public var snoozeMode: SnoozeMode?
     public var snoozeUntil: Date?
+    /// Stay quiet while the screen is shared, recorded or mirrored (on by default).
+    public var quietWhileSharing = true
+    public var sharingQuietMode: SharingQuietMode = .both
 
     public init() {}
 
@@ -47,6 +57,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
         snoozeMode = try c.decodeIfPresent(SnoozeMode.self, forKey: .snoozeMode)
         snoozeUntil = try c.decodeIfPresent(Date.self, forKey: .snoozeUntil)
+        quietWhileSharing = try c.decodeIfPresent(Bool.self, forKey: .quietWhileSharing) ?? d.quietWhileSharing
+        sharingQuietMode = try c.decodeIfPresent(SharingQuietMode.self, forKey: .sharingQuietMode) ?? d.sharingQuietMode
     }
 
     public func isSnoozed(at now: Date) -> Bool {
@@ -56,5 +68,17 @@ public struct AppPreferences: Codable, Equatable, Sendable {
 
     public func suppressesJump(at now: Date) -> Bool {
         isSnoozed(at: now) && snoozeMode == .soundAndJump
+    }
+
+    /// Sound is held back by any snooze, or by screen sharing unless the mode is `.noJump`.
+    public func mutesSound(at now: Date, sharing: Bool) -> Bool {
+        if isSnoozed(at: now) { return true }
+        return sharing && quietWhileSharing && sharingQuietMode != .noJump
+    }
+
+    /// Jumping is held back by a sound-and-jump snooze, or by screen sharing unless the mode is `.muteSound`.
+    public func stopsJump(at now: Date, sharing: Bool) -> Bool {
+        if suppressesJump(at: now) { return true }
+        return sharing && quietWhileSharing && sharingQuietMode != .muteSound
     }
 }

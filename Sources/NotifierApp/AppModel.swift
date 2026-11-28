@@ -37,6 +37,8 @@ final class AppModel {
     /// What the user is looking at, refreshed at most once per drain or tick.
     private var focus = FocusSnapshot(frontmostBundleID: nil, itermCurrentSessionUUID: nil, terminalSelectedTTY: nil, userIdleSeconds: 0)
     private let focusReader = FocusReader()
+    /// The screen is shared, recorded or mirrored (checked every tick).
+    private(set) var sharing = false
 
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
@@ -101,7 +103,7 @@ final class AppModel {
         var commands: [PresentationCommand] = []
         for event in events {
             let effects = store.apply(event, waitingGrace: preferences.waitingGrace)
-            commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, isLookingAt: lookingAt)
+            commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, sharing: sharing, isLookingAt: lookingAt)
         }
         commands += settleAcknowledged(now: Date())
         let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(store.displayName(for: $0.id))" }
@@ -112,14 +114,15 @@ final class AppModel {
     private func tick() {
         let now = Date()
         var commands: [PresentationCommand] = []
+        sharing = ScreenShareDetector.isActive
         focus = focusReader.read(needTerminalState: attention.hasPendingWork)
         let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
         if fullPass {
             lastPrune = now
-            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, isLookingAt: lookingAt)
+            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         }
-        commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, isLookingAt: lookingAt)
-        commands += attention.tick(prefs: preferences, now: now, isLookingAt: lookingAt)
+        commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+        commands += attention.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += settleAcknowledged(now: now)
         if let until = preferences.snoozeUntil, now >= until {
             preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
@@ -155,7 +158,7 @@ final class AppModel {
     private func settleAcknowledged(now: Date) -> [PresentationCommand] {
         var commands: [PresentationCommand] = []
         for id in attention.takeAcknowledged() {
-            commands += attention.handle(store.acknowledge(id, now: now), prefs: preferences, now: now, isLookingAt: lookingAt)
+            commands += attention.handle(store.acknowledge(id, now: now), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         }
         return commands
     }
@@ -170,7 +173,7 @@ final class AppModel {
         if sessionID == Self.testSessionID {
             _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
         }
-        var commands = attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date())
+        var commands = attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date(), sharing: sharing)
         commands += settleAcknowledged(now: Date())
         present(commands)
     }
@@ -179,17 +182,17 @@ final class AppModel {
     func injectTestAlert(name: String) {
         let event = HookEvent(ts: Date().timeIntervalSince1970, event: "Stop", sessionID: Self.testSessionID,
                               cwd: "/" + name, backgroundTaskCount: 0, sessionCronCount: 0, origin: Origin(entrypoint: "cli"))
-        present(attention.handle(store.apply(event, waitingGrace: 0), prefs: preferences, now: Date(), isLookingAt: { _ in false }))
+        present(attention.handle(store.apply(event, waitingGrace: 0), prefs: preferences, now: Date(), sharing: sharing, isLookingAt: { _ in false }))
     }
 
     func snooze(_ mode: SnoozeMode, until: Date) {
         preferencesStore.update { $0.snoozeMode = mode; $0.snoozeUntil = until }
-        present(attention.tick(prefs: preferences, now: Date(), isLookingAt: lookingAt))
+        present(attention.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt))
     }
 
     func endSnooze() {
         preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
-        present(attention.tick(prefs: preferences, now: Date(), isLookingAt: lookingAt))
+        present(attention.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt))
     }
 
     func openSettings() {
@@ -207,12 +210,15 @@ final class AppModel {
 
     func refreshUI() {
         let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
-        statusItem?.update(working: working, badge: attention.badgeCount, sleeping: preferences.suppressesJump(at: Date()))
+        statusItem?.update(working: working, badge: attention.badgeCount, sleeping: preferences.stopsJump(at: Date(), sharing: sharing))
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
 
     func displayName(for id: String) -> String { store.displayName(for: id) }
+
+    /// Shown in the menu so the quiet isn't a mystery.
+    var isQuietForSharing: Bool { sharing && preferences.quietWhileSharing }
 
     func setStatusItemHidden(_ hidden: Bool) { statusItem?.setHiddenForJump(hidden) }
 

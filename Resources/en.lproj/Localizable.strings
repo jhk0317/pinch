@@ -85,3 +85,14 @@
 "onboarding.test" = "Show a test alert";
 "onboarding.done" = "Done";
 "onboarding.testSession" = "test-session";
+
+/* Screen sharing */
+"settings.sharing" = "Screen sharing";
+"settings.sharing.enabled" = "Keep quiet while the screen is shared, recorded or mirrored";
+"settings.sharing.mode" = "Hold back";
+"sharing.title" = "While your screen is shared or recorded";
+"sharing.body" = "In meetings, presentations and screen recordings I keep quiet so I don't pop up in front of everyone. When it ends, I show you anything you missed.";
+"sharing.mode.both" = "Sound and jumping (recommended)";
+"sharing.mode.muteSound" = "Sound only (still jump)";
+"sharing.mode.noJump" = "Jumping only (still play the sound)";
+"menu.sharingQuiet" = "Quiet: your screen is being shared";

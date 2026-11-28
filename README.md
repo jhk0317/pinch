@@ -22,6 +22,11 @@ lose time to a session that finished ten minutes ago.
 - **Quiet when you're already there**: no alert for the iTerm2/Terminal tab you are looking at.
 - **Not alerted**: `claude -p` / SDK runs, subagents, turns that end with background tasks still
   running, and `/loop` cycles.
+- **Quiet during meetings**: while your screen is shared, recorded or mirrored, Pinch holds back
+  the sound, the jumping, or both (you choose during setup; default: both). When sharing ends, it
+  shows anything you missed. Detection uses SkyLight's `CGSIsScreenWatcherPresent`, a private
+  function looked up at runtime: macOS has no public API for this. Focus mode can't be read without
+  an entitlement Apple doesn't give to apps outside the App Store.
 - **Snooze** from the menu: mute sounds for an hour, or mute sounds and jumps for 30 min, 1 h or
   until tomorrow morning.
 - **10 sounds** (keyboard thock, marble, clicky, typewriter, 8-bit, babble, kalimba, water drop,
