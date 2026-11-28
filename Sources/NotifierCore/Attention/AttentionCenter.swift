@@ -1,0 +1,162 @@
+import Foundation
+
+/// One bubble line: an unacknowledged session that finished or waits for input.
+public struct AttentionLine: Codable, Equatable, Sendable {
+    public var sessionID: String
+    public var kind: AlertKind
+    public var raisedAt: Date
+
+    public init(sessionID: String, kind: AlertKind, raisedAt: Date) {
+        self.sessionID = sessionID
+        self.kind = kind
+        self.raisedAt = raisedAt
+    }
+}
+
+/// What the overlay should do. `lines` are the visible ones; `overflow` is the `+N` count.
+public enum PresentationCommand: Equatable, Sendable {
+    case jumpOut(lines: [AttentionLine], overflow: Int, sound: AlertKind?)
+    case update(lines: [AttentionLine], overflow: Int, hop: Bool, sound: AlertKind?)
+    case rebounce
+    case returnToMenuBar
+}
+
+/// Decides when Clawd jumps, hops, rebounces and returns (spec §5.2–5.3, §5.5 snooze).
+/// Pure: time and focus are passed in.
+public struct AttentionCenter: Codable, Equatable, Sendable {
+    public static let maxVisibleLines = 5
+
+    public private(set) var lines: [AttentionLine] = []
+    /// Raises whose time has not come yet (waiting grace). `raisedAt` is the due time.
+    private(set) var scheduled: [AttentionLine] = []
+    // Overlay state: never persisted, so a relaunch starts with Clawd in the menu bar.
+    public private(set) var isOut = false
+    private var lastHop: Date?
+    private var lastJump: Date?
+    private var wasJumpSuppressed = false
+
+    enum CodingKeys: String, CodingKey { case lines, scheduled }
+
+    public init() {}
+
+    public var visibleLines: [AttentionLine] { Array(lines.suffix(Self.maxVisibleLines)) }
+    public var overflow: Int { max(0, lines.count - Self.maxVisibleLines) }
+    public var newestLine: AttentionLine? { lines.last }
+    public var badgeCount: Int { lines.count }
+
+    public mutating func handle(
+        _ effects: [StoreEffect], prefs: AppPreferences, now: Date, quiet: Bool = false,
+        isLookingAt: (String) -> Bool
+    ) -> [PresentationCommand] {
+        var added: [AttentionLine] = []
+        var removed = false
+        if prefs.suppressesJump(at: now) { wasJumpSuppressed = true }
+        for effect in effects {
+            switch effect {
+            case let .raise(id, kind, at):
+                scheduled.removeAll { $0.sessionID == id }
+                if at > now {
+                    scheduled.append(AttentionLine(sessionID: id, kind: kind, raisedAt: at))
+                } else if let line = admit(id, kind, at, isLookingAt) {
+                    added.removeAll { $0.sessionID == id }
+                    added.append(line)
+                }
+            case let .retract(id):
+                scheduled.removeAll { $0.sessionID == id }
+                if remove(id) {
+                    removed = true
+                    added.removeAll { $0.sessionID == id }
+                }
+            }
+        }
+        if quiet { return [] }
+        return present(added: added, removed: removed, prefs: prefs, now: now)
+    }
+
+    public mutating func tick(prefs: AppPreferences, now: Date, isLookingAt: (String) -> Bool) -> [PresentationCommand] {
+        var added: [AttentionLine] = []
+        let due = scheduled.filter { $0.raisedAt <= now }
+        scheduled.removeAll { $0.raisedAt <= now }
+        for item in due {
+            if let line = admit(item.sessionID, item.kind, item.raisedAt, isLookingAt) { added.append(line) }
+        }
+        let before = lines.count
+        lines.removeAll { line in !added.contains(line) && isLookingAt(line.sessionID) }
+        var commands = present(added: added, removed: lines.count < before, prefs: prefs, now: now)
+
+        let suppressed = prefs.suppressesJump(at: now)
+        if suppressed && isOut {
+            isOut = false
+            commands.append(.returnToMenuBar)
+        }
+        if wasJumpSuppressed && !suppressed && !lines.isEmpty && !isOut {
+            commands.append(jumpOut(sound: prefs.soundEnabled ? lines.last?.kind : nil, now: now))
+        }
+        wasJumpSuppressed = suppressed
+
+        if isOut && commands.isEmpty {
+            switch prefs.alertMode {
+            case .stayUntilAcknowledged:
+                if let hop = lastHop, now.timeIntervalSince(hop) >= prefs.rebounceInterval {
+                    lastHop = now
+                    commands.append(.rebounce)
+                }
+            case .notifyOnce:
+                if let jump = lastJump, now.timeIntervalSince(jump) >= prefs.notifyOnceHold {
+                    isOut = false
+                    commands.append(.returnToMenuBar)
+                }
+            }
+        }
+        return commands
+    }
+
+    public mutating func acknowledge(sessionID: String, prefs: AppPreferences, now: Date) -> [PresentationCommand] {
+        scheduled.removeAll { $0.sessionID == sessionID }
+        guard remove(sessionID) else { return [] }
+        return present(added: [], removed: true, prefs: prefs, now: now)
+    }
+
+    // MARK: -
+
+    /// Adds (or replaces) the line for a session unless the user is already looking at it.
+    private mutating func admit(_ id: String, _ kind: AlertKind, _ at: Date, _ isLookingAt: (String) -> Bool) -> AttentionLine? {
+        guard !isLookingAt(id) else { return nil }
+        lines.removeAll { $0.sessionID == id }
+        let line = AttentionLine(sessionID: id, kind: kind, raisedAt: at)
+        lines.append(line)
+        return line
+    }
+
+    private mutating func remove(_ id: String) -> Bool {
+        let before = lines.count
+        lines.removeAll { $0.sessionID == id }
+        return lines.count < before
+    }
+
+    private mutating func present(added: [AttentionLine], removed: Bool, prefs: AppPreferences, now: Date) -> [PresentationCommand] {
+        if !added.isEmpty {
+            if prefs.suppressesJump(at: now) { return [] }
+            let sound = (prefs.soundEnabled && !prefs.isSnoozed(at: now)) ? added.last?.kind : nil
+            if isOut {
+                lastHop = now
+                lastJump = now
+                return [.update(lines: visibleLines, overflow: overflow, hop: true, sound: sound)]
+            }
+            return [jumpOut(sound: sound, now: now)]
+        }
+        guard removed, isOut else { return [] }
+        if lines.isEmpty {
+            isOut = false
+            return [.returnToMenuBar]
+        }
+        return [.update(lines: visibleLines, overflow: overflow, hop: false, sound: nil)]
+    }
+
+    private mutating func jumpOut(sound: AlertKind?, now: Date) -> PresentationCommand {
+        isOut = true
+        lastHop = now
+        lastJump = now
+        return .jumpOut(lines: visibleLines, overflow: overflow, sound: sound)
+    }
+}

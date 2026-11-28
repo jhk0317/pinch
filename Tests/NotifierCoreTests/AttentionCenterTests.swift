@@ -1,0 +1,204 @@
+import Foundation
+import Testing
+@testable import NotifierCore
+
+private func t(_ s: Double) -> Date { Date(timeIntervalSince1970: s) }
+private let nobody: @Sendable (String) -> Bool = { _ in false }
+private let prefs = AppPreferences()
+
+private func raise(_ id: String, _ kind: AlertKind = .done, at: Double) -> StoreEffect {
+    .raise(sessionID: id, kind: kind, at: t(at))
+}
+private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> AttentionLine {
+    AttentionLine(sessionID: id, kind: kind, raisedAt: t(at))
+}
+
+@Test func doneRaiseJumpsOutWithSound() {
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: .done)])
+    #expect(a.isOut && a.badgeCount == 1 && a.newestLine?.sessionID == "s1")
+}
+
+@Test func raiseWhileLookingIsDropped() {
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: { $0 == "s1" }) == [])
+    #expect(a.lines.isEmpty && !a.isOut)
+}
+
+@Test func waitingGraceHoldsUntilDue() {
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", .waiting, at: 105)], prefs: prefs, now: t(100), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(104), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(105), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", .waiting, at: 105)], overflow: 0, sound: .waiting)])
+}
+
+@Test func approvalWithinGraceNeverAlerts() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", .waiting, at: 105)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.handle([.retract(sessionID: "s1")], prefs: prefs, now: t(102), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(110), isLookingAt: nobody) == [])
+    #expect(a.lines.isEmpty)
+}
+
+@Test func dueRaiseWhileLookingIsDropped() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", .waiting, at: 105)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: prefs, now: t(106), isLookingAt: { _ in true }) == [])
+    #expect(a.lines.isEmpty)
+}
+
+@Test func secondLineWhileOutHops() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.handle([raise("s2", .waiting, at: 101)], prefs: prefs, now: t(101), isLookingAt: nobody)
+            == [.update(lines: [line("s1", at: 100), line("s2", .waiting, at: 101)], overflow: 0, hop: true, sound: .waiting)])
+}
+
+@Test func newerRaiseReplacesLine() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", .waiting, at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    _ = a.handle([raise("s1", .done, at: 101)], prefs: prefs, now: t(101), isLookingAt: nobody)
+    #expect(a.lines == [line("s1", .done, at: 101)])
+}
+
+@Test func acknowledgeLastLineReturns() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.acknowledge(sessionID: "s1", prefs: prefs, now: t(102)) == [.returnToMenuBar])
+    #expect(!a.isOut && a.badgeCount == 0)
+}
+
+@Test func retractOneOfTwoUpdatesWithoutHop() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100), raise("s2", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.handle([.retract(sessionID: "s1")], prefs: prefs, now: t(101), isLookingAt: nobody)
+            == [.update(lines: [line("s2", at: 100)], overflow: 0, hop: false, sound: nil)])
+}
+
+@Test func retractUnknownIsNoOp() {
+    var a = AttentionCenter()
+    #expect(a.handle([.retract(sessionID: "nope")], prefs: prefs, now: t(100), isLookingAt: nobody) == [])
+}
+
+@Test func rebouncesSilentlyEveryInterval() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: prefs, now: t(119), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(120), isLookingAt: nobody) == [.rebounce])
+    #expect(a.tick(prefs: prefs, now: t(130), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: prefs, now: t(140), isLookingAt: nobody) == [.rebounce])
+}
+
+@Test func notifyOnceReturnsButKeepsBadge() {
+    var p = prefs
+    p.alertMode = .notifyOnce
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: p, now: t(103), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: p, now: t(103.5), isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(!a.isOut && a.badgeCount == 1)
+    #expect(a.tick(prefs: p, now: t(200), isLookingAt: nobody) == [])
+}
+
+@Test func focusAutoAcknowledges() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100), raise("s2", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: prefs, now: t(101), isLookingAt: { $0 == "s1" })
+            == [.update(lines: [line("s2", at: 100)], overflow: 0, hop: false, sound: nil)])
+    #expect(a.tick(prefs: prefs, now: t(102), isLookingAt: { $0 == "s2" }) == [.returnToMenuBar])
+}
+
+@Test func soundDisabledMeansNoSound() {
+    var p = prefs
+    p.soundEnabled = false
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: nil)])
+}
+
+@Test func snoozeSoundOnlyJumpsSilently() {
+    var p = prefs
+    p.snoozeMode = .soundOnly
+    p.snoozeUntil = t(1000)
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: nil)])
+}
+
+@Test func snoozeSoundAndJumpAccumulatesThenRemindsOnce() {
+    var p = prefs
+    p.snoozeMode = .soundAndJump
+    p.snoozeUntil = t(1000)
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody) == [])
+    #expect(a.handle([raise("s2", at: 200)], prefs: p, now: t(200), isLookingAt: nobody) == [])
+    #expect(a.badgeCount == 2 && !a.isOut)
+    #expect(a.tick(prefs: p, now: t(999), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: p, now: t(1000), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100), line("s2", at: 200)], overflow: 0, sound: .done)])
+    #expect(a.tick(prefs: p, now: t(1001), isLookingAt: nobody) == [])
+}
+
+@Test func endingSnoozeEarlyAlsoReminds() {
+    var p = prefs
+    p.snoozeMode = .soundAndJump
+    p.snoozeUntil = t(1000)
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
+    p.snoozeMode = nil
+    p.snoozeUntil = nil
+    #expect(a.tick(prefs: p, now: t(300), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: .done)])
+}
+
+@Test func snoozeStartedWhileOutReturns() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    var p = prefs
+    p.snoozeMode = .soundAndJump
+    p.snoozeUntil = t(1000)
+    #expect(a.tick(prefs: p, now: t(101), isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: p, now: t(150), isLookingAt: nobody) == [])
+    #expect(a.badgeCount == 1)
+}
+
+@Test func quietCatchUpAddsLinesWithoutCommands() {
+    var a = AttentionCenter()
+    #expect(a.handle([raise("s1", at: 10), raise("s2", at: 20)], prefs: prefs, now: t(500), quiet: true, isLookingAt: nobody) == [])
+    #expect(a.badgeCount == 2 && !a.isOut)
+    #expect(a.tick(prefs: prefs, now: t(600), isLookingAt: nobody) == [])
+}
+
+@Test func overflowShowsNewestFive() {
+    var a = AttentionCenter()
+    let effects = (1...7).map { raise("s\($0)", at: Double($0)) }
+    _ = a.handle(effects, prefs: prefs, now: t(10), isLookingAt: nobody)
+    #expect(a.visibleLines.map(\.sessionID) == ["s3", "s4", "s5", "s6", "s7"])
+    #expect(a.overflow == 2 && a.badgeCount == 7)
+}
+
+@Test func snapshotRoundTripsWithoutOverlayState() throws {
+    var store = SessionStore()
+    _ = store.apply(HookEvent(ts: 1, event: "Stop", sessionID: "s1", cwd: "/a", origin: Origin(entrypoint: "cli")), waitingGrace: 5)
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 1), raise("s2", .waiting, at: 50)], prefs: prefs, now: t(2), isLookingAt: nobody)
+    #expect(a.isOut)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("snap-\(UUID().uuidString).json")
+    try Snapshot(store: store, attention: a).save(to: url)
+    let loaded = try #require(Snapshot.load(from: url))
+    #expect(loaded.store == store)
+    #expect(loaded.attention.lines == a.lines)
+    #expect(!loaded.attention.isOut)
+    var restored = loaded.attention
+    #expect(restored.tick(prefs: prefs, now: t(50), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 1), line("s2", .waiting, at: 50)], overflow: 0, sound: .waiting)])
+}
+
+@Test func snapshotGarbageIsNil() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("snap-\(UUID().uuidString).json")
+    try Data("garbage".utf8).write(to: url)
+    #expect(Snapshot.load(from: url) == nil)
+    #expect(Snapshot.load(from: url.appendingPathExtension("missing")) == nil)
+}
