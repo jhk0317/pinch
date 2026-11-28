@@ -12,6 +12,11 @@ final class MenuBuilder: NSObject {
         let now = Date()
         model.checkHealth()
         menu.addItem(healthItem(model, now: now))
+        if model.attention.badgeCount > 0 {
+            let shortcut = model.preferences.hotKey.label
+            let title = L10n.t("menu.jumpNewest") + (shortcut.isEmpty ? "" : "   " + shortcut)
+            menu.addItem(action(title, #selector(jumpNewest)))
+        }
         if model.attention.badgeCount > 1 {
             menu.addItem(action(L10n.t("menu.dismissAll"), #selector(dismissAll)))
         }
@@ -155,6 +160,7 @@ final class MenuBuilder: NSObject {
     @objc private func snoozeJumpMorning() { model?.snooze(.soundAndJump, until: Self.nextMorning(after: Date())) }
     @objc private func endSnooze() { model?.endSnooze() }
     @objc private func dismissAll() { model?.acknowledgeAll() }
+    @objc private func jumpNewest() { model?.jumpToNewest() }
     @objc private func openSettings() { model?.openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

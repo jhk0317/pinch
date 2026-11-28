@@ -52,20 +52,25 @@ final class BubbleView: NSView {
         }
         let height = y - Self.rowSpacing + Self.padding.bottom
         setFrameSize(NSSize(width: width + Self.padding.left + Self.padding.right, height: height))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(rows.map(\.text.string).joined(separator: ", "))
         needsDisplay = true
     }
 
     static func text(for line: AttentionLine, name: String) -> NSAttributedString {
         let done = line.kind == .done
+        let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.11, alpha: 1)]
+        // A format per language ("%@ 끝났어요!", "%@ is done!") keeps each language's word order.
+        let parts = BubbleText.parts(format: L10n.t(done ? "bubble.done" : "bubble.waiting"))
         let text = NSMutableAttributedString(string: done ? "✓ " : "? ", attributes: [
             .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: done ? doneColor : waitColor,
         ])
+        text.append(NSAttributedString(string: parts.prefix, attributes: plain))
         text.append(NSAttributedString(string: name, attributes: [
             .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold), .foregroundColor: NSColor(white: 0.11, alpha: 1),
         ]))
-        text.append(NSAttributedString(string: " " + L10n.t(done ? "bubble.done" : "bubble.waiting"), attributes: [
-            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.11, alpha: 1),
-        ]))
+        text.append(NSAttributedString(string: parts.suffix, attributes: plain))
         return text
     }
 

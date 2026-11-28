@@ -45,6 +45,10 @@ final class AppModel {
     private let windows = WindowPresenter()
     private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, health: health, app: self)
     let health = HealthMonitor()
+    private let hotKey = GlobalHotKey()
+    private var registeredHotKey: HotKeyChoice?
+    /// False when macOS refused the chosen shortcut (shown in Settings).
+    private(set) var hotKeyAvailable = true
     private var lastHealthCheck = Date.distantPast
     static let healthCheckInterval: TimeInterval = 60
     private let menu = MenuBuilder()
@@ -83,7 +87,12 @@ final class AppModel {
             debugLog.error("could not load skin at \(skinURL.path, privacy: .public)")
         }
         menu.model = self
-        preferencesStore.onChange = { [weak self] in self?.refreshUI() }
+        preferencesStore.onChange = { [weak self] in
+            self?.applyHotKey()
+            self?.refreshUI()
+        }
+        hotKey.onPress = { [weak self] in self?.jumpToNewest() }
+        applyHotKey()
         do { try hooks.refreshHelper() } catch {
             debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
         }
@@ -226,6 +235,9 @@ final class AppModel {
 
     func refreshUI() {
         let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
+        statusItem?.setAccessibilityLabel(attention.badgeCount > 0
+            ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
+            : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName))
         statusItem?.update(working: working, badge: attention.badgeCount,
                            sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
                            warning: preferences.onboardingDone && !health.isHealthy)
@@ -242,6 +254,20 @@ final class AppModel {
         lastHealthCheck = Date()
         health.check(hooks)
         refreshUI()
+    }
+
+    private func applyHotKey() {
+        guard registeredHotKey != preferences.hotKey else { return }
+        registeredHotKey = preferences.hotKey
+        hotKeyAvailable = hotKey.register(preferences.hotKey)
+        debugLog.info("hotkey \(self.preferences.hotKey.rawValue, privacy: .public) registered=\(self.hotKeyAvailable, privacy: .public)")
+    }
+
+    /// The shortcut: go to the newest session waiting for you. It is acknowledged on arrival, so
+    /// pressing again goes to the next one.
+    func jumpToNewest() {
+        guard let line = attention.newestLine else { return }
+        activate(sessionID: line.sessionID)
     }
 
     /// "Dismiss all": acknowledge every waiting line at once.

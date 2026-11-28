@@ -23,8 +23,8 @@
 "menu.quit" = "Quit";
 
 /* Bubble */
-"bubble.done" = "is done!";
-"bubble.waiting" = "needs approval";
+"bubble.done" = "%@ is done!";
+"bubble.waiting" = "%@ needs approval";
 "bubble.more" = "+%d more";
 
 /* Sounds */
@@ -122,3 +122,14 @@
 "onboarding.signal.received" = "Got a signal from Claude Code. Everything works!";
 "onboarding.signal.hint" = "Still nothing. Start a new Claude Code session; if Claude Code uses another settings file (CLAUDE_CONFIG_DIR), pick it in Settings.";
 "onboarding.signal.skipped" = "The hooks weren't installed, so I can't hear Claude Code yet. You can install them later in Settings.";
+
+/* Shortcut and accessibility */
+"menu.jumpNewest" = "Go to the newest";
+"settings.shortcut" = "Shortcut";
+"settings.shortcut.jump" = "Go to the newest waiting session";
+"settings.shortcut.off" = "Off";
+"settings.shortcut.inputSourceNote" = "macOS uses ⌃⌥Space to switch input sources by default; turn that off in Keyboard Shortcuts if you pick it here.";
+"settings.shortcut.taken" = "Another app already uses this shortcut. Pick a different one.";
+"a11y.statusPending" = "%1$@: %2$d sessions need you";
+"a11y.statusIdle" = "%@: nothing waiting";
+"a11y.statusBroken" = "%@: Claude Code hooks need attention";

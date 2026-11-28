@@ -23,8 +23,8 @@
 "menu.quit" = "종료";
 
 /* Bubble */
-"bubble.done" = "끝났어요!";
-"bubble.waiting" = "승인 기다려요";
+"bubble.done" = "%@ 끝났어요!";
+"bubble.waiting" = "%@ 승인 기다려요";
 "bubble.more" = "+%d개 더";
 
 /* Sounds */
@@ -122,3 +122,14 @@
 "onboarding.signal.received" = "Claude Code에서 신호를 받았어요. 모두 잘 동작해요!";
 "onboarding.signal.hint" = "아직 신호가 없어요. Claude Code 세션을 새로 열어 보세요. Claude Code가 다른 설정 파일(CLAUDE_CONFIG_DIR)을 쓴다면 설정에서 골라 주세요.";
 "onboarding.signal.skipped" = "hook을 설치하지 않아서 아직 Claude Code 소리를 들을 수 없어요. 나중에 설정에서 설치할 수 있어요.";
+
+/* Shortcut and accessibility */
+"menu.jumpNewest" = "가장 최근 세션으로 가기";
+"settings.shortcut" = "단축키";
+"settings.shortcut.jump" = "기다리는 가장 최근 세션으로 가기";
+"settings.shortcut.off" = "끄기";
+"settings.shortcut.inputSourceNote" = "macOS는 기본으로 ⌃⌥Space를 입력 소스 전환에 써요. 이걸 고르려면 키보드 단축키 설정에서 그쪽을 꺼 주세요.";
+"settings.shortcut.taken" = "다른 앱이 이미 이 단축키를 쓰고 있어요. 다른 걸 골라 주세요.";
+"a11y.statusPending" = "%1$@: 확인할 세션 %2$d개";
+"a11y.statusIdle" = "%@: 기다리는 세션 없음";
+"a11y.statusBroken" = "%@: Claude Code hook 확인이 필요해요";

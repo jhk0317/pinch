@@ -201,6 +201,19 @@ struct SettingsView: View {
                 Toggle(L10n.t("settings.sharing.enabled"), isOn: model.binding(\.quietWhileSharing))
                 SharingModePicker(model: model).disabled(!model.preferences.value.quietWhileSharing)
             }
+            Section(L10n.t("settings.shortcut")) {
+                Picker(L10n.t("settings.shortcut.jump"), selection: model.binding(\.hotKey)) {
+                    ForEach(HotKeyChoice.allCases, id: \.self) { choice in
+                        Text(choice == .off ? L10n.t("settings.shortcut.off") : choice.label).tag(choice)
+                    }
+                }
+                if model.preferences.value.hotKey == .controlOptionSpace {
+                    Text(L10n.t("settings.shortcut.inputSourceNote")).font(.caption).foregroundStyle(.secondary)
+                }
+                if model.app?.hotKeyAvailable == false {
+                    Label(L10n.t("settings.shortcut.taken"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            }
             Section(L10n.t("settings.general")) {
                 Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
             }

@@ -41,6 +41,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var sharingQuietMode: SharingQuietMode = .both
     /// Claude Code settings file to install into, when it isn't `~/.claude/settings.json` (CLAUDE_CONFIG_DIR).
     public var claudeSettingsPath: String?
+    /// Global shortcut to the newest session waiting for you.
+    public var hotKey: HotKeyChoice = .controlOptionJ
 
     public init() {}
 
@@ -62,6 +64,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         quietWhileSharing = try c.decodeIfPresent(Bool.self, forKey: .quietWhileSharing) ?? d.quietWhileSharing
         sharingQuietMode = try c.decodeIfPresent(SharingQuietMode.self, forKey: .sharingQuietMode) ?? d.sharingQuietMode
         claudeSettingsPath = try c.decodeIfPresent(String.self, forKey: .claudeSettingsPath)
+        hotKey = try c.decodeIfPresent(HotKeyChoice.self, forKey: .hotKey) ?? d.hotKey
     }
 
     public func isSnoozed(at now: Date) -> Bool {

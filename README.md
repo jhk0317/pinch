@@ -31,6 +31,8 @@ lose time to a session that finished ten minutes ago.
   shows anything you missed. Detection uses SkyLight's `CGSIsScreenWatcherPresent`, a private
   function looked up at runtime: macOS has no public API for this. Focus mode can't be read without
   an entitlement Apple doesn't give to apps outside the App Store.
+- **Keyboard**: ⌃⌥J (configurable) jumps to the newest session waiting for you. Press it again
+  for the next one. *Dismiss all* clears every alert.
 - **Snooze** from the menu: mute sounds for an hour, or mute sounds and jumps for 30 min, 1 h or
   until tomorrow morning.
 - **10 sounds** (keyboard thock, marble, clicky, typewriter, 8-bit, babble, kalimba, water drop,
@@ -83,6 +85,9 @@ Pinch adds one entry per event to `~/.claude/settings.json` for these events: `S
 - **Removal is clean.** Settings → *Remove* takes out exactly the entries Pinch added. Remove the hooks before deleting the app. If you forget, the helper stops writing once 2,000 unread events have piled up.
 - **Nothing leaves your Mac.** No network access, no analytics. The app reads only the hook
   events, plus the tail of a session transcript to notice Esc and permission denials.
+  It keeps the first 200 characters of each session's last prompt in
+  `~/Library/Application Support/Pinch/state.json`, so the menu can tell sessions in the same folder
+  apart.
 
 The spool format is documented in [docs/event-schema.md](docs/event-schema.md). What each Claude
 Code client actually sends is recorded in [docs/verification.md](docs/verification.md).

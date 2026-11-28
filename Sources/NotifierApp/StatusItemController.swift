@@ -59,6 +59,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         redraw()
     }
 
+    func setAccessibilityLabel(_ label: String) {
+        guard item.button?.accessibilityLabel() != label else { return }
+        item.button?.setAccessibilityLabel(label)
+        item.button?.toolTip = label
+    }
+
     func setScreensAsleep(_ asleep: Bool) {
         screensAsleep = asleep
         updateTimer()
