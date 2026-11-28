@@ -1,4 +1,6 @@
-# Pinch (working title)
+<img src="docs/icon-preview.png" width="96" alt="Pinch icon">
+
+# Pinch
 
 A macOS menu-bar companion for [Claude Code](https://code.claude.com). Clawd lives in your menu bar
 and types while your sessions work. When a session finishes or waits for your approval, Clawd jumps
@@ -40,11 +42,20 @@ lose time to a session that finished ten minutes ago.
 | Claude desktop app (Code tab) | the app |
 | anything else | the app |
 
-## Requirements
+## Install
 
-macOS 14 or later, Claude Code, and Xcode 16+ (or the Swift 6 toolchain) to build.
+1. Download the latest `Pinch-x.y.z.dmg` from
+   [Releases](https://github.com/jhk0317/pinch/releases). It is signed and notarized.
+2. Open it and drag **Pinch** into **Applications**.
+3. Start Pinch. The first-run window asks before it adds its hooks to Claude Code.
 
-## Build and run
+To uninstall, choose Settings → *Remove* first, then delete the app.
+
+Requires macOS 14 or later (Apple silicon or Intel) and Claude Code.
+
+## Build from source
+
+Requires Xcode 16+ (or the Swift 6 toolchain).
 
 ```sh
 scripts/bundle.sh          # builds and ad-hoc signs build/Pinch.app
@@ -89,6 +100,12 @@ log show --predicate 'subsystem == "notifier"' --info --last 5m
   `cd tools/sounds && npm ci && node render.mjs`.
 - The design and plan are in `docs/superpowers/`.
 
+## Releasing
+
+See [docs/RELEASING.md](docs/RELEASING.md). CI runs the tests on every push. Pushing a `v*` tag
+builds, signs and notarizes a DMG and attaches it to a draft release.
+
 ## License
 
-To be decided before the first public release.
+MIT; see [LICENSE](LICENSE). The Clawd character is a trademark of Anthropic, PBC and is not
+covered by the license.

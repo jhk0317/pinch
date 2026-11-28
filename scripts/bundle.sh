@@ -1,21 +1,28 @@
 #!/bin/bash
-# Builds build/$APP_NAME.app from the SwiftPM products and signs it.
-#   scripts/bundle.sh                         ad-hoc signature (local use)
-#   SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh
+# Builds $OUT_DIR/$APP_NAME.app (universal: Apple silicon + Intel) and signs it.
+#   scripts/bundle.sh                                   ad-hoc signature (local use, CI)
+#   SIGN_IDENTITY="Developer ID Application: …" scripts/bundle.sh   release signature
+#   OUT_DIR=build/release scripts/bundle.sh             build somewhere else
+#   ARCHS="arm64" scripts/bundle.sh                     faster single-arch build
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source Config/app.env
+VERSION="${VERSION_OVERRIDE:-$VERSION}"
+OUT_DIR="${OUT_DIR:-build}"
+ARCHS="${ARCHS:-arm64 x86_64}"
 
-swift build -c release --product NotifierApp >/dev/null
-swift build -c release --product notifier-hook >/dev/null
-BIN="$(swift build -c release --show-bin-path)"
+ARCH_FLAGS=()
+for arch in $ARCHS; do ARCH_FLAGS+=(--arch "$arch"); done
+swift build -c release "${ARCH_FLAGS[@]}" --product NotifierApp >/dev/null
+swift build -c release "${ARCH_FLAGS[@]}" --product notifier-hook >/dev/null
+BIN="$(swift build -c release "${ARCH_FLAGS[@]}" --show-bin-path)"
 
-APP="build/$APP_NAME.app"
+APP="$OUT_DIR/$APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN/NotifierApp" "$APP/Contents/MacOS/$APP_NAME"
 cp "$BIN/notifier-hook" "$APP/Contents/Helpers/notifier-hook"
-cp -R Resources/Skins Resources/Sounds Resources/*.lproj "$APP/Contents/Resources/"
+cp -R Resources/Skins Resources/Sounds Resources/*.lproj Resources/AppIcon.icns "$APP/Contents/Resources/"
 sed -e "s/__APP_NAME__/$APP_NAME/g" -e "s/__BUNDLE_ID__/$BUNDLE_ID/g" -e "s/__VERSION__/$VERSION/g" \
   Resources/Info.plist.template > "$APP/Contents/Info.plist"
 /usr/bin/plutil -lint "$APP/Contents/Info.plist" >/dev/null
