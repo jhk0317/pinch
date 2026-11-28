@@ -1,0 +1,224 @@
+<style>
+.cw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:1.25rem}
+.cw-grid .card:hover{transform:none}
+.cw-card{border-width:2px}
+.scr{position:relative;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(160deg,#2b3a67 0%,#5a3f78 48%,#c0697a 100%)}
+.mb{position:absolute;left:0;right:0;top:0;height:22px;background:rgba(240,240,245,.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:11px;color:#1d1d1f;z-index:3}
+.mb .l{display:flex;gap:10px;align-items:center}.mb .l b{font-weight:700}
+.mb .r{display:flex;gap:9px;align-items:center}
+.mb .ico{width:13px;height:9px;border-radius:2px;background:#1d1d1f;opacity:.5}
+.slot{width:24px;height:15px}
+.win{position:absolute;left:7%;right:7%;top:34px;bottom:9%;background:#1e1e1e;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;z-index:1}
+.win .bar{height:16px;background:#2d2d2d;display:flex;gap:4px;align-items:center;padding-left:7px}
+.win .bar i{width:6px;height:6px;border-radius:50%;background:#ff5f57}.win .bar i:nth-child(2){background:#febc2e}.win .bar i:nth-child(3){background:#28c840}
+.vid{position:absolute;left:8px;right:8px;top:24px;bottom:20px;border-radius:4px;background:radial-gradient(circle at 30% 40%,#3d5a80,#0b132b);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);font-size:11px}
+.prog{position:absolute;left:8px;right:8px;bottom:9px;height:3px;background:#444;border-radius:2px;overflow:hidden}
+.prog::after{content:"";position:absolute;left:0;top:0;bottom:0;background:#ff3b30;animation:prog 14s linear infinite}
+@keyframes prog{from{width:5%}to{width:95%}}
+.clawd{position:absolute;width:24px;height:15px;transform-origin:50% 100%;z-index:5;will-change:transform;pointer-events:none}
+.clawd svg{width:100%;height:100%;display:block;shape-rendering:crispEdges;overflow:visible}
+.clawd .f2{opacity:0}
+.clawd.typing .f1{animation:fa .3s steps(1) infinite}
+.clawd.typing .f2{animation:fb .3s steps(1) infinite}
+@keyframes fa{0%{opacity:1}50%{opacity:0}}
+@keyframes fb{0%{opacity:0}50%{opacity:1}}
+.bubble{position:absolute;z-index:6;background:#fff;color:#1d1d1f;border-radius:10px;padding:6px 9px;font-size:11px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:0;transform:translateY(4px) scale(.96);transition:opacity .18s,transform .18s;white-space:nowrap;pointer-events:none}
+.bubble.show{opacity:1;transform:none}
+.bubble code{font-family:ui-monospace,Menlo,monospace;font-weight:700;color:#c2410c}
+.bubble small{display:block;color:#86868b;font-size:10px}
+.badge{position:absolute;z-index:6;width:7px;height:7px;border-radius:50%;background:#ff3b30;opacity:0;transition:opacity .2s;pointer-events:none}
+.badge.show{opacity:1}
+.state{position:absolute;left:10%;bottom:calc(9% + 24px);z-index:2;font-size:10px;color:#fff;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:6px;transition:background .2s}
+.state.done{background:#16a34a}
+.cw-body{padding:.9rem 1rem 1rem}
+.cw-body h3{font-size:1rem;margin-bottom:.25rem;display:flex;gap:.5rem;align-items:center}
+.cw-body .lt{background:var(--bg-tertiary);border-radius:6px;width:1.5rem;height:1.5rem;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0}
+.cw-card.selected .lt{background:var(--accent);color:#fff}
+.cw-body p{color:var(--text-secondary);font-size:.85rem;margin:.15rem 0}
+.cw-body .tag{display:inline-block;font-size:.72rem;padding:1px 8px;border-radius:999px;background:var(--bg-tertiary);color:var(--text-secondary);margin:.4rem .3rem 0 0}
+.replay{margin-top:.65rem;font-size:.78rem;background:none;border:1px solid var(--border);color:var(--text-primary);border-radius:6px;padding:3px 10px;cursor:pointer}
+.replay:hover{border-color:var(--accent)}
+.note{margin-top:1.5rem;color:var(--text-secondary);font-size:.85rem;line-height:1.6}
+</style>
+
+<h2>세션이 끝났을 때 Clawd가 어떻게 눈에 띄면 좋을까요?</h2>
+<p class="subtitle">세 화면 모두 유튜브를 보던 중이라고 가정했어요. 처음 1~2초는 Clawd가 메뉴바에서 타자를 치고(작업 중), 그 뒤 세션이 끝나면 반응합니다. 화면은 줄였고, 잘 보이도록 Clawd는 실제보다 조금 크게 그렸어요. 마음에 드는 걸 클릭해 주세요.</p>
+
+<div class="cards cw-grid">
+
+  <div class="card cw-card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="scr" data-run="a">
+      <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span><span>보기</span></div><div class="r"><span class="ico"></span><span class="slot"></span><span class="ico"></span><span>11:42</span></div></div>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="vid">▶ 딴짓 중</div><div class="prog"></div></div>
+      <div class="state">eeg-pipeline · 작업 중…</div>
+      <div class="clawd c-main"></div>
+      <div class="badge"></div>
+    </div>
+    <div class="cw-body">
+      <h3><span class="lt">A</span>메뉴바 안에서 점프</h3>
+      <p>Dock 아이콘처럼 메뉴바 자리에서 콩콩 뛰고, 빨간 점이 남아요.</p>
+      <p>메뉴바 높이 안에서만 움직일 수 있어서 점프가 작고, 전체화면 앱에서는 메뉴바가 숨어서 안 보여요.</p>
+      <span class="tag">제일 얌전함</span><span class="tag">놓치기 쉬움</span>
+      <br><button class="replay" data-for="a">↻ 다시 보기</button>
+    </div>
+  </div>
+
+  <div class="card cw-card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="scr" data-run="b">
+      <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span><span>보기</span></div><div class="r"><span class="ico"></span><span class="slot"></span><span class="ico"></span><span>11:42</span></div></div>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="vid">▶ 딴짓 중</div><div class="prog"></div></div>
+      <div class="state">eeg-pipeline · 작업 중…</div>
+      <div class="clawd c-main"></div>
+      <div class="bubble"><code>eeg-pipeline</code> 끝났어요!<small>누르면 그 탭으로 이동</small></div>
+      <div class="badge"></div>
+    </div>
+    <div class="cw-body">
+      <h3><span class="lt">B</span>메뉴바에서 뛰어내리기</h3>
+      <p>메뉴바에서 화면 위로 뛰어내려 커진 뒤, Dock처럼 통통 튀면서 말풍선으로 어느 세션인지 알려줘요. 잠시 뒤 다시 메뉴바로 올라가요.</p>
+      <p>보고 있는 화면 위에 직접 나타나서 제일 눈에 걸려요. 전체화면에서도 보이게 만들 수 있어요.</p>
+      <span class="tag">제일 눈에 띔</span><span class="tag">어디서 왔는지 보임</span>
+      <br><button class="replay" data-for="b">↻ 다시 보기</button>
+    </div>
+  </div>
+
+  <div class="card cw-card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="scr" data-run="c">
+      <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span><span>보기</span></div><div class="r"><span class="ico"></span><span class="slot"></span><span class="ico"></span><span>11:42</span></div></div>
+      <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="vid">▶ 딴짓 중</div><div class="prog"></div></div>
+      <div class="state">eeg-pipeline · 작업 중…</div>
+      <div class="clawd c-mini"></div>
+      <div class="clawd c-big"></div>
+      <div class="bubble"><code>eeg-pipeline</code> 끝났어요!<small>누르면 그 탭으로 이동</small></div>
+      <div class="badge"></div>
+    </div>
+    <div class="cw-body">
+      <h3><span class="lt">C</span>화면 구석에서 빼꼼</h3>
+      <p>화면 오른쪽 아래 가장자리에서 Clawd가 쏙 올라와 통통 튀고, 말풍선을 띄운 뒤 다시 숨어요.</p>
+      <p>눈에는 잘 띄지만, 메뉴바와 떨어져 있어서 같은 캐릭터라는 느낌은 B보다 약해요. 전체화면에서도 보여요.</p>
+      <span class="tag">눈에 띔</span><span class="tag">위치 고정</span>
+      <br><button class="replay" data-for="c">↻ 다시 보기</button>
+    </div>
+  </div>
+
+</div>
+
+<p class="note">어떤 걸 고르든 소리(탁타타타탁)는 함께 납니다. 소리는 다음 화면에서 따로 들려드릴게요.<br>
+몇 번 뛰고 멈출지, 아니면 확인할 때까지 계속 뛸지(Dock에서 급한 앱이 하는 것처럼)도 정해야 하는데, 그건 고르신 방식을 보고 이어서 정해요.</p>
+
+<script>
+(function(){
+  const O = '#D97757', D = '#1a1a1a';
+  const SPR = `<svg viewBox="0 0 16 10" xmlns="http://www.w3.org/2000/svg">
+    <g fill="${O}">
+      <rect x="2" y="0" width="12" height="2"/>
+      <rect x="2" y="2" width="2" height="2"/><rect x="5" y="2" width="6" height="2"/><rect x="12" y="2" width="2" height="2"/>
+      <rect x="2" y="4" width="12" height="2"/><rect x="2" y="6" width="12" height="2"/>
+      <rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/><rect x="12" y="8" width="1" height="2"/>
+    </g>
+    <g fill="${D}"><rect x="4" y="2" width="1" height="2"/><rect x="11" y="2" width="1" height="2"/></g>
+    <g class="f1" fill="${O}"><rect x="0" y="4" width="2" height="2"/><rect x="14" y="4" width="2" height="2"/></g>
+    <g class="f2" fill="${O}"><rect x="0" y="3" width="2" height="2"/><rect x="14" y="5" width="2" height="2"/></g>
+  </svg>`;
+  document.querySelectorAll('.cw-grid .clawd').forEach(el => el.innerHTML = SPR);
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const T = (x, y, s, sx = 1, sy = 1) => `translate(${x}px,${y}px) scale(${s * sx},${s * sy})`;
+  const play = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => {});
+
+  function bounce(base, heights) {
+    const n = heights.length, fr = [];
+    heights.forEach((h, i) => {
+      const o = i / n;
+      fr.push({ transform: T(base.x, base.y, base.s, 1.18, 0.8), offset: o, easing: 'cubic-bezier(.2,.7,.4,1)' });
+      fr.push({ transform: T(base.x, base.y - h, base.s, 0.95, 1.07), offset: o + 0.5 / n, easing: 'cubic-bezier(.6,0,.8,.3)' });
+    });
+    fr.push({ transform: T(base.x, base.y, base.s), offset: 1 });
+    return fr;
+  }
+
+  function rel(scr, el) {
+    const a = el.getBoundingClientRect(), r = scr.getBoundingClientRect();
+    return { x: a.left - r.left, y: a.top - r.top, w: a.width, h: a.height, W: r.width, H: r.height };
+  }
+
+  const gens = {};
+  function reset(scr) {
+    scr.querySelectorAll('.clawd').forEach(c => { c.getAnimations().forEach(a => a.cancel()); c.style.transform = ''; c.classList.remove('typing'); });
+    scr.querySelectorAll('.bubble,.badge').forEach(b => b.classList.remove('show'));
+    const st = scr.querySelector('.state'); st.textContent = 'eeg-pipeline · 작업 중…'; st.classList.remove('done');
+    const s = rel(scr, scr.querySelector('.slot'));
+    scr.querySelectorAll('.c-main,.c-mini').forEach(c => { c.style.left = s.x + 'px'; c.style.top = s.y + 'px'; });
+    const b = scr.querySelector('.badge'); b.style.left = (s.x + s.w - 3) + 'px'; b.style.top = (s.y - 1) + 'px';
+    return s;
+  }
+  function done(scr) { const st = scr.querySelector('.state'); st.textContent = 'eeg-pipeline · 완료!'; st.classList.add('done'); }
+
+  const runners = {
+    async a(scr, alive) {
+      reset(scr); const c = scr.querySelector('.c-main');
+      c.classList.add('typing'); await sleep(1800); if (!alive()) return;
+      c.classList.remove('typing'); done(scr);
+      await play(c, bounce({ x: 0, y: 0, s: 1 }, [5, 5, 5, 5]), { duration: 1700 }); if (!alive()) return;
+      scr.querySelector('.badge').classList.add('show');
+      await sleep(2600);
+    },
+    async b(scr, alive) {
+      reset(scr); const c = scr.querySelector('.c-main'), bub = scr.querySelector('.bubble');
+      c.classList.add('typing'); await sleep(1800); if (!alive()) return;
+      c.classList.remove('typing'); done(scr);
+      const tx = -54, ty = 70, ts = 2.6;
+      await play(c, [{ transform: T(0, 0, 1) }, { transform: T(0, 0, 1, 1.25, 0.68) }], { duration: 150, easing: 'ease-out' }); if (!alive()) return;
+      await play(c, [
+        { transform: T(0, 0, 1, 1.25, 0.68) },
+        { transform: T(tx * 0.35, -2, 1.5, 0.9, 1.15), offset: 0.35, easing: 'cubic-bezier(.5,0,.9,.4)' },
+        { transform: T(tx, ty, ts, 1.22, 0.78), offset: 1 }
+      ], { duration: 560, easing: 'ease-out' }); if (!alive()) return;
+      const r = rel(scr, c);
+      bub.style.left = Math.max(6, r.x - 150) + 'px'; bub.style.top = (r.y - 4) + 'px';
+      bub.classList.add('show');
+      await play(c, bounce({ x: tx, y: ty, s: ts }, [30, 30, 30, 30]), { duration: 1900 }); if (!alive()) return;
+      await sleep(1800); if (!alive()) return;
+      bub.classList.remove('show');
+      await play(c, [
+        { transform: T(tx, ty, ts, 1.22, 0.78) },
+        { transform: T(tx * 0.45, -8, 1.5, 0.9, 1.12), offset: 0.6, easing: 'cubic-bezier(.3,0,.6,1)' },
+        { transform: T(0, 0, 1) }
+      ], { duration: 560, easing: 'ease-in' }); if (!alive()) return;
+      scr.querySelector('.badge').classList.add('show');
+      await sleep(2200);
+    },
+    async c(scr, alive) {
+      reset(scr); const mini = scr.querySelector('.c-mini'), big = scr.querySelector('.c-big'), bub = scr.querySelector('.bubble');
+      const R = scr.getBoundingClientRect();
+      big.style.left = (R.width - 72) + 'px'; big.style.top = (R.height - 15 - 8) + 'px';
+      big.style.transform = T(0, 60, 2.6);
+      mini.classList.add('typing'); await sleep(1800); if (!alive()) return;
+      mini.classList.remove('typing'); done(scr);
+      await play(big, [
+        { transform: T(0, 60, 2.6) },
+        { transform: T(0, -8, 2.6, 0.92, 1.1), offset: 0.7, easing: 'ease-in' },
+        { transform: T(0, 0, 2.6, 1.2, 0.8), offset: 1 }
+      ], { duration: 420, easing: 'ease-out' }); if (!alive()) return;
+      const r = rel(scr, big);
+      bub.style.left = Math.max(6, r.x - 150) + 'px'; bub.style.top = (r.y - 6) + 'px';
+      bub.classList.add('show');
+      await play(big, bounce({ x: 0, y: 0, s: 2.6 }, [24, 24, 24, 24]), { duration: 1800 }); if (!alive()) return;
+      await sleep(1800); if (!alive()) return;
+      bub.classList.remove('show');
+      await play(big, [{ transform: T(0, 0, 2.6) }, { transform: T(0, 60, 2.6) }], { duration: 320, easing: 'ease-in' }); if (!alive()) return;
+      scr.querySelector('.badge').classList.add('show');
+      await sleep(2200);
+    }
+  };
+
+  async function loop(key) {
+    const g = (gens[key] = (gens[key] || 0) + 1);
+    const alive = () => gens[key] === g && document.body.contains(scr);
+    const scr = document.querySelector(`.scr[data-run="${key}"]`);
+    while (alive()) { await runners[key](scr, alive); await sleep(600); }
+  }
+
+  document.querySelectorAll('.replay').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); loop(btn.dataset.for); }));
+  ['a', 'b', 'c'].forEach((k, i) => setTimeout(() => loop(k), i * 250));
+})();
+</script>

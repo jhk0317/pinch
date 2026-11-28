@@ -1,0 +1,274 @@
+<style>
+.sec{margin-bottom:2.2rem}
+.sec h3.q{font-size:1.15rem;margin-bottom:.2rem}
+.sec .subtitle{margin-bottom:1rem}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:1.25rem}
+.grid2 .card:hover{transform:none}
+.cw-card{border-width:2px}
+.cw-body{padding:.9rem 1rem 1rem}
+.cw-body h3{font-size:1rem;margin-bottom:.25rem;display:flex;gap:.5rem;align-items:center}
+.cw-body .lt{background:var(--bg-tertiary);border-radius:6px;min-width:1.5rem;height:1.5rem;padding:0 .3rem;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0}
+.cw-card.selected .lt{background:var(--accent);color:#fff}
+.cw-body p{color:var(--text-secondary);font-size:.85rem;margin:.15rem 0}
+.replay{margin-top:.65rem;font-size:.78rem;background:none;border:1px solid var(--border);color:var(--text-primary);border-radius:6px;padding:3px 10px;cursor:pointer}
+
+/* shared desktop bits */
+.desk{position:relative;background:linear-gradient(160deg,#2b3a67 0%,#5a3f78 48%,#c0697a 100%);overflow:hidden}
+.mb{position:absolute;left:0;right:0;top:0;height:22px;background:rgba(240,240,245,.8);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:11px;color:#1d1d1f;z-index:3}
+.mb .l{display:flex;gap:10px;align-items:center}.mb .l b{font-weight:700}
+.mb .r{display:flex;gap:9px;align-items:center}
+.mb .ico{width:13px;height:9px;border-radius:2px;background:#1d1d1f;opacity:.5}
+.slot{width:24px;height:15px;position:relative}
+.slot.on{background:rgba(0,0,0,.14);border-radius:4px;outline:3px solid rgba(0,0,0,.14)}
+.clawd{position:absolute;width:24px;height:15px;transform-origin:50% 100%;z-index:5;will-change:transform;pointer-events:none}
+.clawd svg,.mini svg{width:100%;height:100%;display:block;shape-rendering:crispEdges;overflow:visible}
+.f2{opacity:0}
+.typing .f1{animation:fa .3s steps(1) infinite}
+.typing .f2{animation:fb .3s steps(1) infinite}
+.wave .f1{animation:fa .6s steps(1) infinite}
+.wave .f2{animation:fb .6s steps(1) infinite}
+@keyframes fa{0%{opacity:1}50%{opacity:0}}
+@keyframes fb{0%{opacity:0}50%{opacity:1}}
+
+/* dropdown mocks */
+.dd-wrap{height:300px}
+.slot .clawd.static{left:0;top:0}
+.dd{position:absolute;top:26px;right:44px;z-index:4;font-family:system-ui,-apple-system,sans-serif;color:#1d1d1f}
+.dd.native{width:290px;background:rgba(246,246,248,.94);backdrop-filter:blur(20px);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.2);padding:5px;font-size:12.5px}
+.dd.native .row{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:center;padding:4px 8px;border-radius:5px}
+.dd.native .row:hover{background:#0a64d6;color:#fff}
+.dd.native .row:hover .meta{color:#e5efff}
+.dd.native .meta{color:#6e6e73;font-size:11.5px}
+.dd.native .sep{height:1px;background:rgba(0,0,0,.12);margin:5px 8px}
+.dd.native .sub{padding:3px 8px;color:#1d1d1f;display:flex;justify-content:space-between}
+.dd.native .sub span:last-child{color:#8e8e93}
+.dd.native .hdr{padding:3px 8px 4px;color:#8e8e93;font-size:11px;font-weight:600}
+.st{width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff}
+.st.done{background:#16a34a}.st.wait{background:#d97706}.st.idle{background:#c7c7cc}
+.st.work{background:none;width:18px;height:11px;border-radius:0}
+.mini{display:inline-block;width:18px;height:11px}
+.dd.pop{width:316px;background:rgba(250,250,252,.96);backdrop-filter:blur(20px);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.38),0 0 0 .5px rgba(0,0,0,.18);padding:10px;font-size:12px}
+.dd.pop .head{display:flex;align-items:center;gap:9px;padding:2px 4px 9px}
+.dd.pop .head .mini{width:30px;height:19px}
+.dd.pop .head b{font-size:13px}
+.dd.pop .head small{display:block;color:#6e6e73;font-size:11px}
+.dd.pop .item{display:grid;grid-template-columns:4px 1fr auto;gap:9px;background:#fff;border-radius:9px;padding:7px 9px 7px 0;margin-bottom:5px;box-shadow:0 0 0 .5px rgba(0,0,0,.08);overflow:hidden;cursor:pointer}
+.dd.pop .item:hover{box-shadow:0 0 0 1.5px #0a64d6}
+.dd.pop .bar{border-radius:0 3px 3px 0}
+.dd.pop .bar.done{background:#16a34a}.dd.pop .bar.wait{background:#d97706}.dd.pop .bar.work{background:#D97757}.dd.pop .bar.idle{background:#d1d1d6}
+.dd.pop .nm{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:11.5px}
+.dd.pop .pr{color:#6e6e73;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.dd.pop .rt{text-align:right;font-size:10.5px;color:#6e6e73;line-height:1.5}
+.dd.pop .chip{display:inline-block;background:#f2f2f7;border-radius:5px;padding:0 5px;font-size:10px;color:#3a3a3c}
+.dd.pop .tl{font-size:10.5px;font-weight:700}
+.tl.done{color:#16a34a}.tl.wait{color:#d97706}.tl.work{color:#c2410c}.tl.idle{color:#8e8e93}
+.dd.pop .foot{display:flex;justify-content:space-between;color:#6e6e73;font-size:11px;padding:5px 4px 0}
+
+/* simultaneous mocks */
+.scr{aspect-ratio:16/10}
+.win{position:absolute;left:7%;right:7%;top:34px;bottom:9%;background:#1e1e1e;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden;z-index:1}
+.win .wbar{height:16px;background:#2d2d2d;display:flex;gap:4px;align-items:center;padding-left:7px}
+.win .wbar i{width:6px;height:6px;border-radius:50%;background:#ff5f57}.win .wbar i:nth-child(2){background:#febc2e}.win .wbar i:nth-child(3){background:#28c840}
+.vid{position:absolute;left:8px;right:8px;top:24px;bottom:12px;border-radius:4px;background:radial-gradient(circle at 30% 40%,#3d5a80,#0b132b);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.5);font-size:11px}
+.bubble{position:absolute;z-index:6;background:#fff;color:#1d1d1f;border-radius:10px;padding:5px 9px;font-size:10.5px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:0;transform:translateY(4px) scale(.96);transition:opacity .18s,transform .18s;white-space:nowrap;pointer-events:none}
+.bubble.show{opacity:1;transform:none}
+.bubble code{font-family:ui-monospace,Menlo,monospace;font-weight:700}
+.bubble .ln{display:none}.bubble .ln.show{display:block}
+.bubble .ok{color:#16a34a}.bubble .q{color:#d97706}
+.badge{position:absolute;z-index:6;min-width:13px;height:13px;border-radius:7px;background:#ff3b30;color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px;opacity:0;transition:opacity .2s;pointer-events:none}
+.badge.show{opacity:1}
+</style>
+
+<div class="sec">
+  <h3 class="q">질문 1. 메뉴바 Clawd를 누르면 어떤 목록이 나오면 좋을까요?</h3>
+  <p class="subtitle">세션 4개가 돌아가는 상황이에요. 손 볼 게 있는 세션(끝남, 승인 대기)이 항상 위로 올라오고, 줄을 누르면 그 세션으로 바로 이동해요.</p>
+  <div class="cards grid2">
+    <div class="card cw-card" data-choice="list-native" onclick="toggleSelect(this)">
+      <div class="desk dd-wrap">
+        <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span></div><div class="r"><span class="ico"></span><span class="slot on"><span class="clawd static" data-mini></span></span><span class="ico"></span><span>11:42</span></div></div>
+        <div class="dd native">
+          <div class="hdr">세션 4개</div>
+          <div class="row"><span class="st done">✓</span><span>eeg-pipeline</span><span class="meta">방금 끝남 · iTerm</span></div>
+          <div class="row"><span class="st wait">?</span><span>holdem-tracker</span><span class="meta">승인 대기 2분 · VS Code</span></div>
+          <div class="row"><span class="st work"><span class="mini typing" data-mini></span></span><span>claude-notification</span><span class="meta">작업 중 4분 · iTerm</span></div>
+          <div class="row"><span class="st idle"></span><span>ax_sysprompt</span><span class="meta">쉬는 중 · Desktop</span></div>
+          <div class="sep"></div>
+          <div class="sub"><span>소리 끄기 (1시간)</span><span></span></div>
+          <div class="sub"><span>설정…</span><span>⌘,</span></div>
+          <div class="sub"><span>종료</span><span>⌘Q</span></div>
+        </div>
+      </div>
+      <div class="cw-body">
+        <h3><span class="lt">A</span>macOS 기본 메뉴 스타일</h3>
+        <p>와이파이나 배터리 메뉴처럼 생긴 간단한 목록이에요. 한 줄에 세션 이름, 상태, 시간, 어느 앱인지가 보여요.</p>
+        <p>익숙하고 빠르지만, 귀여운 맛은 적어요.</p>
+      </div>
+    </div>
+
+    <div class="card cw-card" data-choice="list-popover" onclick="toggleSelect(this)">
+      <div class="desk dd-wrap">
+        <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span></div><div class="r"><span class="ico"></span><span class="slot on"><span class="clawd static" data-mini></span></span><span class="ico"></span><span>11:42</span></div></div>
+        <div class="dd pop">
+          <div class="head"><span class="mini wave" data-mini></span><div><b>확인할 세션 2개</b><small>끝남 1 · 승인 대기 1 · 작업 중 1</small></div></div>
+          <div class="item"><span class="bar done"></span><div><div class="nm">eeg-pipeline</div><div class="pr">“전처리 파이프라인 리팩터링하고 테스트 돌려줘”</div></div><div class="rt"><span class="tl done">끝남</span> · 방금<br><span class="chip">iTerm</span></div></div>
+          <div class="item"><span class="bar wait"></span><div><div class="nm">holdem-tracker</div><div class="pr">Bash 실행 허락을 기다려요: xcodebuild test</div></div><div class="rt"><span class="tl wait">승인 대기</span> · 2분<br><span class="chip">VS Code</span></div></div>
+          <div class="item"><span class="bar work"></span><div><div class="nm">claude-notification</div><div class="pr">“메뉴바 앱 뼈대 만들어줘”</div></div><div class="rt"><span class="tl work">작업 중</span> · 4분<br><span class="chip">iTerm</span></div></div>
+          <div class="item"><span class="bar idle"></span><div><div class="nm">ax_sysprompt</div><div class="pr">“결과 표로 정리해줘”</div></div><div class="rt"><span class="tl idle">쉬는 중</span><br><span class="chip">Desktop</span></div></div>
+          <div class="foot"><span>🔕 1시간 조용히</span><span>⚙︎ 설정</span></div>
+        </div>
+      </div>
+      <div class="cw-body">
+        <h3><span class="lt">B</span>Clawd 카드형 패널</h3>
+        <p>위에서 Clawd가 손을 흔들며 "확인할 세션 2개"라고 알려주고, 세션마다 마지막으로 시킨 일이 한 줄 보여요. 같은 폴더 세션이 두 개여도 구분이 쉬워요.</p>
+        <p>정보가 많고 앱의 개성이 살아요. 대신 조금 더 커요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sec">
+  <h3 class="q">질문 2. 세션 두 개가 거의 동시에 끝나면요?</h3>
+  <p class="subtitle"><code>eeg-pipeline</code>이 끝나고 1초 뒤 <code>holdem-tracker</code>가 승인을 기다리기 시작하는 상황이에요. 자동으로 반복돼요.</p>
+  <div class="cards grid2">
+    <div class="card cw-card" data-choice="multi-stack" onclick="toggleSelect(this)">
+      <div class="desk scr" data-run="stack">
+        <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span></div><div class="r"><span class="ico"></span><span class="slot"></span><span class="ico"></span><span>11:42</span></div></div>
+        <div class="win"><div class="wbar"><i></i><i></i><i></i></div><div class="vid">▶ 딴짓 중</div></div>
+        <div class="clawd c1"></div>
+        <div class="bubble b1"><div class="ln l1 show"><span class="ok">✓</span> <code>eeg-pipeline</code> 끝났어요!</div><div class="ln l2"><span class="q">?</span> <code>holdem-tracker</code> 승인 기다려요</div></div>
+        <div class="badge"></div>
+      </div>
+      <div class="cw-body">
+        <h3><span class="lt">A</span>Clawd 한 마리 + 말풍선에 줄 추가</h3>
+        <p>이미 나와 있는 Clawd가 한 번 더 뛰고, 말풍선에 줄이 하나 늘어요. 줄을 누르면 그 세션으로 가요.</p>
+        <p>세션이 많아져도 화면이 깔끔해요.</p>
+        <button class="replay" data-for="stack">↻ 다시 보기</button>
+      </div>
+    </div>
+
+    <div class="card cw-card" data-choice="multi-crowd" onclick="toggleSelect(this)">
+      <div class="desk scr" data-run="crowd">
+        <div class="mb"><div class="l"><b></b><b>Safari</b><span>파일</span><span>편집</span></div><div class="r"><span class="ico"></span><span class="slot"></span><span class="ico"></span><span>11:42</span></div></div>
+        <div class="win"><div class="wbar"><i></i><i></i><i></i></div><div class="vid">▶ 딴짓 중</div></div>
+        <div class="clawd c1"></div>
+        <div class="clawd c2"></div>
+        <div class="bubble b1"><span class="ok">✓</span> <code>eeg-pipeline</code></div>
+        <div class="bubble b2"><span class="q">?</span> <code>holdem-tracker</code></div>
+        <div class="badge"></div>
+      </div>
+      <div class="cw-body">
+        <h3><span class="lt">B</span>세션마다 Clawd 한 마리씩</h3>
+        <p>두 번째 Clawd가 또 뛰어내려서 옆에 나란히 서요. 각자 자기 세션 이름을 들고 있어요.</p>
+        <p>제일 귀엽고 몇 개가 끝났는지 한눈에 보여요. 세션이 많으면 3마리까지만 나오고 나머지는 "+2"처럼 표시해요.</p>
+        <button class="replay" data-for="crowd">↻ 다시 보기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const O = '#D97757', D = '#1a1a1a';
+  const SPR = `<svg viewBox="0 0 16 10" xmlns="http://www.w3.org/2000/svg">
+    <g fill="${O}"><rect x="2" y="0" width="12" height="2"/><rect x="2" y="2" width="2" height="2"/><rect x="5" y="2" width="6" height="2"/><rect x="12" y="2" width="2" height="2"/>
+      <rect x="2" y="4" width="12" height="2"/><rect x="2" y="6" width="12" height="2"/>
+      <rect x="3" y="8" width="1" height="2"/><rect x="5" y="8" width="1" height="2"/><rect x="10" y="8" width="1" height="2"/><rect x="12" y="8" width="1" height="2"/></g>
+    <g fill="${D}"><rect x="4" y="2" width="1" height="2"/><rect x="11" y="2" width="1" height="2"/></g>
+    <g class="f1" fill="${O}"><rect x="0" y="4" width="2" height="2"/><rect x="14" y="4" width="2" height="2"/></g>
+    <g class="f2" fill="${O}"><rect x="0" y="3" width="2" height="2"/><rect x="14" y="5" width="2" height="2"/></g></svg>`;
+  document.querySelectorAll('[data-mini], .scr .clawd').forEach(el => el.innerHTML = SPR);
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const T = (x, y, s, sx = 1, sy = 1) => `translate(${x}px,${y}px) scale(${s * sx},${s * sy})`;
+  const play = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => {});
+  function bounce(base, heights) {
+    const n = heights.length, fr = [];
+    heights.forEach((h, i) => {
+      const o = i / n;
+      fr.push({ transform: T(base.x, base.y, base.s, 1.18, 0.8), offset: o, easing: 'cubic-bezier(.2,.7,.4,1)' });
+      fr.push({ transform: T(base.x, base.y - h, base.s, 0.95, 1.07), offset: o + 0.5 / n, easing: 'cubic-bezier(.6,0,.8,.3)' });
+    });
+    fr.push({ transform: T(base.x, base.y, base.s), offset: 1 });
+    return fr;
+  }
+  function rel(scr, el) { const a = el.getBoundingClientRect(), r = scr.getBoundingClientRect(); return { x: a.left - r.left, y: a.top - r.top, w: a.width, h: a.height }; }
+  async function leap(c, tx, ty, ts) {
+    await play(c, [{ transform: T(0, 0, 1) }, { transform: T(0, 0, 1, 1.25, 0.68) }], { duration: 150, easing: 'ease-out' });
+    await play(c, [
+      { transform: T(0, 0, 1, 1.25, 0.68) },
+      { transform: T(tx * 0.35, -2, 1.5, 0.9, 1.15), offset: 0.35, easing: 'cubic-bezier(.5,0,.9,.4)' },
+      { transform: T(tx, ty, ts, 1.22, 0.78), offset: 1 }
+    ], { duration: 560, easing: 'ease-out' });
+  }
+  async function back(c, tx, ty, ts) {
+    await play(c, [{ transform: T(tx, ty, ts) }, { transform: T(tx * 0.45, -8, 1.5, 0.9, 1.12), offset: 0.6, easing: 'cubic-bezier(.3,0,.6,1)' }, { transform: T(0, 0, 1) }], { duration: 520, easing: 'ease-in' });
+  }
+  function reset(scr) {
+    scr.querySelectorAll('.clawd').forEach(c => { c.getAnimations().forEach(a => a.cancel()); c.style.transform = ''; c.classList.remove('typing', 'wave'); c.style.opacity = 1; });
+    scr.querySelectorAll('.bubble').forEach(b => b.classList.remove('show'));
+    scr.querySelectorAll('.ln.l2').forEach(l => l.classList.remove('show'));
+    const bd = scr.querySelector('.badge'); bd.classList.remove('show');
+    const s = rel(scr, scr.querySelector('.slot'));
+    scr.querySelectorAll('.clawd').forEach(c => { c.style.left = s.x + 'px'; c.style.top = s.y + 'px'; });
+    bd.style.left = (s.x + s.w - 5) + 'px'; bd.style.top = (s.y - 3) + 'px';
+    return s;
+  }
+  const ts = 2.6, ty = 84;
+
+  const runners = {
+    async stack(scr, alive) {
+      reset(scr); const c = scr.querySelector('.c1'), b = scr.querySelector('.b1'), tx = -60;
+      c.classList.add('typing'); await sleep(1500); if (!alive()) return;
+      c.classList.remove('typing');
+      await leap(c, tx, ty, ts); if (!alive()) return;
+      const r = rel(scr, c);
+      b.style.left = Math.max(6, r.x - 182) + 'px'; b.style.top = (r.y - 6) + 'px'; b.classList.add('show');
+      await play(c, bounce({ x: tx, y: ty, s: ts }, [28, 28, 28]), { duration: 1400 }); if (!alive()) return;
+      c.classList.add('wave'); await sleep(700); if (!alive()) return;
+      c.classList.remove('wave');
+      scr.querySelector('.l2').classList.add('show');
+      b.style.top = (r.y - 14) + 'px';
+      await play(c, bounce({ x: tx, y: ty, s: ts }, [28, 28, 28]), { duration: 1400 }); if (!alive()) return;
+      c.classList.add('wave'); await sleep(2600); if (!alive()) return;
+      c.classList.remove('wave'); b.classList.remove('show');
+      await back(c, tx, ty, ts); if (!alive()) return;
+      const bd = scr.querySelector('.badge'); bd.textContent = '2'; bd.classList.add('show');
+      await sleep(1800);
+    },
+    async crowd(scr, alive) {
+      reset(scr); const c1 = scr.querySelector('.c1'), c2 = scr.querySelector('.c2'), b1 = scr.querySelector('.b1'), b2 = scr.querySelector('.b2');
+      const tx1 = -50, tx2 = -168;
+      c2.style.opacity = 0;
+      c1.classList.add('typing'); await sleep(1500); if (!alive()) return;
+      c1.classList.remove('typing');
+      await leap(c1, tx1, ty, ts); if (!alive()) return;
+      let r = rel(scr, c1);
+      b1.style.left = (r.x + r.w / 2 - 62) + 'px'; b1.style.top = (r.y - 30) + 'px'; b1.classList.add('show');
+      await play(c1, bounce({ x: tx1, y: ty, s: ts }, [26, 26, 26]), { duration: 1350 }); if (!alive()) return;
+      c1.classList.add('wave');
+      await sleep(500); if (!alive()) return;
+      c2.style.opacity = 1;
+      await leap(c2, tx2, ty, ts); if (!alive()) return;
+      r = rel(scr, c2);
+      b2.style.left = (r.x + r.w / 2 - 66) + 'px'; b2.style.top = (r.y - 30) + 'px'; b2.classList.add('show');
+      await play(c2, bounce({ x: tx2, y: ty, s: ts }, [26, 26, 26]), { duration: 1350 }); if (!alive()) return;
+      c2.classList.add('wave');
+      await sleep(2600); if (!alive()) return;
+      c1.classList.remove('wave'); c2.classList.remove('wave'); b1.classList.remove('show'); b2.classList.remove('show');
+      await Promise.all([back(c1, tx1, ty, ts), back(c2, tx2, ty, ts)]); if (!alive()) return;
+      c2.style.opacity = 0;
+      const bd = scr.querySelector('.badge'); bd.textContent = '2'; bd.classList.add('show');
+      await sleep(1800);
+    }
+  };
+  const gens = {};
+  async function loop(key) {
+    const g = (gens[key] = (gens[key] || 0) + 1);
+    const scr = document.querySelector(`.scr[data-run="${key}"]`);
+    const alive = () => gens[key] === g && document.body.contains(scr);
+    while (alive()) { await runners[key](scr, alive); await sleep(600); }
+  }
+  document.querySelectorAll('.replay').forEach(btn => btn.addEventListener('click', e => { e.stopPropagation(); loop(btn.dataset.for); }));
+  ['stack', 'crowd'].forEach((k, i) => setTimeout(() => loop(k), i * 300));
+})();
+</script>
