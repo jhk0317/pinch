@@ -1,0 +1,55 @@
+{
+  "name": "clawd",
+  "size": [16, 10],
+  "palette": { "o": "#D97757", "e": "#1A1A1A" },
+  "frames": {
+    "idle": [
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "..ooeooooooeoo..",
+      "..ooeooooooeoo..",
+      "oooooooooooooooo",
+      "oooooooooooooooo",
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "...o.o....o.o...",
+      "...o.o....o.o..."
+    ],
+    "typeA": [
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "..ooeooooooeoo..",
+      "ooooeooooooeoo..",
+      "oooooooooooooo..",
+      "..oooooooooooooo",
+      "..oooooooooooooo",
+      "..oooooooooooo..",
+      "...o.o....o.o...",
+      "...o.o....o.o..."
+    ],
+    "typeB": [
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "..ooeooooooeoo..",
+      "..ooeooooooeoooo",
+      "..oooooooooooooo",
+      "oooooooooooooo..",
+      "oooooooooooooo..",
+      "..oooooooooooo..",
+      "...o.o....o.o...",
+      "...o.o....o.o..."
+    ],
+    "sleep": [
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "..ooeooooooeoo..",
+      "oooooooooooooooo",
+      "oooooooooooooooo",
+      "..oooooooooooo..",
+      "..oooooooooooo..",
+      "...o.o....o.o...",
+      "...o.o....o.o..."
+    ]
+  }
+}

@@ -1,0 +1,204 @@
+import AppKit
+import NotifierCore
+import os
+
+/// Debug log, readable with: log show --predicate 'subsystem == "notifier"' --last 5m
+let debugLog = Logger(subsystem: "notifier", category: "app")
+
+/// Shows presentation commands. The overlay implements it from Task 9; until then commands are logged.
+@MainActor
+protocol Presenter: AnyObject {
+    func perform(_ commands: [PresentationCommand])
+}
+
+@MainActor
+final class LoggingPresenter: Presenter {
+    func perform(_ commands: [PresentationCommand]) {
+        for command in commands { debugLog.info("present: \(String(describing: command), privacy: .public)") }
+    }
+}
+
+/// Owns the session store and attention policy, feeds them spool events and timer ticks,
+/// and drives the status item and presenter.
+@MainActor
+final class AppModel {
+    static let testSessionID = "__test__"
+    static let pruneInterval: TimeInterval = 30
+    static let interruptStaleness: TimeInterval = 15
+    static let transcriptTailBytes = 16 * 1024
+
+    let appName: String
+    let paths: AppPaths
+    let resources: URL
+    let preferencesStore = PreferencesStore()
+    private(set) var store = SessionStore()
+    private(set) var attention = AttentionCenter()
+    var presenter: Presenter = LoggingPresenter()
+    /// Decides whether the user is looking at a session right now (Task 10 replaces this).
+    var isLookingAt: (Session) -> Bool = { _ in false }
+
+    private var statusItem: StatusItemController?
+    private let menu = MenuBuilder()
+    private var watcher: SpoolWatcher?
+    private var tickTimer: Timer?
+    private var lastPrune = Date.distantPast
+    private var saveScheduled = false
+
+    var preferences: AppPreferences { preferencesStore.value }
+
+    init() {
+        appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Pinch"
+        paths = AppPaths.default(appName: appName, environment: ProcessInfo.processInfo.environment)
+        resources = Bundle.main.resourceURL ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        try? FileManager.default.createDirectory(at: paths.events, withIntermediateDirectories: true)
+        if let snapshot = Snapshot.load(from: paths.stateFile) {
+            store = snapshot.store
+            attention = snapshot.attention
+        }
+    }
+
+    func start() {
+        let skinURL = resources.appendingPathComponent("Skins/clawd/skin.json")
+        if let skin = try? Skin.load(from: skinURL) {
+            let statusItem = StatusItemController(skin: skin)
+            statusItem.populateMenu = { [weak self] in self?.menu.populate($0) }
+            self.statusItem = statusItem
+        } else {
+            debugLog.error("could not load skin at \(skinURL.path, privacy: .public)")
+        }
+        menu.model = self
+        preferencesStore.onChange = { [weak self] in self?.refreshUI() }
+
+        drain(quiet: true)   // catch up on events from while the app was not running, without a jump storm
+        watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        tickTimer = timer
+        refreshUI()
+    }
+
+    // MARK: event flow
+
+    func drain(quiet: Bool) {
+        guard let events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
+        var commands: [PresentationCommand] = []
+        for event in events {
+            let effects = store.apply(event, waitingGrace: preferences.waitingGrace)
+            commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, isLookingAt: lookingAt)
+        }
+        let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(store.displayName(for: $0.id))" }
+        debugLog.debug("drained \(events.count) events; menu: \(rows, privacy: .public)")
+        present(commands)
+    }
+
+    private func tick() {
+        let now = Date()
+        var commands: [PresentationCommand] = []
+        let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
+        if fullPass {
+            lastPrune = now
+            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, isLookingAt: lookingAt)
+        }
+        commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, isLookingAt: lookingAt)
+        commands += attention.tick(prefs: preferences, now: now, isLookingAt: lookingAt)
+        if let until = preferences.snoozeUntil, now >= until {
+            preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
+        }
+        present(commands)
+    }
+
+    /// Esc and permission denials send no hook event; the transcript shows them (docs/verification.md).
+    /// Waiting sessions are checked every tick (a denial must beat the grace alert); working ones on the prune pass.
+    private func detectInterrupts(now: Date, fullPass: Bool) -> [StoreEffect] {
+        var effects: [StoreEffect] = []
+        for session in store.sessions.values {
+            let quietFor = now.timeIntervalSince(session.lastEventAt)
+            let due = (session.state == .waiting && quietFor >= 1)
+                || (fullPass && session.state == .working && quietFor >= Self.interruptStaleness)
+            guard due, let path = session.transcriptPath, let tail = Self.tail(of: path) else { continue }
+            if TranscriptProbe.wasInterrupted(tail: tail) { effects += store.markInterrupted(session.id, now: now) }
+        }
+        return effects
+    }
+
+    private func present(_ commands: [PresentationCommand]) {
+        if !commands.isEmpty { presenter.perform(commands) }
+        refreshUI()
+        scheduleSave()
+    }
+
+    private var lookingAt: (String) -> Bool {
+        { [store, isLookingAt] id in store.sessions[id].map(isLookingAt) ?? false }
+    }
+
+    // MARK: actions
+
+    func activate(sessionID: String) {
+        if sessionID == Self.testSessionID {
+            _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
+        }
+        present(attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date()))
+    }
+
+    /// A fake finished session, used by onboarding and settings to show what an alert looks like.
+    func injectTestAlert(name: String) {
+        let event = HookEvent(ts: Date().timeIntervalSince1970, event: "Stop", sessionID: Self.testSessionID,
+                              cwd: "/" + name, backgroundTaskCount: 0, sessionCronCount: 0, origin: Origin(entrypoint: "cli"))
+        present(attention.handle(store.apply(event, waitingGrace: 0), prefs: preferences, now: Date(), isLookingAt: { _ in false }))
+    }
+
+    func snooze(_ mode: SnoozeMode, until: Date) {
+        preferencesStore.update { $0.snoozeMode = mode; $0.snoozeUntil = until }
+        present(attention.tick(prefs: preferences, now: Date(), isLookingAt: lookingAt))
+    }
+
+    func endSnooze() {
+        preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
+        present(attention.tick(prefs: preferences, now: Date(), isLookingAt: lookingAt))
+    }
+
+    func openSettings() {
+        debugLog.info("settings window arrives in Task 11")
+    }
+
+    // MARK: UI and persistence
+
+    func refreshUI() {
+        let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
+        statusItem?.update(working: working, badge: attention.badgeCount, sleeping: preferences.suppressesJump(at: Date()))
+    }
+
+    var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
+
+    func setStatusItemHidden(_ hidden: Bool) { statusItem?.setHiddenForJump(hidden) }
+
+    private func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.saveScheduled = false
+                self?.saveNow()
+            }
+        }
+    }
+
+    func saveNow() {
+        try? Snapshot(store: store, attention: attention).save(to: paths.stateFile)
+    }
+
+    static func isAlive(_ pid: Int32) -> Bool {
+        kill(pid, 0) == 0 || errno == EPERM
+    }
+
+    static func tail(of path: String, bytes: Int = transcriptTailBytes) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+        guard let size = try? handle.seekToEnd() else { return nil }
+        try? handle.seek(toOffset: size > UInt64(bytes) ? size - UInt64(bytes) : 0)
+        guard let data = try? handle.readToEnd() else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+}

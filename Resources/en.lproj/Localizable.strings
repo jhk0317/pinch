@@ -1,0 +1,40 @@
+/* Session states (menu) */
+"state.done" = "Done";
+"state.waiting" = "Needs approval";
+"state.working" = "Working";
+"state.backgroundWait" = "Background";
+"state.looping" = "Looping";
+"state.idle" = "Idle";
+"elapsed.now" = "just now";
+"elapsed.minutes" = "%dm";
+"elapsed.hours" = "%dh";
+
+/* Menu */
+"menu.empty" = "No Claude Code sessions yet";
+"menu.snooze" = "Quiet for a while";
+"menu.snooze.soundOnly" = "Mute sounds · 1 hour";
+"menu.snooze.soundAndJump" = "Mute sounds + jumps";
+"menu.snooze.30m" = "30 minutes";
+"menu.snooze.1h" = "1 hour";
+"menu.snooze.morning" = "Until tomorrow morning";
+"menu.snooze.end" = "End snooze";
+"menu.snooze.active" = "Quiet until %@";
+"menu.settings" = "Settings…";
+"menu.quit" = "Quit";
+
+/* Bubble */
+"bubble.done" = "is done!";
+"bubble.waiting" = "needs approval";
+"bubble.more" = "+%d more";
+
+/* Sounds */
+"sound.thock" = "Thock";
+"sound.marble" = "Marble";
+"sound.clicky" = "Clicky";
+"sound.typewriter" = "Typewriter + ding";
+"sound.chip" = "8-bit";
+"sound.babble" = "Babble";
+"sound.kalimba" = "Kalimba";
+"sound.drop" = "Water drop";
+"sound.knock" = "Knock knock";
+"sound.pen" = "Pen + click";

@@ -36,6 +36,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
         session.origin = e.origin
         if e.event != "SessionStart" { session.hasActivity = true }
         if let cwd = e.cwd { session.cwd = cwd }
+        if let transcript = e.transcriptPath { session.transcriptPath = transcript }
 
         var effects: [StoreEffect] = []
         func move(to state: SessionState) {

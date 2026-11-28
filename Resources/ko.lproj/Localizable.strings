@@ -1,0 +1,40 @@
+/* Session states (menu) */
+"state.done" = "끝남";
+"state.waiting" = "승인 대기";
+"state.working" = "작업 중";
+"state.backgroundWait" = "백그라운드 대기";
+"state.looping" = "반복 중";
+"state.idle" = "쉬는 중";
+"elapsed.now" = "방금";
+"elapsed.minutes" = "%d분";
+"elapsed.hours" = "%d시간";
+
+/* Menu */
+"menu.empty" = "아직 Claude Code 세션이 없어요";
+"menu.snooze" = "잠시 조용히";
+"menu.snooze.soundOnly" = "소리만 끄기 · 1시간";
+"menu.snooze.soundAndJump" = "소리 + 뛰어내리기 끄기";
+"menu.snooze.30m" = "30분";
+"menu.snooze.1h" = "1시간";
+"menu.snooze.morning" = "내일 아침까지";
+"menu.snooze.end" = "스누즈 끄기";
+"menu.snooze.active" = "%@까지 조용히";
+"menu.settings" = "설정…";
+"menu.quit" = "종료";
+
+/* Bubble */
+"bubble.done" = "끝났어요!";
+"bubble.waiting" = "승인 기다려요";
+"bubble.more" = "+%d개 더";
+
+/* Sounds */
+"sound.thock" = "도톰한 thock";
+"sound.marble" = "도각도각";
+"sound.clicky" = "찰칵 클릭";
+"sound.typewriter" = "타자기 + 띵";
+"sound.chip" = "8비트 뿅";
+"sound.babble" = "옹알이";
+"sound.kalimba" = "칼림바";
+"sound.drop" = "물방울 퐁";
+"sound.knock" = "똑똑똑 노크";
+"sound.pen" = "사각사각 + 딸깍";

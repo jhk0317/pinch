@@ -185,6 +185,17 @@ func preToolUseMeansSelfResume(from: SessionState) {
     #expect(s.sessions["s1"]?.lastEventAt == date(10))
 }
 
+@Test func keepsLatestTranscriptPath() {
+    var s = SessionStore()
+    var e = ev("UserPromptSubmit", ts: 1)
+    e.transcriptPath = "/t/a.jsonl"
+    _ = s.apply(e, waitingGrace: grace)
+    var later = ev("PostToolUse", ts: 2)
+    later.transcriptPath = nil
+    _ = s.apply(later, waitingGrace: grace)
+    #expect(s.sessions["s1"]?.transcriptPath == "/t/a.jsonl")
+}
+
 // MARK: naming and ordering
 
 @Test func displayNameUsesFolder() {

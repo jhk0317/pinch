@@ -1,0 +1,132 @@
+import AppKit
+import NotifierCore
+
+/// Builds the status-item menu (spec §5.5, macOS menu style): sessions needing attention first,
+/// then the snooze submenu, settings and quit.
+@MainActor
+final class MenuBuilder: NSObject {
+    weak var model: AppModel?
+
+    func populate(_ menu: NSMenu) {
+        guard let model else { return }
+        let now = Date()
+        let sessions = model.store.orderedForMenu
+        if sessions.isEmpty {
+            let empty = NSMenuItem(title: L10n.t("menu.empty"), action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            menu.addItem(empty)
+        }
+        for session in sessions {
+            let item = NSMenuItem(title: "", action: #selector(openSession(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = session.id
+            item.attributedTitle = Self.row(session, name: model.store.displayName(for: session.id), now: now)
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(snoozeItem(model.preferences, now: now))
+        let settings = NSMenuItem(title: L10n.t("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+        let quit = NSMenuItem(title: L10n.t("menu.quit"), action: #selector(quit), keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
+    }
+
+    // MARK: rows
+
+    static func row(_ session: Session, name: String, now: Date) -> NSAttributedString {
+        var meta = [stateLabel(session.state)]
+        if session.state != .idle { meta.append(elapsed(since: session.stateSince, now: now)) }
+        meta.append(appLabel(session.origin))
+        let style = NSMutableParagraphStyle()
+        style.tabStops = [NSTextTab(textAlignment: .right, location: 380)]
+        let text = NSMutableAttributedString(
+            string: "\(symbol(session.state))  \(name)",
+            attributes: [.font: NSFont.menuFont(ofSize: 0), .paragraphStyle: style])
+        text.append(NSAttributedString(
+            string: "\t" + meta.joined(separator: " · "),
+            attributes: [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style]))
+        return text
+    }
+
+    static func symbol(_ state: SessionState) -> String {
+        switch state {
+        case .done: return "✓"
+        case .waiting: return "?"
+        case .working: return "⌨"
+        case .backgroundWait: return "⏳"
+        case .looping: return "↻"
+        case .idle: return "·"
+        }
+    }
+
+    static func stateLabel(_ state: SessionState) -> String {
+        L10n.t("state.\(state.rawValue)")
+    }
+
+    static func elapsed(since: Date, now: Date) -> String {
+        let seconds = max(0, now.timeIntervalSince(since))
+        if seconds < 60 { return L10n.t("elapsed.now") }
+        if seconds < 3600 { return L10n.f("elapsed.minutes", Int(seconds / 60)) }
+        return L10n.f("elapsed.hours", Int(seconds / 3600))
+    }
+
+    /// Placeholder until navigation lands (Task 10 replaces it with KnownApp.label).
+    static func appLabel(_ origin: Origin) -> String {
+        origin.termProgram ?? origin.bundleID ?? "?"
+    }
+
+    // MARK: snooze
+
+    private func snoozeItem(_ prefs: AppPreferences, now: Date) -> NSMenuItem {
+        let root = NSMenuItem(title: L10n.t("menu.snooze"), action: nil, keyEquivalent: "")
+        let menu = NSMenu()
+        if prefs.isSnoozed(at: now), let until = prefs.snoozeUntil {
+            let formatter = DateFormatter()
+            formatter.timeStyle = .short
+            let active = NSMenuItem(title: L10n.f("menu.snooze.active", formatter.string(from: until)), action: nil, keyEquivalent: "")
+            active.isEnabled = false
+            menu.addItem(active)
+            menu.addItem(action(L10n.t("menu.snooze.end"), #selector(endSnooze)))
+            menu.addItem(.separator())
+        }
+        menu.addItem(action(L10n.t("menu.snooze.soundOnly"), #selector(snoozeSoundOnly)))
+        let jump = NSMenuItem(title: L10n.t("menu.snooze.soundAndJump"), action: nil, keyEquivalent: "")
+        let jumpMenu = NSMenu()
+        jumpMenu.addItem(action(L10n.t("menu.snooze.30m"), #selector(snoozeJump30)))
+        jumpMenu.addItem(action(L10n.t("menu.snooze.1h"), #selector(snoozeJump60)))
+        jumpMenu.addItem(action(L10n.t("menu.snooze.morning"), #selector(snoozeJumpMorning)))
+        jump.submenu = jumpMenu
+        menu.addItem(jump)
+        root.submenu = menu
+        return root
+    }
+
+    private func action(_ title: String, _ selector: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    /// The next 09:00 local time.
+    static func nextMorning(after now: Date, calendar: Calendar = .current) -> Date {
+        let today = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: now) ?? now
+        return today > now ? today : calendar.date(byAdding: .day, value: 1, to: today) ?? today
+    }
+
+    // MARK: actions
+
+    @objc private func openSession(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        model?.activate(sessionID: id)
+    }
+
+    @objc private func snoozeSoundOnly() { model?.snooze(.soundOnly, until: Date().addingTimeInterval(3600)) }
+    @objc private func snoozeJump30() { model?.snooze(.soundAndJump, until: Date().addingTimeInterval(1800)) }
+    @objc private func snoozeJump60() { model?.snooze(.soundAndJump, until: Date().addingTimeInterval(3600)) }
+    @objc private func snoozeJumpMorning() { model?.snooze(.soundAndJump, until: Self.nextMorning(after: Date())) }
+    @objc private func endSnooze() { model?.endSnooze() }
+    @objc private func openSettings() { model?.openSettings() }
+    @objc private func quit() { NSApp.terminate(nil) }
+}
