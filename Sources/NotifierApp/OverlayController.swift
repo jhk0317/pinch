@@ -37,6 +37,8 @@ final class OverlayController: Presenter {
     private var busy = false
     private var isOut = false
     private var landed = false
+    /// The pointer is over Clawd or the bubble: Clawd holds still so it is easy to click.
+    private var hovering = false
     private var start = CGPoint.zero      // panel-local sprite bottom-centre in the menu bar
     private var landing = CGPoint.zero    // panel-local sprite bottom-centre on screen
     private var geometry: OverlayGeometry?
@@ -143,14 +145,16 @@ final class OverlayController: Presenter {
 
     private func land(then done: @escaping () -> Void) {
         showBubble()
-        let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.landingBounce
-        run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration)) { [weak self] in
+        startHoverTracking()   // from the landing on, so the first bounces can already be calmed by hovering
+        let finish: () -> Void = { [weak self] in
             guard let self else { return }
             self.landed = true
             self.startWaving()
-            self.startHoverTracking()
             done()
         }
+        if hovering { return finish() }
+        let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.landingBounce
+        run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration), then: finish)
     }
 
     private func update(lines: [AttentionLine], overflow: Int, hop: Bool, sound: AlertKind?, then done: @escaping () -> Void) {
@@ -167,6 +171,7 @@ final class OverlayController: Presenter {
     }
 
     private func hop(then done: @escaping () -> Void) {
+        guard !hovering else { return done() }   // hold still under the pointer; sound and bubble still update
         let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.hopBounce
         stopWaving()
         run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration)) { [weak self] in
@@ -179,6 +184,7 @@ final class OverlayController: Presenter {
         landed = false
         stopWaving()
         stopHoverTracking()
+        hovering = false
         panel.ignoresMouseEvents = true
         bubble.isHidden = true
         let finish: () -> Void = { [weak self] in
@@ -214,7 +220,10 @@ final class OverlayController: Presenter {
         root.frame = NSRect(origin: .zero, size: layout.panel.size)
         start = layout.start
         landing = layout.landing
-        root.spriteHitRect = layout.spriteRect
+        // Taller than the sprite so Clawd can be caught (and calmed) at the top of a bounce too.
+        let sprite = layout.spriteRect
+        root.spriteHitRect = NSRect(x: sprite.minX - 6, y: sprite.minY - 2, width: sprite.width + 12,
+                                    height: sprite.height + MotionScript.landingBounce.heights.max()! + 4)
         geometry = layout
     }
 
@@ -273,6 +282,7 @@ final class OverlayController: Presenter {
 
     private func startWaving() {
         stopWaving()
+        guard !hovering else { return }
         let timer = Timer(timeInterval: MotionScript.waveInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -302,15 +312,49 @@ final class OverlayController: Presenter {
         stopHoverTracking()
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.landed else { return }
+                guard let self, self.isOut else { return }
                 let local = NSPoint(x: NSEvent.mouseLocation.x - self.panel.frame.minX,
                                     y: NSEvent.mouseLocation.y - self.panel.frame.minY)
                 let over = self.root.spriteHitRect.contains(local) || (!self.bubble.isHidden && self.bubble.frame.contains(local))
                 if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
+                if over != self.hovering {
+                    self.hovering = over
+                    if over { self.settle() } else if self.landed { self.startWaving() }
+                }
             }
         }
         RunLoop.main.add(timer, forMode: .common)
         hoverTimer = timer
+    }
+
+    /// Eases Clawd from wherever it is mid-bounce back to its resting spot instead of freezing it.
+    /// Removing the running bounce also fires that bounce's completion, so the command queue moves on.
+    private func settle() {
+        stopWaving()
+        guard sprite.animation(forKey: "position") != nil || sprite.animation(forKey: "transform") != nil,
+              let current = sprite.presentation()
+        else { return }
+        let fromPosition = current.position
+        let fromTransform = current.transform
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sprite.removeAnimation(forKey: "position")
+        sprite.removeAnimation(forKey: "transform")
+        sprite.position = landing
+        sprite.transform = CATransform3DIdentity
+        let position = CABasicAnimation(keyPath: "position")
+        position.fromValue = NSValue(point: fromPosition)
+        position.toValue = NSValue(point: landing)
+        let transform = CABasicAnimation(keyPath: "transform")
+        transform.fromValue = NSValue(caTransform3D: fromTransform)
+        transform.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+        for animation in [position, transform] {
+            animation.duration = MotionScript.settleDuration
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        }
+        sprite.add(position, forKey: "settle.position")
+        sprite.add(transform, forKey: "settle.transform")
+        CATransaction.commit()
     }
 
     private func stopHoverTracking() {

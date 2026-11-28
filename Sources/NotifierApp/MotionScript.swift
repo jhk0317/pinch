@@ -26,6 +26,8 @@ enum MotionScript {
     static let hopBounce = (heights: [CGFloat](repeating: 26, count: 3), duration: 1.35)
     static let reducedHop = (heights: [CGFloat]([12]), duration: 0.35)
     static let waveInterval: TimeInterval = 0.3
+    /// Hovering eases Clawd back to rest over this long instead of stopping it dead.
+    static let settleDuration: CFTimeInterval = 0.3
 
     static var easeOut: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.2, 0.7, 0.4, 1) }
     static var easeIn: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.6, 0, 0.8, 0.3) }
