@@ -1,0 +1,103 @@
+import Foundation
+
+/// Where a Claude Code session runs, as seen from inside its hook process.
+/// Used to jump back to the session and to tell interactive sessions from `claude -p`/SDK runs.
+public struct Origin: Codable, Equatable, Sendable {
+    public var termProgram: String?
+    public var itermSessionID: String?
+    public var termSessionID: String?
+    public var bundleID: String?
+    public var entrypoint: String?
+    /// `CLAUDE_CODE_SESSION_ATTENDED`: true for a person at the keyboard, false for `-p`.
+    public var attended: Bool?
+    public var claudePID: Int32?
+    public var tty: String?
+
+    public init(
+        termProgram: String? = nil, itermSessionID: String? = nil, termSessionID: String? = nil,
+        bundleID: String? = nil, entrypoint: String? = nil, attended: Bool? = nil,
+        claudePID: Int32? = nil, tty: String? = nil
+    ) {
+        self.termProgram = termProgram
+        self.itermSessionID = itermSessionID
+        self.termSessionID = termSessionID
+        self.bundleID = bundleID
+        self.entrypoint = entrypoint
+        self.attended = attended
+        self.claudePID = claudePID
+        self.tty = tty
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case termProgram = "term_program"
+        case itermSessionID = "iterm_session_id"
+        case termSessionID = "term_session_id"
+        case bundleID = "bundle_id"
+        case entrypoint
+        case attended
+        case claudePID = "claude_pid"
+        case tty
+    }
+}
+
+/// One slimmed hook event in the spool (schema v1, documented in docs/event-schema.md).
+public struct HookEvent: Codable, Equatable, Sendable {
+    public static let schemaVersion = 1
+
+    public var v: Int
+    /// Unix seconds when the hook ran.
+    public var ts: Double
+    /// `hook_event_name`, verbatim.
+    public var event: String
+    public var sessionID: String
+    public var cwd: String?
+    public var transcriptPath: String?
+    public var prompt: String?
+    public var notificationType: String?
+    public var message: String?
+    public var toolName: String?
+    public var source: String?
+    public var reason: String?
+    public var backgroundTaskCount: Int?
+    public var sessionCronCount: Int?
+    public var origin: Origin
+
+    public init(
+        v: Int = HookEvent.schemaVersion, ts: Double, event: String, sessionID: String,
+        cwd: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
+        notificationType: String? = nil, message: String? = nil, toolName: String? = nil,
+        source: String? = nil, reason: String? = nil, backgroundTaskCount: Int? = nil,
+        sessionCronCount: Int? = nil, origin: Origin = Origin()
+    ) {
+        self.v = v
+        self.ts = ts
+        self.event = event
+        self.sessionID = sessionID
+        self.cwd = cwd
+        self.transcriptPath = transcriptPath
+        self.prompt = prompt
+        self.notificationType = notificationType
+        self.message = message
+        self.toolName = toolName
+        self.source = source
+        self.reason = reason
+        self.backgroundTaskCount = backgroundTaskCount
+        self.sessionCronCount = sessionCronCount
+        self.origin = origin
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case v, ts, event
+        case sessionID = "session_id"
+        case cwd
+        case transcriptPath = "transcript_path"
+        case prompt
+        case notificationType = "notification_type"
+        case message
+        case toolName = "tool_name"
+        case source, reason
+        case backgroundTaskCount = "background_task_count"
+        case sessionCronCount = "session_cron_count"
+        case origin
+    }
+}

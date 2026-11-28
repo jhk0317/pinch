@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "ts": 1795877716.25,
+  "event": "Stop",
+  "session_id": "s-1",
+  "cwd": "/Users/j/Desktop/eeg-pipeline",
+  "transcript_path": "/Users/j/.claude/projects/x/s-1.jsonl",
+  "background_task_count": 0,
+  "session_cron_count": 0,
+  "origin": {
+    "term_program": "iTerm.app",
+    "iterm_session_id": "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+    "bundle_id": "com.googlecode.iterm2",
+    "entrypoint": "cli",
+    "attended": true,
+    "claude_pid": 4242,
+    "tty": "/dev/ttys003"
+  }
+}

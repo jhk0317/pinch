@@ -1,0 +1,44 @@
+# Spool event schema v1
+
+This is the contract between the hook helper and the app. A future Windows build
+reuses it unchanged; only the helper and the app shell change per OS.
+
+## Transport
+
+- One event per file in `<root>/events/`.
+- The file name is `%020lld-%010d-%06d.json` (ts in ns, pid, seq). Sorting names gives the
+  write order.
+- Writers write `.tmp-<name>` and then `rename` it, so readers never see a partial file.
+  Readers ignore names that start with `.` and delete each file after reading it.
+- `<root>` is `~/Library/Application Support/<AppName>`. `NOTIFIER_ROOT` overrides it.
+  The helper derives `<root>` from its own location, `<root>/bin/notifier-hook`.
+
+## Fields
+
+| Key | Type | From |
+|---|---|---|
+| `v` | int | always `1` |
+| `ts` | double | Unix seconds when the hook ran |
+| `event` | string | `hook_event_name` |
+| `session_id` | string | `session_id` (required) |
+| `cwd` | string? | `cwd` |
+| `transcript_path` | string? | `transcript_path` |
+| `prompt` | string? | `UserPromptSubmit.prompt`, ≤ 200 characters + `…` |
+| `notification_type` | string? | `Notification.notification_type` |
+| `message` | string? | `Notification.message`, ≤ 200 characters + `…` |
+| `tool_name` | string? | tool events and `PermissionRequest` |
+| `source` | string? | `SessionStart.source` |
+| `reason` | string? | `SessionEnd.reason` |
+| `background_task_count` | int? | length of `Stop.background_tasks` |
+| `session_cron_count` | int? | length of `Stop.session_crons` |
+| `origin.term_program` | string? | env `TERM_PROGRAM` |
+| `origin.iterm_session_id` | string? | env `ITERM_SESSION_ID` (`w0t1p0:<UUID>`) |
+| `origin.term_session_id` | string? | env `TERM_SESSION_ID` |
+| `origin.bundle_id` | string? | env `__CFBundleIdentifier` |
+| `origin.entrypoint` | string? | env `CLAUDE_CODE_ENTRYPOINT` (`cli`, `sdk-cli`, …) |
+| `origin.attended` | bool? | env `CLAUDE_CODE_SESSION_ATTENDED` (`1`/`0`) |
+| `origin.claude_pid` | int? | env `CLAUDE_PID`, else the nearest `claude` ancestor |
+| `origin.tty` | string? | controlling tty of the claude process (`/dev/ttys003`) |
+
+Nothing else is copied. `tool_input`, `tool_response` and `last_assistant_message` are dropped
+on purpose, so an event stays under 4 KB.

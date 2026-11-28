@@ -5,3 +5,5 @@ DerivedData/
 .build/
 .claude/settings.local.json
 .claude/*.spike-bak
+build/
+tools/sounds/node_modules/
