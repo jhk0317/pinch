@@ -63,14 +63,19 @@ public struct SessionStore: Codable, Equatable, Sendable {
         case "PermissionRequest":
             move(to: .waiting)
             session.waitingDetail = e.toolName
-            effects.append(.raise(sessionID: id, kind: .waiting, at: at.addingTimeInterval(waitingGrace)))
+            // CLI sessions send Notification(permission_prompt) only if the prompt is still open after
+            // ~6 s, which is the exact signal we want; a quick approval then never alerts, and an approved
+            // long-running tool never looks like a wait. Other clients fall back to the grace period.
+            if Self.usesGraceForPermissions(e.origin) {
+                effects.append(.raise(sessionID: id, kind: .waiting, at: at.addingTimeInterval(waitingGrace)))
+            }
         case "Notification":
             if e.notificationType == "permission_prompt" {
                 if session.state != .waiting {
                     move(to: .waiting)
                     session.waitingDetail = e.message
-                    effects.append(.raise(sessionID: id, kind: .waiting, at: at))
                 }
+                effects.append(.raise(sessionID: id, kind: .waiting, at: at))
             } else {
                 move(to: .waiting)
                 session.waitingDetail = e.message
@@ -88,11 +93,29 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return effects
     }
 
+    static let graceEntrypoints: Set<String> = ["claude-vscode", "claude-desktop"]
+
+    static func usesGraceForPermissions(_ origin: Origin) -> Bool {
+        origin.entrypoint.map(graceEntrypoints.contains) ?? false
+    }
+
+    /// The user checked a finished session (clicked it, or looked at its tab): it becomes idle.
+    /// A waiting session stays waiting until it actually moves on.
+    public mutating func acknowledge(_ id: String, now: Date) -> [StoreEffect] {
+        guard var session = sessions[id], session.state == .done else { return [] }
+        session.state = .idle
+        session.stateSince = now
+        sessions[id] = session
+        return [.retract(sessionID: id)]
+    }
+
     /// Removes sessions whose claude process is gone, and idle sessions with no events for `idleTimeout`.
+    /// An unacknowledged `done` session is kept even if its process exited (the Desktop app may end it
+    /// after each turn); once acknowledged it is idle and goes on the next pass.
     public mutating func prune(now: Date, isAlive: (Int32) -> Bool, idleTimeout: TimeInterval = 86_400) -> [StoreEffect] {
         var effects: [StoreEffect] = []
         for (id, session) in sessions.sorted(by: { $0.key < $1.key }) {
-            let dead = session.origin.claudePID.map { !isAlive($0) } ?? false
+            let dead = session.state != .done && (session.origin.claudePID.map { !isAlive($0) } ?? false)
             let stale = session.state == .idle && now.timeIntervalSince(session.lastEventAt) > idleTimeout
             if dead || stale {
                 sessions[id] = nil

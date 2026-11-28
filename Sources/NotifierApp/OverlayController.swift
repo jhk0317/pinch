@@ -39,6 +39,7 @@ final class OverlayController: Presenter {
     private var landed = false
     private var start = CGPoint.zero      // panel-local sprite bottom-centre in the menu bar
     private var landing = CGPoint.zero    // panel-local sprite bottom-centre on screen
+    private var geometry: OverlayGeometry?
     private var lines: [AttentionLine] = []
     private var overflow = 0
     private var waveTimer: Timer?
@@ -145,7 +146,6 @@ final class OverlayController: Presenter {
         run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration)) { [weak self] in
             guard let self else { return }
             self.landed = true
-            debugLog.debug("overlay landed sprite.position=\(NSStringFromPoint(self.sprite.position), privacy: .public) presentation=\(NSStringFromPoint(self.sprite.presentation()?.position ?? .zero), privacy: .public) panel=\(NSStringFromRect(self.panel.frame), privacy: .public) root=\(NSStringFromRect(self.root.frame), privacy: .public) flipped=\(self.root.layer?.isGeometryFlipped ?? false, privacy: .public) bubble=\(NSStringFromRect(self.bubble.frame), privacy: .public) hidden=\(self.bubble.isHidden, privacy: .public) visible=\(self.panel.isVisible, privacy: .public) activeSpace=\(self.panel.isOnActiveSpace, privacy: .public) occl=\(self.panel.occlusionState.rawValue, privacy: .public) num=\(self.panel.windowNumber, privacy: .public)")
             self.startWaving()
             self.startHoverTracking()
             done()
@@ -200,38 +200,27 @@ final class OverlayController: Presenter {
 
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    /// Picks the screen under the mouse, sizes the panel to cover the menu-bar spot and the landing area.
+    /// Picks the screen under the mouse and lays the panel out over the menu-bar spot, the landing
+    /// area and room for the tallest bubble (OverlayGeometry).
     private func layoutForCurrentScreen() {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
-        let half = MotionScript.spriteHalfHeightInMenu
-        var startOnScreen = CGPoint(x: screen.frame.maxX - 120, y: screen.frame.maxY - 12 - half)
-        if let anchor = model?.statusItemAnchor, anchor.screen.frame == screen.frame {
-            startOnScreen = CGPoint(x: anchor.rect.midX, y: anchor.rect.midY - half)
-        }
-        let barHeight = max(NSStatusBar.system.thickness, screen.frame.maxY - screen.visibleFrame.maxY)
-        let landingOnScreen = CGPoint(x: startOnScreen.x + MotionScript.landingOffset.x,
-                                      y: screen.frame.maxY - barHeight + MotionScript.landingOffset.y)
-        let minX = max(screen.frame.minX, landingOnScreen.x - 520)
-        let maxX = min(screen.frame.maxX, startOnScreen.x + 80)
-        let minY = landingOnScreen.y - 16
-        let frame = NSRect(x: minX, y: minY, width: maxX - minX, height: screen.frame.maxY - minY)
-        panel.setFrame(frame, display: false)
-        root.frame = NSRect(origin: .zero, size: frame.size)
-        start = CGPoint(x: startOnScreen.x - frame.minX, y: startOnScreen.y - frame.minY)
-        landing = CGPoint(x: landingOnScreen.x - frame.minX, y: landingOnScreen.y - frame.minY)
-        debugLog.debug("overlay layout screen=\(NSStringFromRect(screen.frame), privacy: .public) visible=\(NSStringFromRect(screen.visibleFrame), privacy: .public) panel=\(NSStringFromRect(frame), privacy: .public) actualPanel=\(NSStringFromRect(self.panel.frame), privacy: .public) start=\(NSStringFromPoint(self.start), privacy: .public) landing=\(NSStringFromPoint(self.landing), privacy: .public)")
-        let size = MotionScript.landedSize
-        root.spriteHitRect = NSRect(x: landing.x - size.width / 2, y: landing.y, width: size.width, height: size.height)
+        var anchor: NSRect?
+        if let statusItem = model?.statusItemAnchor, statusItem.screen.frame == screen.frame { anchor = statusItem.rect }
+        let layout = OverlayGeometry.compute(screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
+                                             statusBarThickness: NSStatusBar.system.thickness, anchor: anchor)
+        panel.setFrame(layout.panel, display: false)
+        root.frame = NSRect(origin: .zero, size: layout.panel.size)
+        start = layout.start
+        landing = layout.landing
+        root.spriteHitRect = layout.spriteRect
+        geometry = layout
     }
 
     private func showBubble() {
-        guard let model else { return }
+        guard let model, let geometry else { return }
         bubble.show(lines: lines, overflow: overflow) { model.displayName(for: $0) }
-        let clawd = root.spriteHitRect
-        var x = clawd.minX - 10 - bubble.frame.width
-        if x < 4 { x = clawd.maxX + 10 }
-        bubble.setFrameOrigin(NSPoint(x: x, y: clawd.maxY - bubble.frame.height + 6))
+        bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size))
         bubble.isHidden = false
     }
 

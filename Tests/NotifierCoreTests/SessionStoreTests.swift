@@ -83,12 +83,24 @@ func stopRaisesDone(bg: Int?, cron: Int?) {
     #expect(s.sessions["s1"]?.state == .done)
 }
 
-@Test func permissionRequestRaisesAfterGrace() {
+@Test func permissionRequestFromCLIWaitsForThePrompt() {
+    // CLI sessions get Notification(permission_prompt) only while the prompt is still open (~6 s),
+    // so a quick approval never alerts and a long approved tool never looks like a wait (final review I2).
     var s = store(in: .working)
-    #expect(s.apply(ev("PermissionRequest", ts: 3, tool: "Bash"), waitingGrace: grace)
-            == [.raise(sessionID: "s1", kind: .waiting, at: date(8))])
+    #expect(s.apply(ev("PermissionRequest", ts: 3, tool: "Bash"), waitingGrace: grace) == [])
     #expect(s.sessions["s1"]?.state == .waiting)
     #expect(s.sessions["s1"]?.waitingDetail == "Bash")
+    #expect(s.apply(ev("Notification", ts: 9, type: "permission_prompt"), waitingGrace: grace)
+            == [.raise(sessionID: "s1", kind: .waiting, at: date(9))])
+}
+
+@Test(arguments: ["claude-vscode", "claude-desktop"])
+func permissionRequestFromIDEAndDesktopUsesGrace(entrypoint: String) {
+    var s = SessionStore()
+    let origin = Origin(entrypoint: entrypoint, claudePID: 100)
+    _ = s.apply(ev("UserPromptSubmit", ts: 1, origin: origin), waitingGrace: grace)
+    #expect(s.apply(ev("PermissionRequest", ts: 3, tool: "Bash", origin: origin), waitingGrace: grace)
+            == [.raise(sessionID: "s1", kind: .waiting, at: date(8))])
 }
 
 @Test(arguments: ["elicitation_dialog", "elicitation_url_dialog"])
@@ -99,11 +111,12 @@ func elicitationRaisesAfterGrace(type: String) {
     #expect(s.sessions["s1"]?.state == .waiting)
 }
 
-@Test func permissionPromptNotificationIsAFallback() {
+@Test func permissionPromptAlwaysRaisesNow() {
     var s = store(in: .working)
     #expect(s.apply(ev("Notification", ts: 3, type: "permission_prompt"), waitingGrace: grace)
             == [.raise(sessionID: "s1", kind: .waiting, at: date(3))])
-    #expect(s.apply(ev("Notification", ts: 4, type: "permission_prompt"), waitingGrace: grace) == [])
+    #expect(s.apply(ev("Notification", ts: 4, type: "permission_prompt"), waitingGrace: grace)
+            == [.raise(sessionID: "s1", kind: .waiting, at: date(4))])
     #expect(s.sessions["s1"]?.state == .waiting)
 }
 
@@ -232,11 +245,31 @@ func preToolUseMeansSelfResume(from: SessionState) {
 // MARK: pruning and interrupts
 
 @Test func pruneDeadProcess() {
-    var s = store(in: .done)
+    var s = store(in: .working)
     _ = s.apply(ev("SessionStart", "nopid", origin: Origin(entrypoint: "cli")), waitingGrace: grace)
     #expect(s.prune(now: date(10), isAlive: { _ in false }) == [.retract(sessionID: "s1")])
     #expect(s.sessions["s1"] == nil)
     #expect(s.sessions["nopid"] != nil)
+}
+
+@Test func unacknowledgedDoneSurvivesItsProcess() {
+    // The Desktop app may end its claude process after each turn; the alert must stay until checked.
+    var s = store(in: .done)
+    #expect(s.prune(now: date(10), isAlive: { _ in false }) == [])
+    #expect(s.sessions["s1"]?.state == .done)
+    _ = s.acknowledge("s1", now: date(11))
+    #expect(s.prune(now: date(12), isAlive: { _ in false }) == [.retract(sessionID: "s1")])
+}
+
+@Test func acknowledgingDoneMakesItIdle() {
+    var s = store(in: .done)
+    #expect(s.acknowledge("s1", now: date(20)) == [.retract(sessionID: "s1")])
+    #expect(s.sessions["s1"]?.state == .idle && s.sessions["s1"]?.stateSince == date(20))
+    var w = store(in: .waiting)
+    #expect(w.acknowledge("s1", now: date(20)) == [])
+    #expect(w.sessions["s1"]?.state == .waiting)
+    var none = SessionStore()
+    #expect(none.acknowledge("nope", now: date(20)) == [])
 }
 
 @Test func pruneIdle() {

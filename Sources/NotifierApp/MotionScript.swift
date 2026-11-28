@@ -1,3 +1,4 @@
+import NotifierCore
 import QuartzCore
 
 /// One animation phase for the Clawd sprite layer: positions are the sprite's bottom-centre,
@@ -15,13 +16,10 @@ struct MotionPhase {
 }
 
 enum MotionScript {
-    /// Landed sprite: 16×10 pixels at 4 pt per pixel.
-    static let landedSize = CGSize(width: 64, height: 40)
+    /// Landed sprite size; layout lives in `OverlayGeometry`.
+    static let landedSize = OverlayGeometry.landedSize
     /// The menu-bar sprite is 24×15 pt, i.e. 0.375 of the landed size.
     static let menuScale: CGFloat = 0.375
-    /// Half the menu-bar sprite height (15 pt): from the status item's centre to the sprite's feet.
-    static let spriteHalfHeightInMenu: CGFloat = 7.5
-    static let landingOffset = CGPoint(x: -40, y: -90)   // from the status item, below the menu bar
     static let crouchDuration: CFTimeInterval = 0.15
     static let leapDuration: CFTimeInterval = 0.56
     static let landingBounce = (heights: [CGFloat](repeating: 32, count: 4), duration: 1.9)

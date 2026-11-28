@@ -15,9 +15,39 @@ private let uuid = "6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
     #expect(NavigationTarget.resolve(o, cwd: "/a") == .iterm(uuid: uuid))
 }
 
-@Test func itermIDWinsOverBundle() {
-    let o = Origin(itermSessionID: "w0t0p0:\(uuid)", bundleID: KnownApp.terminal, tty: "/dev/ttys001")
-    #expect(NavigationTarget.resolve(o, cwd: "/a") == .iterm(uuid: uuid))
+@Test func inheritedItermIDIsNotTrusted() {
+    // Final review I3: tmux windows and apps launched from an iTerm tab inherit its ITERM_SESSION_ID.
+    let terminal = Origin(itermSessionID: "w0t0p0:\(uuid)", bundleID: KnownApp.terminal, tty: "/dev/ttys001")
+    #expect(NavigationTarget.resolve(terminal, cwd: "/a") == .terminal(tty: "/dev/ttys001"))
+    let vscode = Origin(termProgram: "vscode", itermSessionID: "w0t0p0:\(uuid)", bundleID: KnownApp.vscode)
+    #expect(NavigationTarget.resolve(vscode, cwd: "/a") == .vscode(folder: "/a"))
+    let tmux = Origin(termProgram: "tmux", itermSessionID: "w0t0p0:\(uuid)", bundleID: KnownApp.iterm)
+    #expect(NavigationTarget.resolve(tmux, cwd: "/a") == .activate(bundleID: KnownApp.iterm))
+    #expect(KnownApp.label(for: tmux) == "iTerm")
+}
+
+@Test func launchArgumentsUseLaunchServices() {
+    #expect(NavigationTarget.vscode(folder: "/a b").openArguments == ["-b", KnownApp.vscode, "/a b"])
+    #expect(NavigationTarget.activate(bundleID: "x.y").openArguments == ["-b", "x.y"])
+    #expect(NavigationTarget.iterm(uuid: uuid).openArguments == nil)
+    #expect(NavigationTarget.none.openArguments == nil)
+}
+
+@Test func focusSnapshotDecidesLooking() {
+    let iterm = Origin(itermSessionID: "w0t1p0:\(uuid)", bundleID: KnownApp.iterm)
+    let terminal = Origin(bundleID: KnownApp.terminal, tty: "/dev/ttys008")
+    let here = FocusSnapshot(frontmostBundleID: KnownApp.iterm, itermCurrentSessionUUID: uuid, terminalSelectedTTY: nil, userIdleSeconds: 3)
+    #expect(here.isLookingAt(iterm, cwd: "/a"))
+    #expect(!here.isLookingAt(terminal, cwd: "/a"))
+    var away = here
+    away.userIdleSeconds = 60
+    #expect(!away.isLookingAt(iterm, cwd: "/a"))
+    var otherTab = here
+    otherTab.itermCurrentSessionUUID = "OTHER"
+    #expect(!otherTab.isLookingAt(iterm, cwd: "/a"))
+    let term = FocusSnapshot(frontmostBundleID: KnownApp.terminal, itermCurrentSessionUUID: nil, terminalSelectedTTY: "/dev/ttys008", userIdleSeconds: 0)
+    #expect(term.isLookingAt(terminal, cwd: "/a"))
+    #expect(!term.isLookingAt(Origin(bundleID: KnownApp.vscode), cwd: "/a"))
 }
 
 @Test func terminalByTTY() {
@@ -67,4 +97,8 @@ func labels(origin: Origin, expected: String) {
     #expect(AppleScriptSource.terminalSelect(tty: "/dev/ttys008").contains("tty of t is \"/dev/ttys008\""))
     #expect(AppleScriptSource.itermCurrentSessionID().contains("unique id of current session of current window"))
     #expect(AppleScriptSource.terminalSelectedTTY().contains("tty of selected tab of front window"))
+    for script in [AppleScriptSource.itermSelect(uuid: "u"), AppleScriptSource.itermCurrentSessionID(),
+                   AppleScriptSource.terminalSelect(tty: "t"), AppleScriptSource.terminalSelectedTTY()] {
+        #expect(script.contains("with timeout of"))
+    }
 }

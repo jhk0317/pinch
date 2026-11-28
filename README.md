@@ -62,7 +62,7 @@ Pinch adds one entry per event to `~/.claude/settings.json` for these events: `S
   4 KB) to `~/Library/Application Support/Pinch/events/` and exits. It never fails a session.
 - **Your settings stay yours.** A backup (`settings.json.bak-YYYYMMDD-HHMMSS`) is written first.
   Existing hooks, key order and formatting are kept, and symlinked settings files stay symlinks.
-- **Removal is clean.** Settings → *Remove* takes out exactly the entries Pinch added.
+- **Removal is clean.** Settings → *Remove* takes out exactly the entries Pinch added. Remove the hooks before deleting the app. If you forget, the helper stops writing once 2,000 unread events have piled up.
 - **Nothing leaves your Mac.** No network access, no analytics. The app reads only the hook
   events, plus the tail of a session transcript to notice Esc and permission denials.
 

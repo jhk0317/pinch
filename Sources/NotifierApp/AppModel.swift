@@ -34,8 +34,9 @@ final class AppModel {
     private(set) var store = SessionStore()
     private(set) var attention = AttentionCenter()
     var presenter: Presenter = LoggingPresenter()
-    /// Decides whether the user is looking at a session right now.
-    var isLookingAt: (Session) -> Bool = { FocusProbe.isLookingAt($0) }
+    /// What the user is looking at, refreshed at most once per drain or tick.
+    private var focus = FocusSnapshot(frontmostBundleID: nil, itermCurrentSessionUUID: nil, terminalSelectedTTY: nil, userIdleSeconds: 0)
+    private let focusReader = FocusReader()
 
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
@@ -95,11 +96,14 @@ final class AppModel {
 
     func drain(quiet: Bool) {
         guard let events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
+        let alerting: Set<String> = ["Stop", "PermissionRequest", "Notification"]
+        focus = focusReader.read(needTerminalState: !quiet && (attention.hasPendingWork || events.contains { alerting.contains($0.event) }))
         var commands: [PresentationCommand] = []
         for event in events {
             let effects = store.apply(event, waitingGrace: preferences.waitingGrace)
             commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, isLookingAt: lookingAt)
         }
+        commands += settleAcknowledged(now: Date())
         let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(store.displayName(for: $0.id))" }
         debugLog.debug("drained \(events.count) events; menu: \(rows, privacy: .public)")
         present(commands)
@@ -108,6 +112,7 @@ final class AppModel {
     private func tick() {
         let now = Date()
         var commands: [PresentationCommand] = []
+        focus = focusReader.read(needTerminalState: attention.hasPendingWork)
         let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
         if fullPass {
             lastPrune = now
@@ -115,6 +120,7 @@ final class AppModel {
         }
         commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, isLookingAt: lookingAt)
         commands += attention.tick(prefs: preferences, now: now, isLookingAt: lookingAt)
+        commands += settleAcknowledged(now: now)
         if let until = preferences.snoozeUntil, now >= until {
             preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
         }
@@ -142,7 +148,16 @@ final class AppModel {
     }
 
     private var lookingAt: (String) -> Bool {
-        { [store, isLookingAt] id in store.sessions[id].map(isLookingAt) ?? false }
+        { [store, focus] id in store.sessions[id].map { focus.isLookingAt($0.origin, cwd: $0.cwd) } ?? false }
+    }
+
+    /// Sessions the user checked (clicked, or looked at) become idle in the store (spec §5.1).
+    private func settleAcknowledged(now: Date) -> [PresentationCommand] {
+        var commands: [PresentationCommand] = []
+        for id in attention.takeAcknowledged() {
+            commands += attention.handle(store.acknowledge(id, now: now), prefs: preferences, now: now, isLookingAt: lookingAt)
+        }
+        return commands
     }
 
     // MARK: actions
@@ -155,7 +170,9 @@ final class AppModel {
         if sessionID == Self.testSessionID {
             _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
         }
-        present(attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date()))
+        var commands = attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date())
+        commands += settleAcknowledged(now: Date())
+        present(commands)
     }
 
     /// A fake finished session, used by onboarding and settings to show what an alert looks like.

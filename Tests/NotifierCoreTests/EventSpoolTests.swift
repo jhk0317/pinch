@@ -45,3 +45,13 @@ private func event(_ id: String, ts: Double = 100) -> HookEvent {
     #expect(name.count == 20 + 1 + 10 + 1 + 6 + 5)
     #expect(name.hasPrefix("00000000009500000000-"))
 }
+
+@Test func fullSpoolRefusesNewEvents() throws {
+    // Final review: if the app is deleted with hooks still installed, the spool must not grow forever.
+    let dir = tempDir()
+    let spool = EventSpool(directory: dir, capacity: 3)
+    for id in ["a", "b", "c"] { try spool.write(event(id)) }
+    #expect(throws: EventSpool.SpoolError.full) { try spool.write(event("d")) }
+    #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).count == 3)
+    #expect(EventSpool(directory: dir).capacity == 2000)
+}

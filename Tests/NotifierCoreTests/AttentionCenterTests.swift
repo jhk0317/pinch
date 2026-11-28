@@ -202,3 +202,24 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     #expect(Snapshot.load(from: url) == nil)
     #expect(Snapshot.load(from: url.appendingPathExtension("missing")) == nil)
 }
+
+@Test func repeatedRaiseOfTheSameKindDoesNotAlertAgain() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", .waiting, at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    #expect(a.handle([raise("s1", .waiting, at: 101)], prefs: prefs, now: t(101), isLookingAt: nobody) == [])
+    #expect(a.lines == [line("s1", .waiting, at: 100)])
+    _ = a.handle([raise("s2", .waiting, at: 105)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    _ = a.handle([raise("s2", .waiting, at: 102)], prefs: prefs, now: t(102), isLookingAt: nobody)
+    #expect(a.tick(prefs: prefs, now: t(106), isLookingAt: nobody) == [])
+}
+
+@Test func acknowledgementsAreReported() {
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100), raise("s2", at: 100), raise("s3", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
+    _ = a.acknowledge(sessionID: "s1", prefs: prefs, now: t(101))
+    _ = a.tick(prefs: prefs, now: t(102), isLookingAt: { $0 == "s2" })
+    _ = a.handle([raise("s4", at: 103)], prefs: prefs, now: t(103), isLookingAt: { $0 == "s4" })
+    #expect(a.takeAcknowledged() == ["s1", "s2", "s4"])
+    #expect(a.takeAcknowledged().isEmpty)
+    #expect(a.hasPendingWork)
+}

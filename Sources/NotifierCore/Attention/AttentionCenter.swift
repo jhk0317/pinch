@@ -34,6 +34,8 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
     private var lastHop: Date?
     private var lastJump: Date?
     private var wasJumpSuppressed = false
+    /// Sessions the user checked since the last `takeAcknowledged()` (clicked, or looked at).
+    private var acknowledged: [String] = []
 
     enum CodingKeys: String, CodingKey { case lines, scheduled }
 
@@ -43,6 +45,14 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
     public var overflow: Int { max(0, lines.count - Self.maxVisibleLines) }
     public var newestLine: AttentionLine? { lines.last }
     public var badgeCount: Int { lines.count }
+    /// Whether anything is shown or due, i.e. whether focus needs to be checked.
+    public var hasPendingWork: Bool { !lines.isEmpty || !scheduled.isEmpty }
+
+    /// Returns and clears the sessions acknowledged since the last call, so the store can mark them idle.
+    public mutating func takeAcknowledged() -> [String] {
+        defer { acknowledged = [] }
+        return acknowledged
+    }
 
     public mutating func handle(
         _ effects: [StoreEffect], prefs: AppPreferences, now: Date, quiet: Bool = false,
@@ -55,6 +65,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             switch effect {
             case let .raise(id, kind, at):
                 scheduled.removeAll { $0.sessionID == id }
+                if lines.contains(where: { $0.sessionID == id && $0.kind == kind }) { continue }   // already alerting
                 if at > now {
                     scheduled.append(AttentionLine(sessionID: id, kind: kind, raisedAt: at))
                 } else if let line = admit(id, kind, at, isLookingAt) {
@@ -81,7 +92,11 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             if let line = admit(item.sessionID, item.kind, item.raisedAt, isLookingAt) { added.append(line) }
         }
         let before = lines.count
-        lines.removeAll { line in !added.contains(line) && isLookingAt(line.sessionID) }
+        lines.removeAll { line in
+            guard !added.contains(line), isLookingAt(line.sessionID) else { return false }
+            acknowledged.append(line.sessionID)
+            return true
+        }
         var commands = present(added: added, removed: lines.count < before, prefs: prefs, now: now)
 
         let suppressed = prefs.suppressesJump(at: now)
@@ -113,6 +128,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
 
     public mutating func acknowledge(sessionID: String, prefs: AppPreferences, now: Date) -> [PresentationCommand] {
         scheduled.removeAll { $0.sessionID == sessionID }
+        acknowledged.append(sessionID)
         guard remove(sessionID) else { return [] }
         return present(added: [], removed: true, prefs: prefs, now: now)
     }
@@ -121,7 +137,11 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
 
     /// Adds (or replaces) the line for a session unless the user is already looking at it.
     private mutating func admit(_ id: String, _ kind: AlertKind, _ at: Date, _ isLookingAt: (String) -> Bool) -> AttentionLine? {
-        guard !isLookingAt(id) else { return nil }
+        if lines.contains(where: { $0.sessionID == id && $0.kind == kind }) { return nil }
+        guard !isLookingAt(id) else {
+            acknowledged.append(id)
+            return nil
+        }
         lines.removeAll { $0.sessionID == id }
         let line = AttentionLine(sessionID: id, kind: kind, raisedAt: at)
         lines.append(line)

@@ -3,13 +3,24 @@ import Foundation
 /// A directory of one-event-per-file JSON. Writers are hook processes; the single reader is the app.
 /// File names sort in write order: `<ts ns, 20>-<pid, 10>-<seq, 6>.json`.
 public struct EventSpool: Sendable {
-    public let directory: URL
+    public enum SpoolError: Error, Equatable {
+        /// Nobody is draining (app quit or deleted with hooks installed): drop the event.
+        case full
+    }
 
-    public init(directory: URL) {
+    public let directory: URL
+    /// Most unread events kept; beyond this, writes are refused so the folder can't grow forever.
+    public let capacity: Int
+
+    public init(directory: URL, capacity: Int = 2000) {
         self.directory = directory
+        self.capacity = capacity
     }
 
     public func write(_ event: HookEvent) throws {
+        let pending = (try? FileManager.default.contentsOfDirectory(atPath: directory.path))?
+            .filter { !$0.hasPrefix(".") && $0.hasSuffix(".json") }.count ?? 0
+        guard pending < capacity else { throw SpoolError.full }
         let name = Self.fileName(for: event)
         let data = try JSONEncoder().encode(event)
         let temporary = directory.appendingPathComponent(".tmp-" + name)

@@ -33,9 +33,22 @@ public enum NavigationTarget: Equatable, Sendable {
         return .none
     }
 
+    /// `open` arguments for targets LaunchServices can bring forward. Activating another app from a
+    /// background menu-bar app is unreliable on macOS 14+, while `open -b` always works.
+    public var openArguments: [String]? {
+        switch self {
+        case let .vscode(folder): return ["-b", KnownApp.vscode, folder]
+        case let .activate(bundleID): return ["-b", bundleID]
+        default: return nil
+        }
+    }
+
     /// iTerm's session UUID from `ITERM_SESSION_ID`, or from an iTerm-style `TERM_SESSION_ID`
-    /// (`w<N>t<N>p<N>:<UUID>`), which is all a background-hosted session keeps.
+    /// (`w<N>t<N>p<N>:<UUID>`), which is all a background-hosted session keeps. Not trusted when the
+    /// session runs in tmux or another app: those inherit the id of the iTerm tab they started from.
     static func itermUUID(_ origin: Origin) -> String? {
+        if let bundleID = origin.bundleID, bundleID != KnownApp.iterm { return nil }
+        if let program = origin.termProgram, ["tmux", "vscode"].contains(program) { return nil }
         for candidate in [origin.itermSessionID, origin.termSessionID].compactMap({ $0 }) {
             guard candidate.range(of: #"^w\d+t\d+p\d+:[0-9A-Fa-f-]+$"#, options: .regularExpression) != nil,
                   let colon = candidate.firstIndex(of: ":")
@@ -52,50 +65,84 @@ public enum AppleScriptSource {
         text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
     }
 
+    // Every script carries an Apple-event timeout so a stalled terminal can't freeze the app.
+
     public static func itermSelect(uuid: String) -> String {
         """
-        tell application id "\(KnownApp.iterm)"
-          repeat with w in windows
-            repeat with t in tabs of w
-              repeat with s in sessions of t
-                if unique id of s is "\(escape(uuid))" then
-                  tell w to select
-                  tell t to select
-                  tell s to select
-                  activate
-                  return "ok"
-                end if
+        with timeout of 3 seconds
+          tell application id "\(KnownApp.iterm)"
+            repeat with w in windows
+              repeat with t in tabs of w
+                repeat with s in sessions of t
+                  if unique id of s is "\(escape(uuid))" then
+                    tell w to select
+                    tell t to select
+                    tell s to select
+                    activate
+                    return "ok"
+                  end if
+                end repeat
               end repeat
             end repeat
-          end repeat
-        end tell
+          end tell
+        end timeout
         return "missing"
         """
     }
 
     public static func itermCurrentSessionID() -> String {
-        "tell application id \"\(KnownApp.iterm)\" to get unique id of current session of current window"
+        "with timeout of 1 second\ntell application id \"\(KnownApp.iterm)\" to get unique id of current session of current window\nend timeout"
     }
 
     public static func terminalSelect(tty: String) -> String {
         """
-        tell application id "\(KnownApp.terminal)"
-          repeat with w in windows
-            repeat with t in tabs of w
-              if tty of t is "\(escape(tty))" then
-                set selected of t to true
-                set index of w to 1
-                activate
-                return "ok"
-              end if
+        with timeout of 3 seconds
+          tell application id "\(KnownApp.terminal)"
+            repeat with w in windows
+              repeat with t in tabs of w
+                if tty of t is "\(escape(tty))" then
+                  set selected of t to true
+                  set index of w to 1
+                  activate
+                  return "ok"
+                end if
+              end repeat
             end repeat
-          end repeat
-        end tell
+          end tell
+        end timeout
         return "missing"
         """
     }
 
     public static func terminalSelectedTTY() -> String {
-        "tell application id \"\(KnownApp.terminal)\" to get tty of selected tab of front window"
+        "with timeout of 1 second\ntell application id \"\(KnownApp.terminal)\" to get tty of selected tab of front window\nend timeout"
+    }
+}
+
+/// What the user is looking at right now, read once per tick (spec §5.4: only iTerm2 and Terminal
+/// can be answered precisely; anything else, or a user away from the keyboard, counts as not looking).
+public struct FocusSnapshot: Equatable, Sendable {
+    /// No input for this long means the user stepped away, even if the tab is still in front.
+    public static let idleThreshold: Double = 60
+
+    public var frontmostBundleID: String?
+    public var itermCurrentSessionUUID: String?
+    public var terminalSelectedTTY: String?
+    public var userIdleSeconds: Double
+
+    public init(frontmostBundleID: String?, itermCurrentSessionUUID: String?, terminalSelectedTTY: String?, userIdleSeconds: Double) {
+        self.frontmostBundleID = frontmostBundleID
+        self.itermCurrentSessionUUID = itermCurrentSessionUUID
+        self.terminalSelectedTTY = terminalSelectedTTY
+        self.userIdleSeconds = userIdleSeconds
+    }
+
+    public func isLookingAt(_ origin: Origin, cwd: String) -> Bool {
+        guard userIdleSeconds < Self.idleThreshold else { return false }
+        switch NavigationTarget.resolve(origin, cwd: cwd) {
+        case let .iterm(uuid): return frontmostBundleID == KnownApp.iterm && itermCurrentSessionUUID == uuid
+        case let .terminal(tty): return frontmostBundleID == KnownApp.terminal && terminalSelectedTTY == tty
+        default: return false
+        }
     }
 }
