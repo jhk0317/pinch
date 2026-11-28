@@ -1,0 +1,61 @@
+import Foundation
+
+public enum SessionState: String, Codable, Sendable {
+    /// Waiting for the next prompt, nothing pending.
+    case idle
+    case working
+    /// Finished its turn; the user's move. Alerts.
+    case done
+    /// Waiting for permission or other input. Alerts after the grace period.
+    case waiting
+    /// Ended its turn with background tasks still running; Claude will resume on its own.
+    case backgroundWait
+    /// Ended its turn with a `/loop` or scheduled wake-up pending.
+    case looping
+
+    public var needsAttention: Bool { self == .done || self == .waiting }
+}
+
+public struct Session: Codable, Equatable, Sendable {
+    public var id: String
+    public var cwd: String
+    public var state: SessionState
+    public var stateSince: Date
+    public var lastEventAt: Date
+    public var lastPrompt: String?
+    public var waitingDetail: String?
+    public var origin: Origin
+
+    public init(
+        id: String, cwd: String, state: SessionState, stateSince: Date, lastEventAt: Date,
+        lastPrompt: String? = nil, waitingDetail: String? = nil, origin: Origin
+    ) {
+        self.id = id
+        self.cwd = cwd
+        self.state = state
+        self.stateSince = stateSince
+        self.lastEventAt = lastEventAt
+        self.lastPrompt = lastPrompt
+        self.waitingDetail = waitingDetail
+        self.origin = origin
+    }
+
+    /// Folder name of the working directory, e.g. `eeg-pipeline`.
+    public var folderName: String {
+        let name = URL(fileURLWithPath: cwd).lastPathComponent
+        return name.isEmpty || name == "/" ? cwd : name
+    }
+}
+
+public enum AlertKind: String, Codable, Sendable {
+    case done
+    case waiting
+}
+
+/// What the store asks the attention policy to do.
+public enum StoreEffect: Equatable, Sendable {
+    /// Alert for this session at `at` (now, or after the waiting grace period).
+    case raise(sessionID: String, kind: AlertKind, at: Date)
+    /// Drop any pending or shown alert for this session, silently.
+    case retract(sessionID: String)
+}
