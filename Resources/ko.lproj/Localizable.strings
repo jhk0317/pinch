@@ -96,3 +96,8 @@
 "sharing.mode.muteSound" = "소리만 끄기 (뛰어내리기는 그대로)";
 "sharing.mode.noJump" = "뛰어내리기만 끄기 (소리는 그대로)";
 "menu.sharingQuiet" = "화면 공유 중이라 조용히 하는 중";
+
+/* About */
+"settings.about" = "정보";
+"settings.version" = "버전 %@";
+"settings.support" = "☕ 커피 한 잔 사 주기";

@@ -96,3 +96,8 @@
 "sharing.mode.muteSound" = "Sound only (still jump)";
 "sharing.mode.noJump" = "Jumping only (still play the sound)";
 "menu.sharingQuiet" = "Quiet: your screen is being shared";
+
+/* About */
+"settings.about" = "About";
+"settings.version" = "Version %@";
+"settings.support" = "☕ Buy me a coffee";

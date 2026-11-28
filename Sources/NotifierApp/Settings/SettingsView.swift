@@ -68,6 +68,8 @@ final class SettingsViewModel {
         app?.injectTestAlert(name: L10n.t("onboarding.testSession"))
     }
 
+    static let supportURL = URL(string: "https://buymeacoffee.com/jhk0317")!
+
     func openSkinFolder() {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Skins/clawd") else { return }
         NSWorkspace.shared.activateFileViewerSelecting([folder])
@@ -155,6 +157,11 @@ struct SettingsView: View {
             Section(L10n.t("settings.advanced")) {
                 Button(L10n.t("settings.test")) { model.testAlert() }
                 Button(L10n.t("settings.skin")) { model.openSkinFolder() }
+            }
+            Section(L10n.t("settings.about")) {
+                Text(L10n.f("settings.version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"))
+                    .foregroundStyle(.secondary)
+                Button(L10n.t("settings.support")) { NSWorkspace.shared.open(SettingsViewModel.supportURL) }
             }
         }
         .formStyle(.grouped)

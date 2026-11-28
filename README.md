@@ -2,6 +2,8 @@
 
 # Pinch
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/jhk0317)
+
 A macOS menu-bar companion for [Claude Code](https://code.claude.com). Clawd lives in your menu bar
 and types while your sessions work. When a session finishes or waits for your approval, Clawd jumps
 down onto your screen and bounces, with a little sound and a bubble naming the session. Click Clawd
@@ -104,6 +106,10 @@ log show --predicate 'subsystem == "notifier"' --info --last 5m
 
 See [docs/RELEASING.md](docs/RELEASING.md). CI runs the tests on every push. Pushing a `v*` tag
 builds, signs and notarizes a DMG and attaches it to a draft release.
+
+## Support
+
+If Pinch saves you some waiting time, you can [buy me a coffee](https://buymeacoffee.com/jhk0317). ☕
 
 ## License
 
