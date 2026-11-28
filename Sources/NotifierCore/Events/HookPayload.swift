@@ -1,0 +1,76 @@
+import Foundation
+
+public enum HookPayloadError: Error, Equatable {
+    case notJSON
+    case missingField(String)
+}
+
+/// Turns the raw JSON a Claude Code hook receives on stdin, plus the hook's environment,
+/// into a slim `HookEvent`. Large fields (`tool_input`, `tool_response`, …) are dropped.
+public enum HookPayload {
+    public static let maxTextLength = 200
+
+    public static func makeEvent(
+        payload: Data, environment: [String: String], claudePID: Int32?, tty: String?, now: Date
+    ) throws -> HookEvent {
+        guard let object = try? JSONSerialization.jsonObject(with: payload),
+              let fields = object as? [String: Any]
+        else { throw HookPayloadError.notJSON }
+        guard let sessionID = fields["session_id"] as? String else {
+            throw HookPayloadError.missingField("session_id")
+        }
+        guard let event = fields["hook_event_name"] as? String else {
+            throw HookPayloadError.missingField("hook_event_name")
+        }
+        let origin = Origin(
+            termProgram: environment["TERM_PROGRAM"],
+            itermSessionID: environment["ITERM_SESSION_ID"],
+            termSessionID: environment["TERM_SESSION_ID"],
+            bundleID: environment["__CFBundleIdentifier"],
+            entrypoint: environment["CLAUDE_CODE_ENTRYPOINT"],
+            attended: attended(environment["CLAUDE_CODE_SESSION_ATTENDED"]),
+            claudePID: claudePID,
+            tty: tty
+        )
+        return HookEvent(
+            ts: now.timeIntervalSince1970,
+            event: event,
+            sessionID: sessionID,
+            cwd: fields["cwd"] as? String,
+            transcriptPath: fields["transcript_path"] as? String,
+            prompt: truncated(fields["prompt"] as? String),
+            notificationType: fields["notification_type"] as? String,
+            message: truncated(fields["message"] as? String),
+            toolName: fields["tool_name"] as? String,
+            source: fields["source"] as? String,
+            reason: fields["reason"] as? String,
+            backgroundTaskCount: count(fields["background_tasks"]),
+            sessionCronCount: count(fields["session_crons"]),
+            origin: origin
+        )
+    }
+
+    static func truncated(_ text: String?) -> String? {
+        guard let text, text.count > maxTextLength else { return text }
+        return String(text.prefix(maxTextLength)) + "…"
+    }
+
+    /// `background_tasks` / `session_crons` are arrays today (docs/verification.md);
+    /// objects and plain numbers are accepted too so a format change doesn't break counting.
+    static func count(_ value: Any?) -> Int? {
+        switch value {
+        case let array as [Any]: return array.count
+        case let dictionary as [String: Any]: return dictionary.count
+        case let number as NSNumber: return number.intValue
+        default: return nil
+        }
+    }
+
+    static func attended(_ raw: String?) -> Bool? {
+        switch raw {
+        case "1": return true
+        case "0": return false
+        default: return nil
+        }
+    }
+}
