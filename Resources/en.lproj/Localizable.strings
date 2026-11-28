@@ -38,3 +38,49 @@
 "sound.drop" = "Water drop";
 "sound.knock" = "Knock knock";
 "sound.pen" = "Pen + click";
+
+/* Settings */
+"settings.title" = "Settings";
+"settings.alerts" = "Alerts";
+"settings.mode" = "When a session needs you";
+"settings.mode.stay" = "Stay on screen until I check";
+"settings.mode.once" = "Bounce once, then go back";
+"settings.rebounce" = "Bounce again every";
+"settings.grace" = "Wait before alerting for approval";
+"settings.seconds" = "%d seconds";
+"settings.sound" = "Sound";
+"settings.sound.enabled" = "Play a sound";
+"settings.volume" = "Volume";
+"settings.preview.done" = "▶ Done";
+"settings.preview.wait" = "▶ Approval";
+"settings.general" = "General";
+"settings.login" = "Open at login";
+"settings.hooks" = "Claude Code hooks";
+"settings.hooks.installed" = "Installed in %@";
+"settings.hooks.missing" = "Not installed";
+"settings.hooks.install" = "Install again";
+"settings.hooks.remove" = "Remove";
+"settings.hooks.backup" = "Backup saved: %@";
+"settings.advanced" = "Advanced";
+"settings.test" = "Show a test alert";
+"settings.skin" = "Open the character folder";
+"error.generic" = "Something went wrong: %@";
+"error.invalidJSON" = "settings.json is not valid JSON, so nothing was changed. Fix the file and try again.";
+"error.shape" = "settings.json has an unexpected \"%@\" entry, so nothing was changed.";
+
+/* Onboarding */
+"onboarding.title" = "Hi! I'm here to tell you when Claude Code is done.";
+"onboarding.step1.body" = "To know when a session finishes or needs approval, I add a few lines to your Claude Code settings. Your existing settings and hooks stay exactly as they are, and a backup is saved first.";
+"onboarding.step1.file" = "File: %@";
+"onboarding.step1.events" = "Events: %@";
+"onboarding.install" = "Install";
+"onboarding.skip" = "Skip for now";
+"onboarding.installed" = "Installed. Backup: %@";
+"onboarding.step2.title" = "Pick a sound";
+"onboarding.step2.body" = "You can change it any time in Settings.";
+"onboarding.next" = "Next";
+"onboarding.step3.title" = "Try it";
+"onboarding.step3.body" = "Press the button and watch the top right of your screen. Click me or the bubble to dismiss the alert. If macOS asks whether I may control your terminal, allow it so I can open the right tab.";
+"onboarding.test" = "Show a test alert";
+"onboarding.done" = "Done";
+"onboarding.testSession" = "test-session";

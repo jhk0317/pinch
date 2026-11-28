@@ -38,3 +38,49 @@
 "sound.drop" = "물방울 퐁";
 "sound.knock" = "똑똑똑 노크";
 "sound.pen" = "사각사각 + 딸깍";
+
+/* Settings */
+"settings.title" = "설정";
+"settings.alerts" = "알림";
+"settings.mode" = "세션이 나를 기다릴 때";
+"settings.mode.stay" = "확인할 때까지 화면에서 기다리기";
+"settings.mode.once" = "한 번 알리고 메뉴바로 돌아가기";
+"settings.rebounce" = "다시 튀는 간격";
+"settings.grace" = "승인 대기 알림 전 기다리는 시간";
+"settings.seconds" = "%d초";
+"settings.sound" = "소리";
+"settings.sound.enabled" = "소리 켜기";
+"settings.volume" = "볼륨";
+"settings.preview.done" = "▶ 완료";
+"settings.preview.wait" = "▶ 승인 대기";
+"settings.general" = "일반";
+"settings.login" = "로그인할 때 자동 실행";
+"settings.hooks" = "Claude Code hook";
+"settings.hooks.installed" = "%@에 설치됨";
+"settings.hooks.missing" = "설치되지 않음";
+"settings.hooks.install" = "다시 설치";
+"settings.hooks.remove" = "제거";
+"settings.hooks.backup" = "백업 저장됨: %@";
+"settings.advanced" = "고급";
+"settings.test" = "테스트 알림 보기";
+"settings.skin" = "캐릭터 폴더 열기";
+"error.generic" = "문제가 생겼어요: %@";
+"error.invalidJSON" = "settings.json이 올바른 JSON이 아니라서 아무것도 바꾸지 않았어요. 파일을 고친 뒤 다시 시도해 주세요.";
+"error.shape" = "settings.json의 \"%@\" 항목이 예상과 달라서 아무것도 바꾸지 않았어요.";
+
+/* Onboarding */
+"onboarding.title" = "안녕하세요! Claude Code가 끝나면 알려드릴게요.";
+"onboarding.step1.body" = "세션이 끝나거나 승인을 기다리는 걸 알 수 있도록 Claude Code 설정에 몇 줄을 추가해요. 기존 설정과 hook은 그대로 두고, 먼저 백업을 저장해요.";
+"onboarding.step1.file" = "파일: %@";
+"onboarding.step1.events" = "이벤트: %@";
+"onboarding.install" = "설치";
+"onboarding.skip" = "나중에 하기";
+"onboarding.installed" = "설치했어요. 백업: %@";
+"onboarding.step2.title" = "소리를 골라 주세요";
+"onboarding.step2.body" = "설정에서 언제든 바꿀 수 있어요.";
+"onboarding.next" = "다음";
+"onboarding.step3.title" = "한번 볼까요";
+"onboarding.step3.body" = "버튼을 누르고 화면 오른쪽 위를 봐 주세요. 저나 말풍선을 누르면 알림이 사라져요. macOS가 터미널을 제어해도 되는지 물어보면 허용해 주세요. 그래야 정확한 탭을 열어 드릴 수 있어요.";
+"onboarding.test" = "테스트 알림 보기";
+"onboarding.done" = "완료";
+"onboarding.testSession" = "테스트-세션";

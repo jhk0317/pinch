@@ -1,0 +1,175 @@
+import AppKit
+import NotifierCore
+import Observation
+import SwiftUI
+
+/// State and actions behind the settings and onboarding windows.
+@MainActor
+@Observable
+final class SettingsViewModel {
+    let preferences: PreferencesStore
+    @ObservationIgnored let hooks: HookSetup
+    @ObservationIgnored weak var app: AppModel?
+    var hooksInstalled = false
+    var hookMessage: String?
+    var loginEnabled = LoginItem.isEnabled
+
+    init(preferences: PreferencesStore, hooks: HookSetup, app: AppModel) {
+        self.preferences = preferences
+        self.hooks = hooks
+        self.app = app
+        hooksInstalled = hooks.isInstalled
+    }
+
+    func binding<T>(_ keyPath: WritableKeyPath<AppPreferences, T>) -> Binding<T> {
+        Binding(get: { self.preferences.value[keyPath: keyPath] },
+                set: { newValue in self.preferences.update { $0[keyPath: keyPath] = newValue } })
+    }
+
+    /// Installs the hooks; returns the backup path for display, or nil after showing an error.
+    @discardableResult
+    func installHooks() -> Bool {
+        do {
+            let backup = try hooks.install()
+            hookMessage = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+            hooksInstalled = hooks.isInstalled
+            return true
+        } catch {
+            hookMessage = HookSetup.message(for: error)
+            return false
+        }
+    }
+
+    func removeHooks() {
+        do {
+            let backup = try hooks.uninstall()
+            hookMessage = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+        } catch {
+            hookMessage = HookSetup.message(for: error)
+        }
+        hooksInstalled = hooks.isInstalled
+    }
+
+    func setLogin(_ enabled: Bool) {
+        do {
+            try LoginItem.set(enabled)
+        } catch {
+            hookMessage = L10n.f("error.generic", error.localizedDescription)
+        }
+        loginEnabled = LoginItem.isEnabled
+        preferences.update { $0.launchAtLogin = loginEnabled }
+    }
+
+    func preview(_ soundID: String, _ kind: AlertKind) {
+        app?.overlay?.soundPlayer.preview(soundID: soundID, kind: kind, volume: preferences.value.volume)
+    }
+
+    func testAlert() {
+        app?.injectTestAlert(name: L10n.t("onboarding.testSession"))
+    }
+
+    func openSkinFolder() {
+        guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Skins/clawd") else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([folder])
+    }
+}
+
+/// Ten sounds with previews; the selected one is marked (spec §5.6).
+struct SoundPicker: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(SoundCatalog.all, id: \.id) { option in
+                HStack {
+                    Image(systemName: model.preferences.value.soundID == option.id ? "largecircle.fill.circle" : "circle")
+                        .foregroundStyle(Color.accentColor)
+                    Text(L10n.t(option.nameKey))
+                    Spacer()
+                    Button(L10n.t("settings.preview.done")) { model.preview(option.id, .done) }
+                    Button(L10n.t("settings.preview.wait")) { model.preview(option.id, .waiting) }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { model.preferences.update { $0.soundID = option.id } }
+                .padding(.vertical, 2)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+}
+
+struct SettingsView: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        Form {
+            Section(L10n.t("settings.alerts")) {
+                Picker(L10n.t("settings.mode"), selection: model.binding(\.alertMode)) {
+                    Text(L10n.t("settings.mode.stay")).tag(AlertMode.stayUntilAcknowledged)
+                    Text(L10n.t("settings.mode.once")).tag(AlertMode.notifyOnce)
+                }
+                if model.preferences.value.alertMode == .stayUntilAcknowledged {
+                    seconds(L10n.t("settings.rebounce"), \.rebounceInterval, [10, 20, 30, 60])
+                }
+                seconds(L10n.t("settings.grace"), \.waitingGrace, [3, 5, 10])
+            }
+            Section(L10n.t("settings.sound")) {
+                Toggle(L10n.t("settings.sound.enabled"), isOn: model.binding(\.soundEnabled))
+                Slider(value: model.binding(\.volume), in: 0...1) { Text(L10n.t("settings.volume")) }
+                SoundPicker(model: model)
+            }
+            Section(L10n.t("settings.general")) {
+                Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
+            }
+            Section(L10n.t("settings.hooks")) {
+                Text(model.hooksInstalled ? L10n.f("settings.hooks.installed", model.hooks.settingsURL.path) : L10n.t("settings.hooks.missing"))
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button(L10n.t(model.hooksInstalled ? "settings.hooks.install" : "onboarding.install")) { model.installHooks() }
+                    Button(L10n.t("settings.hooks.remove")) { model.removeHooks() }.disabled(!model.hooksInstalled)
+                }
+                if let message = model.hookMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            Section(L10n.t("settings.advanced")) {
+                Button(L10n.t("settings.test")) { model.testAlert() }
+                Button(L10n.t("settings.skin")) { model.openSkinFolder() }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func seconds(_ title: String, _ keyPath: WritableKeyPath<AppPreferences, TimeInterval>, _ options: [Int]) -> some View {
+        Picker(title, selection: model.binding(keyPath)) {
+            ForEach(options, id: \.self) { Text(L10n.f("settings.seconds", $0)).tag(TimeInterval($0)) }
+        }
+    }
+}
+
+/// Opens SwiftUI content in a normal window for this menu-bar-only app.
+@MainActor
+final class WindowPresenter {
+    private var windows: [String: NSWindow] = [:]
+
+    func show<Content: View>(_ key: String, title: String, @ViewBuilder content: () -> Content) {
+        if let window = windows[key] {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
+            window.title = title
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            windows[key] = window
+            window.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate()
+    }
+
+    func close(_ key: String) {
+        windows[key]?.close()
+    }
+}

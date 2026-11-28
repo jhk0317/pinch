@@ -39,6 +39,8 @@ final class AppModel {
 
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
+    private let windows = WindowPresenter()
+    private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, hooks: HookSetup(paths: paths), app: self)
     private let menu = MenuBuilder()
     private var watcher: SpoolWatcher?
     private var tickTimer: Timer?
@@ -73,6 +75,11 @@ final class AppModel {
         }
         menu.model = self
         preferencesStore.onChange = { [weak self] in self?.refreshUI() }
+        do { try HookSetup(paths: paths).refreshHelper() } catch {
+            debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
+        }
+        if !preferences.onboardingDone { showOnboarding() }
+        if ProcessInfo.processInfo.environment["NOTIFIER_OPEN"] == "settings" { openSettings() }   // dev aid
 
         drain(quiet: true)   // catch up on events from while the app was not running, without a jump storm
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
@@ -169,7 +176,14 @@ final class AppModel {
     }
 
     func openSettings() {
-        debugLog.info("settings window arrives in Task 11")
+        settingsModel.hooksInstalled = settingsModel.hooks.isInstalled
+        windows.show("settings", title: L10n.t("settings.title")) { SettingsView(model: settingsModel) }
+    }
+
+    func showOnboarding() {
+        windows.show("onboarding", title: appName) {
+            OnboardingView(model: settingsModel) { [weak self] in self?.windows.close("onboarding") }
+        }
     }
 
     // MARK: UI and persistence

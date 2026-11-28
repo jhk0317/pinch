@@ -1,14 +1,16 @@
 import Foundation
 import NotifierCore
+import Observation
 
-/// `AppPreferences` persisted as JSON in UserDefaults.
+/// `AppPreferences` persisted as JSON in UserDefaults. Observable so SwiftUI settings update live.
 @MainActor
+@Observable
 final class PreferencesStore {
     static let key = "preferences.v1"
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
     private(set) var value: AppPreferences
-    var onChange: (() -> Void)?
+    @ObservationIgnored var onChange: (() -> Void)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
