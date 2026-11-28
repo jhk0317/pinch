@@ -207,7 +207,8 @@ func preToolUseMeansSelfResume(from: SessionState) {
 
 @Test func orderedForMenu() {
     var s = SessionStore()
-    _ = s.apply(ev("SessionStart", "idle", ts: 1), waitingGrace: grace)
+    _ = s.apply(ev("UserPromptSubmit", "idle", ts: 1), waitingGrace: grace)
+    _ = s.markInterrupted("idle", now: date(1))
     _ = s.apply(ev("Stop", "loop", ts: 2, bg: 0, cron: 1), waitingGrace: grace)
     _ = s.apply(ev("Stop", "bg", ts: 3, bg: 1, cron: 0), waitingGrace: grace)
     _ = s.apply(ev("UserPromptSubmit", "work", ts: 4), waitingGrace: grace)
@@ -234,14 +235,28 @@ func preToolUseMeansSelfResume(from: SessionState) {
     #expect(s.sessions.isEmpty)
 }
 
-@Test func markInterruptedOnlyFromWorking() {
-    var s = store(in: .working)
-    let fx = s.markInterrupted("s1", now: date(50))
-    #expect(!fx.contains { if case .raise = $0 { return true } else { return false } })
+@Test(arguments: [SessionState.working, .waiting])
+func markInterruptedEndsWorkOrWait(from: SessionState) {
+    var s = store(in: from)
+    #expect(s.markInterrupted("s1", now: date(50)) == [.retract(sessionID: "s1")])
     #expect(s.sessions["s1"]?.state == .idle)
-    var d = store(in: .done)
-    #expect(d.markInterrupted("s1", now: date(50)) == [])
-    #expect(d.sessions["s1"]?.state == .done)
+}
+
+@Test(arguments: [SessionState.done, .idle, .backgroundWait, .looping])
+func markInterruptedLeavesOtherStates(from: SessionState) {
+    var s = store(in: from)
+    #expect(s.markInterrupted("s1", now: date(50)) == [])
+    #expect(s.sessions["s1"]?.state == from)
+}
+
+@Test func spareSessionsStayOutOfTheMenuUntilUsed() {
+    var s = SessionStore()
+    let spare = Origin(entrypoint: "cli", attended: false, claudePID: 7)
+    _ = s.apply(ev("SessionStart", "spare", origin: spare), waitingGrace: grace)
+    #expect(s.sessions["spare"] != nil)
+    #expect(s.orderedForMenu.isEmpty)
+    _ = s.apply(ev("UserPromptSubmit", "spare", ts: 2, prompt: "hi", origin: spare), waitingGrace: grace)
+    #expect(s.orderedForMenu.map(\.id) == ["spare"])
 }
 
 @Test func transcriptProbe() {
@@ -253,4 +268,10 @@ func preToolUseMeansSelfResume(from: SessionState) {
     #expect(TranscriptProbe.wasInterrupted(tail: interrupted))
     #expect(!TranscriptProbe.wasInterrupted(tail: resumed))
     #expect(!TranscriptProbe.wasInterrupted(tail: ""))
+    // Real transcripts write meta entries after the marker (docs/verification.md).
+    let withMeta = interrupted + "\n" + #"{"type":"api-request-blob","message":{"content":[{"type":"text","text":"x"}]}}"#
+        + "\n" + #"{"type":"file-history-snapshot","snapshot":{}}"#
+    #expect(TranscriptProbe.wasInterrupted(tail: withMeta))
+    let denied = #"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#
+    #expect(TranscriptProbe.wasInterrupted(tail: "partial line without start\n" + denied))
 }

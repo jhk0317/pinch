@@ -34,6 +34,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
             id: id, cwd: e.cwd ?? "", state: .idle, stateSince: at, lastEventAt: at, origin: e.origin)
         session.lastEventAt = at
         session.origin = e.origin
+        if e.event != "SessionStart" { session.hasActivity = true }
         if let cwd = e.cwd { session.cwd = cwd }
 
         var effects: [StoreEffect] = []
@@ -100,9 +101,10 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return effects
     }
 
-    /// Esc fires no `Stop`; the app detects it from the transcript and calls this.
+    /// Esc and a permission denial send no hook event; the app detects them from the transcript
+    /// and calls this. Only a working or waiting session can be interrupted.
     public mutating func markInterrupted(_ id: String, now: Date) -> [StoreEffect] {
-        guard var session = sessions[id], session.state == .working else { return [] }
+        guard var session = sessions[id], session.state == .working || session.state == .waiting else { return [] }
         session.state = .idle
         session.stateSince = now
         sessions[id] = session
@@ -113,7 +115,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
     public func displayName(for id: String) -> String {
         guard let session = sessions[id] else { return id }
         let name = session.folderName
-        let shared = sessions.values.contains { $0.id != id && $0.folderName == name }
+        let shared = sessions.values.contains { $0.id != id && $0.hasActivity && $0.folderName == name }
         guard shared, let prompt = session.lastPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
               !prompt.isEmpty
         else { return name }
@@ -132,7 +134,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
             case .idle: return 4
             }
         }
-        return sessions.values.sorted {
+        return sessions.values.filter(\.hasActivity).sorted {
             let (a, b) = (rank($0.state), rank($1.state))
             if a != b { return a < b }
             if $0.stateSince != $1.stateSince { return $0.stateSince > $1.stateSince }
@@ -141,12 +143,19 @@ public struct SessionStore: Codable, Equatable, Sendable {
     }
 }
 
-/// Detects an Esc interrupt from the tail of a session transcript (JSONL).
+/// Detects an Esc interrupt or a permission denial from the tail of a session transcript (JSONL).
+/// Both leave a `user` entry starting with the marker. Meta entries written afterwards are skipped
+/// by looking only at the last `user`/`assistant` entry (docs/verification.md).
 public enum TranscriptProbe {
     public static let interruptMarker = "[Request interrupted by user"
 
     public static func wasInterrupted(tail: String) -> Bool {
-        let lastEntry = tail.split(whereSeparator: \.isNewline).last { $0.contains("\"type\"") }
-        return lastEntry?.contains(interruptMarker) ?? false
+        for line in tail.split(whereSeparator: \.isNewline).reversed() {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let type = object["type"] as? String, type == "user" || type == "assistant"
+            else { continue }
+            return type == "user" && line.contains(interruptMarker)
+        }
+        return false
     }
 }

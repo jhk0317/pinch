@@ -8,13 +8,41 @@ was never touched during the spike.
 
 | Question | Finding | Decision |
 |---|---|---|
-| Q2 non-interactive | `claude -p`: env `CLAUDE_CODE_ENTRYPOINT=sdk-cli`, `CLAUDE_CODE_SESSION_ATTENDED=0`; transcript `entrypoint` = `sdk-cli`. Interactive iTerm session: `cli` / `1`. | `Interactivity.isInteractive` = entrypoint does not start with `sdk` **and** attended ≠ `0`. Add `Origin.attended: Bool?` (from `CLAUDE_CODE_SESSION_ATTENDED`). |
-| Q3 claude pid | The hook's direct parent is the `claude` process, and `CLAUDE_PID` env equals it. | Use `CLAUDE_PID` env; fall back to `ProcessInspector.claudeAncestor`. |
+| Q2 non-interactive | `claude -p`: env `CLAUDE_CODE_ENTRYPOINT=sdk-cli`, `CLAUDE_CODE_SESSION_ATTENDED=0`; transcript `entrypoint` = `sdk-cli`. Interactive iTerm session: `cli` / `1`. | Superseded below: `attended` is **not** reliable (background-hosted interactive sessions report `0`). Use the entrypoint only. |
+| Q3 claude pid | The hook's direct parent is the `claude` process, and `CLAUDE_PID` env equals it. | Use `CLAUDE_PID` env; fall back to the direct parent (`ProcessInspector.claudePID`). |
 | Q6 background | `Stop.background_tasks` is an array of `{id, type:"shell", status:"running", description, command}` while a background shell runs; `[]` otherwise. `session_crons` is an array (`[]` when none). | Count = array length (as planned). |
 | Self-resume | When a background task finishes, Claude resumes via a `UserPromptSubmit` whose `prompt` starts with `<task-notification>`, then a later `Stop` with `background_tasks: []`. | Treat such prompts as self-resume: go `working` + retract, but do not overwrite `lastPrompt`. |
 | Payload keys | Common: `session_id, transcript_path, cwd, hook_event_name, permission_mode, prompt_id, effort`. `Stop`: `background_tasks, session_crons, stop_hook_active, last_assistant_message`. `SessionStart.source` = `startup`. `SessionEnd.reason` = `other` for `-p`. | Matches the docs. |
 | Live reload | Project-local hooks were picked up by an already-running session without restart. | — |
 
-## User-run results
+## User-run results (2026-11-29)
 
-Pending: iTerm approve/deny/Esc/background/`/loop`, VS Code, Claude desktop app, Terminal.app.
+| Client | entrypoint | bundle id | Other env | Hooks fire? |
+|---|---|---|---|---|
+| iTerm2 (direct) | `cli`, attended `1` | `com.googlecode.iterm2` | `TERM_PROGRAM=iTerm.app`; `ITERM_SESSION_ID` and `TERM_SESSION_ID` are both `w4t0p0:<UUID>`; tty `ttys001` | yes |
+| iTerm2, background-hosted session (Claude Code moved it into `claude --bg-pty-host` and forked it: `SessionStart.source = fork`, new session id) | `cli`, attended **`0`** | none | no `TERM_PROGRAM`/`ITERM_SESSION_ID`; `TERM_SESSION_ID=w4t0p0:<UUID>` survives; tty is the host pty | yes |
+| Pre-warmed spare (`claude bg-spare`) | `cli`, attended `0` | none | sends `SessionStart` only, and stays alive | yes |
+| VS Code extension | `claude-vscode`, attended `1` | `com.microsoft.VSCode` | no tty; `CLAUDE_PID` set | yes |
+| Claude desktop app, Code tab | `claude-desktop`, attended `1` or unset | `com.anthropic.claudefordesktop` | no tty; `CLAUDE_PID` sometimes unset (parent is the claude process) | **yes** |
+| Terminal.app | `cli`, attended `1` | `com.apple.Terminal` | `TERM_PROGRAM=Apple_Terminal`; `TERM_SESSION_ID` is a plain UUID; tty `ttys008` | yes |
+| VS Code Copilot runtime | none | `com.microsoft.VSCode` | sent only `SessionEnd (user_exit)` | harmless |
+
+Answers:
+- **Q1 Desktop app:** hooks run (project-local settings were honoured), and `Stop` arrives. **The Desktop app is supported in v1.** Navigation activates `com.anthropic.claudefordesktop`.
+- **Q2 non-interactive:** filter on the entrypoint prefix `sdk` only. `attended=0` also appears on real interactive background-hosted sessions, so it must not filter.
+- **Q3 claude pid:** use `CLAUDE_PID`, and fall back to the direct parent (it is the claude process in every client, Desktop included).
+- **Q4 env per client:** see the table. For iTerm, take the UUID from `ITERM_SESSION_ID`, or else from a `TERM_SESSION_ID` of the form `w<N>t<N>p<N>:<UUID>` (background-hosted sessions keep only that).
+- **Q5 permissions:** `PreToolUse` and `PermissionRequest` arrive in the same instant. Approval is followed by `PostToolUse`, about 2.7 s later in this run. **A denial sends no hook event**: the next event was the user's next prompt. The transcript gets a `user` entry `[Request interrupted by user for tool use]`.
+- **Esc:** no `Stop`. The transcript gets a `user` entry `[Request interrupted by user]`. Meta entries (`api-request-blob`, `file-history-snapshot`, …) are written after it, so the probe must look at the last `user`/`assistant` entry, not the last line.
+- **Q6 background / loop:** a background shell gives `Stop` with `background_tasks` length 1, then `UserPromptSubmit("<task-notification>…")`, then `Stop` with length 0. `/loop` gives `Stop` with `session_crons` length 1. A loop iteration arrives as a plain `UserPromptSubmit` carrying the loop's prompt text. After `CronDelete`, `Stop` has `session_crons` length 0.
+- **Other notification types seen:** `idle_prompt` and `agent_completed`. Both are ignored.
+
+Follow-ups applied in code:
+- `Interactivity` uses the entrypoint only.
+- Spare sessions (`SessionStart` only) are hidden from the menu until they show activity.
+- `TranscriptProbe` reads the last user/assistant entry.
+- `markInterrupted` also ends a `waiting` state, which covers denials.
+- `NavigationTarget` reads the iTerm UUID from `TERM_SESSION_ID`.
+- `KnownApp.claudeDesktop = com.anthropic.claudefordesktop`.
+
+Spike hooks removed from `.claude/settings.local.json`, and the local log deleted (2026-11-29).

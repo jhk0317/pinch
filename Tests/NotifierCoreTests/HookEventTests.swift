@@ -32,8 +32,10 @@ private func sampleEvent() -> HookEvent {
     (Origin(entrypoint: "claude-vscode"), true),
     (Origin(entrypoint: "sdk-ts"), false),
     (Origin(entrypoint: "sdk-cli"), false),
-    (Origin(entrypoint: "cli", attended: false), false),
-    (Origin(entrypoint: nil, attended: true), true),
+    // Background-hosted interactive sessions and bg spares report attended=0 (docs/verification.md).
+    (Origin(entrypoint: "cli", attended: false), true),
+    (Origin(entrypoint: "claude-desktop"), true),
+    (Origin(entrypoint: "sdk-py", attended: true), false),
 ])
 func interactivity(origin: Origin, expected: Bool) {
     #expect(Interactivity.isInteractive(origin) == expected)
