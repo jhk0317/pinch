@@ -1,0 +1,9 @@
+{
+  "name": "notifier-sounds",
+  "private": true,
+  "type": "module",
+  "description": "Renders the approved alert sounds to Resources/Sounds (dev-only).",
+  "dependencies": {
+    "node-web-audio-api": "2.3.0"
+  }
+}
