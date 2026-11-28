@@ -6,7 +6,7 @@ import Testing
     let p = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
     #expect(p == AppPreferences())
     #expect(p.alertMode == .stayUntilAcknowledged)
-    #expect(p.rebounceInterval == 20 && p.waitingGrace == 5 && p.notifyOnceHold == 3.5)
+    #expect(p.rebounceInterval == 20 && p.waitingGrace == 5 && p.notifyOnceHold == 5)
     #expect(p.soundEnabled && p.volume == 0.8 && p.soundID == "thock")
     #expect(!p.launchAtLogin && !p.onboardingDone)
     #expect(p.snoozeMode == nil && p.snoozeUntil == nil)

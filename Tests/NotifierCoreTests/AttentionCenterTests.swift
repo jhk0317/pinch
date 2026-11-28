@@ -96,8 +96,8 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     p.alertMode = .notifyOnce
     var a = AttentionCenter()
     _ = a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
-    #expect(a.tick(prefs: p, now: t(103), isLookingAt: nobody) == [])
-    #expect(a.tick(prefs: p, now: t(103.5), isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: p, now: t(104.9), isLookingAt: nobody) == [])
+    #expect(a.tick(prefs: p, now: t(105), isLookingAt: nobody) == [.returnToMenuBar])
     #expect(!a.isOut && a.badgeCount == 1)
     #expect(a.tick(prefs: p, now: t(200), isLookingAt: nobody) == [])
 }

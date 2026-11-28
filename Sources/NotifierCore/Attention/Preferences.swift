@@ -3,7 +3,8 @@ import Foundation
 public enum AlertMode: String, Codable, Sendable {
     /// B-2: Clawd stays on screen and rebounces until every line is acknowledged (default).
     case stayUntilAcknowledged
-    /// B-1: Clawd bounces, waits `notifyOnceHold`, then returns; the badge keeps the count.
+    /// B-1: Clawd bounces, then returns `notifyOnceHold` after the jump started (~2.6 s of it is the
+    /// leap and bounce); the badge keeps the count.
     case notifyOnce
 }
 
@@ -18,7 +19,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var alertMode: AlertMode = .stayUntilAcknowledged
     public var rebounceInterval: TimeInterval = 20
     public var waitingGrace: TimeInterval = 5
-    public var notifyOnceHold: TimeInterval = 3.5
+    public var notifyOnceHold: TimeInterval = 5
     public var soundEnabled = true
     public var volume = 0.8
     public var soundID = "thock"

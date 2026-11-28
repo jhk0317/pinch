@@ -38,6 +38,7 @@ final class AppModel {
     var isLookingAt: (Session) -> Bool = { _ in false }
 
     private var statusItem: StatusItemController?
+    private(set) var overlay: OverlayController?
     private let menu = MenuBuilder()
     private var watcher: SpoolWatcher?
     private var tickTimer: Timer?
@@ -63,6 +64,10 @@ final class AppModel {
             let statusItem = StatusItemController(skin: skin)
             statusItem.populateMenu = { [weak self] in self?.menu.populate($0) }
             self.statusItem = statusItem
+            let overlay = OverlayController(model: self, skin: skin, soundsDirectory: resources.appendingPathComponent("Sounds"))
+            overlay.onSelect = { [weak self] id in self?.activate(sessionID: id) }
+            self.overlay = overlay
+            presenter = overlay
         } else {
             debugLog.error("could not load skin at \(skinURL.path, privacy: .public)")
         }
@@ -136,6 +141,7 @@ final class AppModel {
     // MARK: actions
 
     func activate(sessionID: String) {
+        debugLog.info("activate \(sessionID, privacy: .public)")
         if sessionID == Self.testSessionID {
             _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
         }
@@ -171,6 +177,8 @@ final class AppModel {
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
+
+    func displayName(for id: String) -> String { store.displayName(for: id) }
 
     func setStatusItemHidden(_ hidden: Bool) { statusItem?.setHiddenForJump(hidden) }
 
