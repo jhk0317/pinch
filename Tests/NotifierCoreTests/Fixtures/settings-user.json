@@ -1,0 +1,35 @@
+{
+  "env": {
+    "SOME_VAR": "x"
+  },
+  "attribution": {
+    "commit": "x"
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "x@y": true
+  },
+  "extraKnownMarketplaces": {},
+  "effortLevel": "high",
+  "skipDangerousModePermissionPrompt": true,
+  "switchModelsOnFlag": false,
+  "agentPushNotifEnabled": true,
+  "modelSettings": {
+    "ratio": 1.50,
+    "list": [],
+    "nothing": null,
+    "text": "한글 \"quote\" \\ / é \n tab\t"
+  }
+}
