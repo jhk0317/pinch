@@ -319,3 +319,13 @@ func markInterruptedLeavesOtherStates(from: SessionState) {
     let denied = #"{"type":"user","message":{"content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#
     #expect(TranscriptProbe.wasInterrupted(tail: "partial line without start\n" + denied))
 }
+
+@Test func stopFromAStopHookLoopWaitsBeforeAlerting() {
+    // A blocking Stop hook makes Claude continue; only its Stops carry stop_hook_active.
+    var s = store(in: .working)
+    var e = ev("Stop", ts: 3, bg: 0, cron: 0)
+    e.stopHookActive = true
+    #expect(s.apply(e, waitingGrace: grace) == [.raise(sessionID: "s1", kind: .done, at: date(3 + SessionStore.stopHookDelay))])
+    var plain = store(in: .working)
+    #expect(plain.apply(ev("Stop", ts: 3, bg: 0, cron: 0), waitingGrace: grace) == [.raise(sessionID: "s1", kind: .done, at: date(3))])
+}

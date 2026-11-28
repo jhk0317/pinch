@@ -101,3 +101,24 @@
 "settings.about" = "정보";
 "settings.version" = "버전 %@";
 "settings.support" = "☕ 커피 한 잔 사 주기";
+
+/* Health, onboarding signal, settings file */
+"alert.alreadyRunning" = "%@가 이미 실행 중이에요.";
+"menu.dismissAll" = "모두 확인";
+"health.lastEvent" = "Claude Code 마지막 신호: %@";
+"health.noEventYet" = "아직 Claude Code 신호가 없어요";
+"health.notInstalled" = "hook이 설치돼 있지 않아요: 눌러서 고치기";
+"health.disabled" = "Claude Code hook이 꺼져 있어요 (disableAllHooks)";
+"health.unreadable" = "Claude Code의 settings.json을 읽을 수 없어요";
+"settings.hooks.choose" = "설정 파일 위치…";
+"settings.hooks.choose.message" = "Claude Code가 쓰는 settings.json(또는 $CLAUDE_CONFIG_DIR 같은 그 폴더)을 골라 주세요.";
+"settings.hooks.default" = "~/.claude/settings.json 쓰기";
+"onboarding.configDir" = "CLAUDE_CONFIG_DIR를 찾았어요. 이 파일을 쓸게요: %@";
+"onboarding.selfTest.running" = "도우미를 확인하는 중…";
+"onboarding.selfTest.passed" = "도우미가 잘 동작해요.";
+"onboarding.selfTest.failed" = "도우미가 응답하지 않아요. 다시 설치하거나 폴더 권한을 확인해 주세요.";
+"onboarding.signal.ask" = "이제 아무 Claude Code 세션에 한 마디 보내 주세요(새 세션이 가장 확실해요). 신호가 올 때까지 기다릴게요.";
+"onboarding.signal.waiting" = "Claude Code의 신호를 기다리는 중…";
+"onboarding.signal.received" = "Claude Code에서 신호를 받았어요. 모두 잘 동작해요!";
+"onboarding.signal.hint" = "아직 신호가 없어요. Claude Code 세션을 새로 열어 보세요. Claude Code가 다른 설정 파일(CLAUDE_CONFIG_DIR)을 쓴다면 설정에서 골라 주세요.";
+"onboarding.signal.skipped" = "hook을 설치하지 않아서 아직 Claude Code 소리를 들을 수 없어요. 나중에 설정에서 설치할 수 있어요.";

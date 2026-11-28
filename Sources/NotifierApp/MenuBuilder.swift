@@ -10,6 +10,12 @@ final class MenuBuilder: NSObject {
     func populate(_ menu: NSMenu) {
         guard let model else { return }
         let now = Date()
+        model.checkHealth()
+        menu.addItem(healthItem(model, now: now))
+        if model.attention.badgeCount > 1 {
+            menu.addItem(action(L10n.t("menu.dismissAll"), #selector(dismissAll)))
+        }
+        menu.addItem(.separator())
         let sessions = model.store.orderedForMenu
         if sessions.isEmpty {
             let empty = NSMenuItem(title: L10n.t("menu.empty"), action: nil, keyEquivalent: "")
@@ -81,6 +87,23 @@ final class MenuBuilder: NSObject {
         KnownApp.label(for: origin)
     }
 
+    // MARK: health
+
+    private func healthItem(_ model: AppModel, now: Date) -> NSMenuItem {
+        let key: String
+        switch model.health.hookHealth {
+        case .ok:
+            let text = model.health.lastEventAt.map { L10n.f("health.lastEvent", Self.elapsed(since: $0, now: now)) } ?? L10n.t("health.noEventYet")
+            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            return item
+        case .notInstalled: key = "health.notInstalled"
+        case .disabled: key = "health.disabled"
+        case .unreadable: key = "health.unreadable"
+        }
+        return action("⚠️ " + L10n.t(key), #selector(openSettings))
+    }
+
     // MARK: snooze
 
     private func snoozeItem(_ prefs: AppPreferences, now: Date) -> NSMenuItem {
@@ -131,6 +154,7 @@ final class MenuBuilder: NSObject {
     @objc private func snoozeJump60() { model?.snooze(.soundAndJump, until: Date().addingTimeInterval(3600)) }
     @objc private func snoozeJumpMorning() { model?.snooze(.soundAndJump, until: Self.nextMorning(after: Date())) }
     @objc private func endSnooze() { model?.endSnooze() }
+    @objc private func dismissAll() { model?.acknowledgeAll() }
     @objc private func openSettings() { model?.openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

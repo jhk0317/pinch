@@ -46,6 +46,7 @@ public enum HookPayload {
             reason: fields["reason"] as? String,
             backgroundTaskCount: count(fields["background_tasks"]),
             sessionCronCount: count(fields["session_crons"]),
+            stopHookActive: fields["stop_hook_active"] as? Bool,
             origin: origin
         )
     }

@@ -122,7 +122,10 @@ final class OverlayController: Presenter {
     private func jumpOut(lines: [AttentionLine], overflow: Int, sound: AlertKind?, then done: @escaping () -> Void) {
         self.lines = lines
         self.overflow = overflow
-        layoutForCurrentScreen()
+        guard layoutForCurrentScreen() else {
+            play(sound)   // no screen: the sound and the badge still tell
+            return done()
+        }
         isOut = true
         landed = false
         panel.ignoresMouseEvents = true
@@ -212,9 +215,12 @@ final class OverlayController: Presenter {
 
     /// Picks the screen under the mouse and lays the panel out over the menu-bar spot, the landing
     /// area and room for the tallest bubble (OverlayGeometry).
-    private func layoutForCurrentScreen() {
+    /// False when no screen is attached (lid closed with a keep-awake tool): Clawd then stays in the menu bar.
+    @discardableResult
+    private func layoutForCurrentScreen() -> Bool {
         let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens.first
+        else { return false }
         var anchor: NSRect?
         if let statusItem = model?.statusItemAnchor, statusItem.screen.frame == screen.frame { anchor = statusItem.rect }
         let layout = OverlayGeometry.compute(screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
@@ -228,6 +234,7 @@ final class OverlayController: Presenter {
         root.spriteHitRect = NSRect(x: sprite.minX - 6, y: sprite.minY - 2, width: sprite.width + 12,
                                     height: sprite.height + MotionScript.landingBounce.heights.max()! + 4)
         geometry = layout
+        return true
     }
 
     private func showBubble() {

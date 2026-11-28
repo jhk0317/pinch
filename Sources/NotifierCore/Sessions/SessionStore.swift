@@ -13,6 +13,9 @@ public struct SessionStore: Codable, Equatable, Sendable {
     /// Claude resumes by itself after a background task with a synthetic prompt that starts like this.
     static let selfResumePrefix = "<task-notification>"
     static let namePromptLength = 20
+    /// How long to wait before alerting for a Stop inside a Stop-hook loop: Claude usually starts the
+    /// next round within this time, and that cancels the alert.
+    public static let stopHookDelay: TimeInterval = 15
 
     public init() {}
 
@@ -58,7 +61,8 @@ public struct SessionStore: Codable, Equatable, Sendable {
                 move(to: .looping)
             } else {
                 move(to: .done)
-                effects.append(.raise(sessionID: id, kind: .done, at: at))
+                let delay = e.stopHookActive == true ? Self.stopHookDelay : 0
+                effects.append(.raise(sessionID: id, kind: .done, at: at.addingTimeInterval(delay)))
             }
         case "PermissionRequest":
             move(to: .waiting)

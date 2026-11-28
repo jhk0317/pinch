@@ -7,6 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source Config/app.env
+BUNDLE_ID="${BUNDLE_ID_OVERRIDE:-$BUNDLE_ID}"
 VERSION="${VERSION_OVERRIDE:-$VERSION}"
 OUT_DIR="${OUT_DIR:-build}"
 ARCHS="${ARCHS:-arm64 x86_64}"

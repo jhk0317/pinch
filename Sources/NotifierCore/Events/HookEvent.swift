@@ -60,6 +60,8 @@ public struct HookEvent: Codable, Equatable, Sendable {
     public var reason: String?
     public var backgroundTaskCount: Int?
     public var sessionCronCount: Int?
+    /// `Stop.stop_hook_active`: this Stop comes from Claude continuing because a Stop hook blocked.
+    public var stopHookActive: Bool?
     public var origin: Origin
 
     public init(
@@ -67,7 +69,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         cwd: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
         notificationType: String? = nil, message: String? = nil, toolName: String? = nil,
         source: String? = nil, reason: String? = nil, backgroundTaskCount: Int? = nil,
-        sessionCronCount: Int? = nil, origin: Origin = Origin()
+        sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, origin: Origin = Origin()
     ) {
         self.v = v
         self.ts = ts
@@ -83,6 +85,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         self.reason = reason
         self.backgroundTaskCount = backgroundTaskCount
         self.sessionCronCount = sessionCronCount
+        self.stopHookActive = stopHookActive
         self.origin = origin
     }
 
@@ -98,6 +101,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         case source, reason
         case backgroundTaskCount = "background_task_count"
         case sessionCronCount = "session_cron_count"
+        case stopHookActive = "stop_hook_active"
         case origin
     }
 }

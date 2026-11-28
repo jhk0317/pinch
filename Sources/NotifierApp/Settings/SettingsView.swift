@@ -8,17 +8,59 @@ import SwiftUI
 @Observable
 final class SettingsViewModel {
     let preferences: PreferencesStore
-    @ObservationIgnored let hooks: HookSetup
+    let health: HealthMonitor
+    @ObservationIgnored let paths: AppPaths
     @ObservationIgnored weak var app: AppModel?
     var hooksInstalled = false
     var hookMessage: String?
     var loginEnabled = LoginItem.isEnabled
+    /// Set when the login shell or launchd reports CLAUDE_CONFIG_DIR during onboarding.
+    var detectedConfigPath: String?
 
-    init(preferences: PreferencesStore, hooks: HookSetup, app: AppModel) {
+    init(preferences: PreferencesStore, health: HealthMonitor, app: AppModel) {
         self.preferences = preferences
-        self.hooks = hooks
+        self.health = health
+        self.paths = app.paths
         self.app = app
         hooksInstalled = hooks.isInstalled
+    }
+
+    /// Always reflects the chosen settings file.
+    var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.value.claudeSettingsPath) }
+
+    func refreshHookState() {
+        hooksInstalled = hooks.isInstalled
+        app?.checkHealth()
+    }
+
+    /// Uses `$CLAUDE_CONFIG_DIR/settings.json` when the user has one and hasn't picked a file yet.
+    func detectClaudeConfig() async {
+        guard preferences.value.claudeSettingsPath == nil, let path = await ClaudeConfigLocator.detectSettingsPath() else { return }
+        let standard = HookSetup(paths: paths).settingsURL.path
+        guard path != standard else { return }
+        detectedConfigPath = path
+        preferences.update { $0.claudeSettingsPath = path }
+        refreshHookState()
+    }
+
+    func chooseSettingsFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.showsHiddenFiles = true
+        panel.directoryURL = hooks.settingsURL.deletingLastPathComponent()
+        panel.message = L10n.t("settings.hooks.choose.message")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        var isDirectory: ObjCBool = false
+        FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+        let file = isDirectory.boolValue ? url.appendingPathComponent("settings.json") : url
+        preferences.update { $0.claudeSettingsPath = file.path }
+        refreshHookState()
+    }
+
+    func useDefaultSettingsFile() {
+        preferences.update { $0.claudeSettingsPath = nil }
+        refreshHookState()
     }
 
     func binding<T>(_ keyPath: WritableKeyPath<AppPreferences, T>) -> Binding<T> {
@@ -32,7 +74,8 @@ final class SettingsViewModel {
         do {
             let backup = try hooks.install()
             hookMessage = backup.map { L10n.f("settings.hooks.backup", $0.path) }
-            hooksInstalled = hooks.isInstalled
+            refreshHookState()
+            health.runSelfTest(hooks)
             return true
         } catch {
             hookMessage = HookSetup.message(for: error)
@@ -47,7 +90,7 @@ final class SettingsViewModel {
         } catch {
             hookMessage = HookSetup.message(for: error)
         }
-        hooksInstalled = hooks.isInstalled
+        refreshHookState()
     }
 
     func setLogin(_ enabled: Bool) {
@@ -73,6 +116,24 @@ final class SettingsViewModel {
     func openSkinFolder() {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Skins/clawd") else { return }
         NSWorkspace.shared.activateFileViewerSelecting([folder])
+    }
+}
+
+/// "Last signal 2 min ago", or what's wrong with the hooks.
+struct HealthLine: View {
+    let health: HealthMonitor
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            switch health.hookHealth {
+            case .ok:
+                Text(health.lastEventAt.map { L10n.f("health.lastEvent", MenuBuilder.elapsed(since: $0, now: context.date)) } ?? L10n.t("health.noEventYet"))
+                    .foregroundStyle(.secondary)
+            case .notInstalled: Label(L10n.t("health.notInstalled"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .disabled: Label(L10n.t("health.disabled"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .unreadable: Label(L10n.t("health.unreadable"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        }
     }
 }
 
@@ -146,6 +207,14 @@ struct SettingsView: View {
             Section(L10n.t("settings.hooks")) {
                 Text(model.hooksInstalled ? L10n.f("settings.hooks.installed", model.hooks.settingsURL.path) : L10n.t("settings.hooks.missing"))
                     .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                HealthLine(health: model.health)
+                HStack {
+                    Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }
+                    if model.preferences.value.claudeSettingsPath != nil {
+                        Button(L10n.t("settings.hooks.default")) { model.useDefaultSettingsFile() }
+                    }
+                }
                 HStack {
                     Button(L10n.t(model.hooksInstalled ? "settings.hooks.install" : "onboarding.install")) { model.installHooks() }
                     Button(L10n.t("settings.hooks.remove")) { model.removeHooks() }.disabled(!model.hooksInstalled)

@@ -13,6 +13,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var working = false
     private var badge = 0
     private var sleeping = false
+    private var warning = false
     private var hidden = false
     private var typingPhase = false
     private var timer: Timer?
@@ -32,11 +33,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         redraw()
     }
 
-    func update(working: Bool, badge: Int, sleeping: Bool) {
-        guard working != self.working || badge != self.badge || sleeping != self.sleeping else { return }
+    func update(working: Bool, badge: Int, sleeping: Bool, warning: Bool) {
+        guard working != self.working || badge != self.badge || sleeping != self.sleeping || warning != self.warning else { return }
         self.working = working
         self.badge = badge
         self.sleeping = sleeping
+        self.warning = warning
         if working && !sleeping {
             if timer == nil {
                 let timer = Timer(timeInterval: Self.typingInterval, repeats: true) { [weak self] _ in
@@ -75,11 +77,12 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func redraw() {
         let name = sleeping ? "sleep" : (working ? (typingPhase ? "typeB" : "typeA") : "idle")
-        item.button?.image = Self.compose(sprite: hidden ? nil : frames[name], badge: badge)
+        item.button?.image = Self.compose(sprite: hidden ? nil : frames[name], badge: badge, warning: warning)
     }
 
-    private static func compose(sprite: NSImage?, badge: Int) -> NSImage {
-        let text: String? = badge > 0 ? (badge > 9 ? "9+" : "\(badge)") : nil
+    private static func compose(sprite: NSImage?, badge: Int, warning: Bool) -> NSImage {
+        // A pending count wins; otherwise a yellow "!" says the hooks aren't working.
+        let text: String? = badge > 0 ? (badge > 9 ? "9+" : "\(badge)") : (warning ? "!" : nil)
         let size = NSSize(width: spriteSize.width + (text == nil ? 0 : 8), height: 18)
         let image = NSImage(size: size)
         image.lockFocus()
@@ -87,11 +90,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if let text {
             let diameter: CGFloat = 12
             let circle = NSRect(x: size.width - diameter, y: size.height - diameter, width: diameter, height: diameter)
-            NSColor.systemRed.setFill()
+            (badge > 0 ? NSColor.systemRed : NSColor.systemYellow).setFill()
             NSBezierPath(ovalIn: circle).fill()
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.boldSystemFont(ofSize: text.count > 1 ? 7 : 8.5),
-                .foregroundColor: NSColor.white,
+                .foregroundColor: badge > 0 ? NSColor.white : NSColor.black,
             ]
             let label = NSAttributedString(string: text, attributes: attributes)
             let labelSize = label.size()

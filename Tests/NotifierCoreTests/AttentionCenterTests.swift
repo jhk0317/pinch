@@ -295,3 +295,13 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     var a = AttentionCenter()
     #expect(a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody) == [])
 }
+
+@Test func snapshotRemembersTheLastEvent() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("snap-\(UUID().uuidString).json")
+    var snapshot = Snapshot(store: SessionStore(), attention: AttentionCenter())
+    snapshot.lastEventAt = t(123)
+    try snapshot.save(to: url)
+    #expect(Snapshot.load(from: url)?.lastEventAt == t(123))
+    try Data(#"{"store":{"sessions":{}},"attention":{"lines":[],"scheduled":[]}}"#.utf8).write(to: url)
+    #expect(Snapshot.load(from: url)?.lastEventAt == nil)
+}

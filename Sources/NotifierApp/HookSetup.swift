@@ -12,11 +12,14 @@ struct HookSetup {
     let bundledHelper: URL
     let settingsURL: URL
 
-    init(paths: AppPaths, environment: [String: String] = ProcessInfo.processInfo.environment) {
+    /// Settings file: `NOTIFIER_CLAUDE_SETTINGS` (tests) > the user's choice (CLAUDE_CONFIG_DIR) > `~/.claude/settings.json`.
+    init(paths: AppPaths, customSettingsPath: String? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) {
         self.paths = paths
         bundledHelper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/notifier-hook")
         if let override = environment[Self.settingsOverrideKey], !override.isEmpty {
             settingsURL = URL(fileURLWithPath: override)
+        } else if let custom = customSettingsPath, !custom.isEmpty {
+            settingsURL = URL(fileURLWithPath: custom)
         } else {
             settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
         }

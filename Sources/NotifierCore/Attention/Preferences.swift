@@ -39,6 +39,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// Stay quiet while the screen is shared, recorded or mirrored (on by default).
     public var quietWhileSharing = true
     public var sharingQuietMode: SharingQuietMode = .both
+    /// Claude Code settings file to install into, when it isn't `~/.claude/settings.json` (CLAUDE_CONFIG_DIR).
+    public var claudeSettingsPath: String?
 
     public init() {}
 
@@ -59,6 +61,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         snoozeUntil = try c.decodeIfPresent(Date.self, forKey: .snoozeUntil)
         quietWhileSharing = try c.decodeIfPresent(Bool.self, forKey: .quietWhileSharing) ?? d.quietWhileSharing
         sharingQuietMode = try c.decodeIfPresent(SharingQuietMode.self, forKey: .sharingQuietMode) ?? d.sharingQuietMode
+        claudeSettingsPath = try c.decodeIfPresent(String.self, forKey: .claudeSettingsPath)
     }
 
     public func isSnoozed(at now: Date) -> Bool {

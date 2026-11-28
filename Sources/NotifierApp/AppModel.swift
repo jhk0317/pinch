@@ -43,7 +43,10 @@ final class AppModel {
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
     private let windows = WindowPresenter()
-    private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, hooks: HookSetup(paths: paths), app: self)
+    private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, health: health, app: self)
+    let health = HealthMonitor()
+    private var lastHealthCheck = Date.distantPast
+    static let healthCheckInterval: TimeInterval = 60
     private let menu = MenuBuilder()
     private var watcher: SpoolWatcher?
     private var tickTimer: Timer?
@@ -60,6 +63,7 @@ final class AppModel {
         if let snapshot = Snapshot.load(from: paths.stateFile) {
             store = snapshot.store
             attention = snapshot.attention
+            health.lastEventAt = snapshot.lastEventAt
         }
     }
 
@@ -78,7 +82,7 @@ final class AppModel {
         }
         menu.model = self
         preferencesStore.onChange = { [weak self] in self?.refreshUI() }
-        do { try HookSetup(paths: paths).refreshHelper() } catch {
+        do { try hooks.refreshHelper() } catch {
             debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
         }
         if !preferences.onboardingDone { showOnboarding() }
@@ -98,6 +102,7 @@ final class AppModel {
 
     func drain(quiet: Bool) {
         guard let events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
+        health.record(events, now: Date())
         let alerting: Set<String> = ["Stop", "PermissionRequest", "Notification"]
         focus = focusReader.read(needTerminalState: !quiet && (attention.hasPendingWork || events.contains { alerting.contains($0.event) }))
         var commands: [PresentationCommand] = []
@@ -116,6 +121,7 @@ final class AppModel {
         var commands: [PresentationCommand] = []
         sharing = ScreenShareDetector.isActive
         focus = focusReader.read(needTerminalState: attention.hasPendingWork)
+        if now.timeIntervalSince(lastHealthCheck) >= Self.healthCheckInterval { checkHealth() }
         let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
         if fullPass {
             lastPrune = now
@@ -210,12 +216,33 @@ final class AppModel {
 
     func refreshUI() {
         let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
-        statusItem?.update(working: working, badge: attention.badgeCount, sleeping: preferences.stopsJump(at: Date(), sharing: sharing))
+        statusItem?.update(working: working, badge: attention.badgeCount,
+                           sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
+                           warning: preferences.onboardingDone && !health.isHealthy)
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
 
     func displayName(for id: String) -> String { store.displayName(for: id) }
+
+    /// The hook setup for the settings file Claude Code actually reads.
+    var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.claudeSettingsPath) }
+
+    func checkHealth() {
+        lastHealthCheck = Date()
+        health.check(hooks)
+        refreshUI()
+    }
+
+    /// "Dismiss all": acknowledge every waiting line at once.
+    func acknowledgeAll() {
+        var commands: [PresentationCommand] = []
+        for line in attention.lines {
+            commands += attention.acknowledge(sessionID: line.sessionID, prefs: preferences, now: Date(), sharing: sharing)
+        }
+        commands += settleAcknowledged(now: Date())
+        present(commands)
+    }
 
     /// Shown in the menu so the quiet isn't a mystery.
     var isQuietForSharing: Bool { sharing && preferences.quietWhileSharing }
@@ -234,7 +261,7 @@ final class AppModel {
     }
 
     func saveNow() {
-        try? Snapshot(store: store, attention: attention).save(to: paths.stateFile)
+        try? Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt).save(to: paths.stateFile)
     }
 
     static func isAlive(_ pid: Int32) -> Bool {

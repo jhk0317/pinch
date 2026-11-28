@@ -102,3 +102,11 @@ func attendedParsing(raw: String, expected: Bool?) throws {
     #expect(ProcessInspector.parentPID(of: 999_999) == nil)
     _ = ProcessInspector.ttyPath(of: getpid())   // may be nil under the test runner; must not crash
 }
+
+@Test func mapsStopHookActive() throws {
+    let base: [String: Any] = ["session_id": "s", "hook_event_name": "Stop"]
+    var object = base
+    object["stop_hook_active"] = true
+    #expect(try make(json(object)).stopHookActive == true)
+    #expect(try make(json(base)).stopHookActive == nil)
+}

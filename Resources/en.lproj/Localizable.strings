@@ -101,3 +101,24 @@
 "settings.about" = "About";
 "settings.version" = "Version %@";
 "settings.support" = "☕ Buy me a coffee";
+
+/* Health, onboarding signal, settings file */
+"alert.alreadyRunning" = "%@ is already running.";
+"menu.dismissAll" = "Dismiss all";
+"health.lastEvent" = "Last signal from Claude Code: %@";
+"health.noEventYet" = "No signal from Claude Code yet";
+"health.notInstalled" = "Hooks aren't installed: click to fix";
+"health.disabled" = "Claude Code hooks are turned off (disableAllHooks)";
+"health.unreadable" = "Can't read Claude Code's settings.json";
+"settings.hooks.choose" = "Settings file…";
+"settings.hooks.choose.message" = "Choose the settings.json Claude Code uses (or its folder, e.g. $CLAUDE_CONFIG_DIR).";
+"settings.hooks.default" = "Use ~/.claude/settings.json";
+"onboarding.configDir" = "Found CLAUDE_CONFIG_DIR, so I'll use: %@";
+"onboarding.selfTest.running" = "Checking the helper…";
+"onboarding.selfTest.passed" = "The helper works.";
+"onboarding.selfTest.failed" = "The helper didn't answer. Try Install again, or check the folder permissions.";
+"onboarding.signal.ask" = "Now send any message in a Claude Code session (a new one is the surest). I'll wait for the signal.";
+"onboarding.signal.waiting" = "Waiting for a signal from Claude Code…";
+"onboarding.signal.received" = "Got a signal from Claude Code. Everything works!";
+"onboarding.signal.hint" = "Still nothing. Start a new Claude Code session; if Claude Code uses another settings file (CLAUDE_CONFIG_DIR), pick it in Settings.";
+"onboarding.signal.skipped" = "The hooks weren't installed, so I can't hear Claude Code yet. You can install them later in Settings.";

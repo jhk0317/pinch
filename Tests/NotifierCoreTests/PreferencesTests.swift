@@ -10,6 +10,7 @@ import Testing
     #expect(p.soundEnabled && p.volume == 0.8 && p.soundID == "thock")
     #expect(!p.soundOnRebounce)
     #expect(p.quietWhileSharing && p.sharingQuietMode == .both)
+    #expect(p.claudeSettingsPath == nil)
     #expect(!p.launchAtLogin && !p.onboardingDone)
     #expect(p.snoozeMode == nil && p.snoozeUntil == nil)
 }
@@ -24,6 +25,7 @@ import Testing
     p.alertMode = .notifyOnce
     p.volume = 0.3
     p.soundOnRebounce = true
+    p.claudeSettingsPath = "/Users/me/cfg/settings.json"
     p.snoozeMode = .soundAndJump
     p.snoozeUntil = Date(timeIntervalSince1970: 1234)
     #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(p)) == p)
