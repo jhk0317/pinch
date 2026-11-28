@@ -110,6 +110,8 @@ struct SettingsView: View {
                 }
                 if model.preferences.value.alertMode == .stayUntilAcknowledged {
                     seconds(L10n.t("settings.rebounce"), \.rebounceInterval, [10, 20, 30, 60])
+                    Toggle(L10n.t("settings.rebounce.sound"), isOn: model.binding(\.soundOnRebounce))
+                        .disabled(!model.preferences.value.soundEnabled)
                 }
                 seconds(L10n.t("settings.grace"), \.waitingGrace, [3, 5, 10])
             }

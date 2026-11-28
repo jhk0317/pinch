@@ -21,6 +21,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var waitingGrace: TimeInterval = 5
     public var notifyOnceHold: TimeInterval = 5
     public var soundEnabled = true
+    /// Play the sound again on every rebounce while a session waits to be checked (off by default).
+    public var soundOnRebounce = false
     public var volume = 0.8
     public var soundID = "thock"
     public var launchAtLogin = false
@@ -38,6 +40,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         waitingGrace = try c.decodeIfPresent(TimeInterval.self, forKey: .waitingGrace) ?? d.waitingGrace
         notifyOnceHold = try c.decodeIfPresent(TimeInterval.self, forKey: .notifyOnceHold) ?? d.notifyOnceHold
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? d.soundEnabled
+        soundOnRebounce = try c.decodeIfPresent(Bool.self, forKey: .soundOnRebounce) ?? d.soundOnRebounce
         volume = try c.decodeIfPresent(Double.self, forKey: .volume) ?? d.volume
         soundID = try c.decodeIfPresent(String.self, forKey: .soundID) ?? d.soundID
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin

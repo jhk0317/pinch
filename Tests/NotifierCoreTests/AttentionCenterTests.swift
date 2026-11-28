@@ -86,9 +86,34 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     var a = AttentionCenter()
     _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
     #expect(a.tick(prefs: prefs, now: t(119), isLookingAt: nobody) == [])
-    #expect(a.tick(prefs: prefs, now: t(120), isLookingAt: nobody) == [.rebounce])
+    #expect(a.tick(prefs: prefs, now: t(120), isLookingAt: nobody) == [.rebounce(sound: nil)])
     #expect(a.tick(prefs: prefs, now: t(130), isLookingAt: nobody) == [])
-    #expect(a.tick(prefs: prefs, now: t(140), isLookingAt: nobody) == [.rebounce])
+    #expect(a.tick(prefs: prefs, now: t(140), isLookingAt: nobody) == [.rebounce(sound: nil)])
+}
+
+@Test func rebounceReplaysTheNewestSoundWhenEnabled() {
+    var p = prefs
+    p.soundOnRebounce = true
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100), raise("s2", .waiting, at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: p, now: t(120), isLookingAt: nobody) == [.rebounce(sound: .waiting)])
+}
+
+@Test func rebounceStaysSilentWhenSoundIsOffOrSnoozed() {
+    var muted = prefs
+    muted.soundOnRebounce = true
+    muted.soundEnabled = false
+    var a = AttentionCenter()
+    _ = a.handle([raise("s1", at: 100)], prefs: muted, now: t(100), isLookingAt: nobody)
+    #expect(a.tick(prefs: muted, now: t(120), isLookingAt: nobody) == [.rebounce(sound: nil)])
+
+    var snoozed = prefs
+    snoozed.soundOnRebounce = true
+    snoozed.snoozeMode = .soundOnly
+    snoozed.snoozeUntil = t(1000)
+    var b = AttentionCenter()
+    _ = b.handle([raise("s1", at: 100)], prefs: snoozed, now: t(100), isLookingAt: nobody)
+    #expect(b.tick(prefs: snoozed, now: t(120), isLookingAt: nobody) == [.rebounce(sound: nil)])
 }
 
 @Test func notifyOnceReturnsButKeepsBadge() {

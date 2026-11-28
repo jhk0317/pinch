@@ -102,8 +102,9 @@ final class OverlayController: Presenter {
             else { jumpOut(lines: lines, overflow: overflow, sound: sound, then: done) }
         case let .update(lines, overflow, hop, sound):
             update(lines: lines, overflow: overflow, hop: hop, sound: sound, then: done)
-        case .rebounce:
+        case let .rebounce(sound):
             guard isOut else { return done() }
+            play(sound)
             hop(then: done)
         case .returnToMenuBar:
             guard isOut else { return done() }

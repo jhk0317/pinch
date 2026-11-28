@@ -46,6 +46,7 @@
 "settings.mode.stay" = "Stay on screen until I check";
 "settings.mode.once" = "Bounce once, then go back";
 "settings.rebounce" = "Bounce again every";
+"settings.rebounce.sound" = "Play the sound again on each bounce";
 "settings.grace" = "Wait before alerting for approval";
 "settings.seconds" = "%d seconds";
 "settings.sound" = "Sound";

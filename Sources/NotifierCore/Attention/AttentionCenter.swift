@@ -17,7 +17,8 @@ public struct AttentionLine: Codable, Equatable, Sendable {
 public enum PresentationCommand: Equatable, Sendable {
     case jumpOut(lines: [AttentionLine], overflow: Int, sound: AlertKind?)
     case update(lines: [AttentionLine], overflow: Int, hop: Bool, sound: AlertKind?)
-    case rebounce
+    /// Bounce again while waiting; `sound` is set only when the user turned on sound-on-rebounce.
+    case rebounce(sound: AlertKind?)
     case returnToMenuBar
 }
 
@@ -114,7 +115,8 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             case .stayUntilAcknowledged:
                 if let hop = lastHop, now.timeIntervalSince(hop) >= prefs.rebounceInterval {
                     lastHop = now
-                    commands.append(.rebounce)
+                    let replay = prefs.soundOnRebounce && prefs.soundEnabled && !prefs.isSnoozed(at: now)
+                    commands.append(.rebounce(sound: replay ? lines.last?.kind : nil))
                 }
             case .notifyOnce:
                 if let jump = lastJump, now.timeIntervalSince(jump) >= prefs.notifyOnceHold {

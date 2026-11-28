@@ -8,6 +8,7 @@ import Testing
     #expect(p.alertMode == .stayUntilAcknowledged)
     #expect(p.rebounceInterval == 20 && p.waitingGrace == 5 && p.notifyOnceHold == 5)
     #expect(p.soundEnabled && p.volume == 0.8 && p.soundID == "thock")
+    #expect(!p.soundOnRebounce)
     #expect(!p.launchAtLogin && !p.onboardingDone)
     #expect(p.snoozeMode == nil && p.snoozeUntil == nil)
 }
@@ -21,6 +22,7 @@ import Testing
     var p = AppPreferences()
     p.alertMode = .notifyOnce
     p.volume = 0.3
+    p.soundOnRebounce = true
     p.snoozeMode = .soundAndJump
     p.snoozeUntil = Date(timeIntervalSince1970: 1234)
     #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(p)) == p)
