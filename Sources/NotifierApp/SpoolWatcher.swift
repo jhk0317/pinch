@@ -7,7 +7,7 @@ final class SpoolWatcher {
     private var source: DispatchSourceFileSystemObject?
     private var timer: Timer?
 
-    init(directory: URL, pollInterval: TimeInterval = 2, onChange: @escaping @MainActor @Sendable () -> Void) {
+    init(directory: URL, pollInterval: TimeInterval = 10, onChange: @escaping @MainActor @Sendable () -> Void) {
         let descriptor = open(directory.path, O_EVTONLY)
         if descriptor >= 0 {
             let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
@@ -19,6 +19,7 @@ final class SpoolWatcher {
         let timer = Timer(timeInterval: pollInterval, repeats: true) { _ in
             MainActor.assumeIsolated { onChange() }
         }
+        timer.tolerance = pollInterval / 2
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
     }

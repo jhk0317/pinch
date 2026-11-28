@@ -45,7 +45,8 @@ final class OverlayController: Presenter {
     private var lines: [AttentionLine] = []
     private var overflow = 0
     private var waveTimer: Timer?
-    private var hoverTimer: Timer?
+    private var hoverMonitors: [Any] = []
+    private var screensAsleep = false
     private var wavePhase = false
 
     init(model: AppModel, skin: Skin, soundsDirectory: URL) {
@@ -62,6 +63,7 @@ final class OverlayController: Presenter {
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = true
         panel.isReleasedWhenClosed = false
+        panel.acceptsMouseMovedEvents = true
 
         root.wantsLayer = true
         panel.contentView = root
@@ -176,8 +178,13 @@ final class OverlayController: Presenter {
         }
     }
 
+    func setScreensAsleep(_ asleep: Bool) {
+        screensAsleep = asleep
+        if asleep { stopWaving() } else if landed && isOut { startWaving() }
+    }
+
     private func hop(then done: @escaping () -> Void) {
-        guard !hovering else { return done() }   // hold still under the pointer; sound and bubble still update
+        guard !hovering, !screensAsleep else { return done() }   // hold still under the pointer or in the dark
         let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.hopBounce
         stopWaving()
         run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration)) { [weak self] in
@@ -292,7 +299,7 @@ final class OverlayController: Presenter {
 
     private func startWaving() {
         stopWaving()
-        guard !hovering else { return }
+        guard !hovering, !screensAsleep else { return }
         let timer = Timer(timeInterval: MotionScript.waveInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -303,6 +310,7 @@ final class OverlayController: Presenter {
                 CATransaction.commit()
             }
         }
+        timer.tolerance = MotionScript.waveInterval / 4
         RunLoop.main.add(timer, forMode: .common)
         waveTimer = timer
     }
@@ -316,25 +324,31 @@ final class OverlayController: Presenter {
         CATransaction.commit()
     }
 
-    /// Clicks pass through everywhere except Clawd and the bubble: the panel accepts mouse events
-    /// only while the pointer is over one of them.
+    /// Clicks pass through everywhere except Clawd and the bubble: the panel accepts mouse events only
+    /// while the pointer is over one of them. Driven by mouse-moved events (no permission needed),
+    /// so nothing runs while the pointer is still.
     private func startHoverTracking() {
         stopHoverTracking()
-        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.isOut else { return }
-                let local = NSPoint(x: NSEvent.mouseLocation.x - self.panel.frame.minX,
-                                    y: NSEvent.mouseLocation.y - self.panel.frame.minY)
-                let over = self.root.spriteHitRect.contains(local) || (!self.bubble.isHidden && self.bubble.frame.contains(local))
-                if self.panel.ignoresMouseEvents == over { self.panel.ignoresMouseEvents = !over }
-                if over != self.hovering {
-                    self.hovering = over
-                    if over { self.settle() } else if self.landed { self.startWaving() }
-                }
-            }
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.evaluateHover() }
+        }) { hoverMonitors.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.evaluateHover() }
+            return event
+        }) { hoverMonitors.append(local) }
+        evaluateHover()
+    }
+
+    private func evaluateHover() {
+        guard isOut else { return }
+        let local = NSPoint(x: NSEvent.mouseLocation.x - panel.frame.minX, y: NSEvent.mouseLocation.y - panel.frame.minY)
+        let over = root.spriteHitRect.contains(local) || (!bubble.isHidden && bubble.frame.contains(local))
+        if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
+        if over != hovering {
+            hovering = over
+            if over { settle() } else if landed { startWaving() }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        hoverTimer = timer
     }
 
     /// Eases Clawd from wherever it is mid-bounce back to its resting spot instead of freezing it.
@@ -368,8 +382,8 @@ final class OverlayController: Presenter {
     }
 
     private func stopHoverTracking() {
-        hoverTimer?.invalidate()
-        hoverTimer = nil
+        hoverMonitors.forEach(NSEvent.removeMonitor)
+        hoverMonitors = []
     }
 
     private func play(_ kind: AlertKind?) {

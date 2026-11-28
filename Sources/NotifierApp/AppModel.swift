@@ -52,6 +52,8 @@ final class AppModel {
     private var tickTimer: Timer?
     private var lastPrune = Date.distantPast
     private var saveScheduled = false
+    private var lastSaved: Snapshot?
+    private(set) var screensAsleep = false
 
     var preferences: AppPreferences { preferencesStore.value }
 
@@ -93,8 +95,16 @@ final class AppModel {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
+        timer.tolerance = 0.3
         RunLoop.main.add(timer, forMode: .common)
         tickTimer = timer
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setScreensAsleep(true) }
+        }
+        workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.setScreensAsleep(false) }
+        }
         refreshUI()
     }
 
@@ -249,8 +259,19 @@ final class AppModel {
 
     func setStatusItemHidden(_ hidden: Bool) { statusItem?.setHiddenForJump(hidden) }
 
+    private func setScreensAsleep(_ asleep: Bool) {
+        screensAsleep = asleep
+        statusItem?.setScreensAsleep(asleep)
+        overlay?.setScreensAsleep(asleep)
+    }
+
+    private var currentSnapshot: Snapshot {
+        Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt)
+    }
+
+    /// Writes state.json only when it would change (it used to be rewritten every second).
     private func scheduleSave() {
-        guard !saveScheduled else { return }
+        guard !saveScheduled, currentSnapshot != lastSaved else { return }
         saveScheduled = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             MainActor.assumeIsolated {
@@ -261,7 +282,9 @@ final class AppModel {
     }
 
     func saveNow() {
-        try? Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt).save(to: paths.stateFile)
+        let snapshot = currentSnapshot
+        guard snapshot != lastSaved else { return }
+        if (try? snapshot.save(to: paths.stateFile)) != nil { lastSaved = snapshot }
     }
 
     static func isAlive(_ pid: Int32) -> Bool {
