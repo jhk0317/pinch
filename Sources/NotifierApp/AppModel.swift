@@ -34,8 +34,8 @@ final class AppModel {
     private(set) var store = SessionStore()
     private(set) var attention = AttentionCenter()
     var presenter: Presenter = LoggingPresenter()
-    /// Decides whether the user is looking at a session right now (Task 10 replaces this).
-    var isLookingAt: (Session) -> Bool = { _ in false }
+    /// Decides whether the user is looking at a session right now.
+    var isLookingAt: (Session) -> Bool = { FocusProbe.isLookingAt($0) }
 
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
@@ -142,6 +142,9 @@ final class AppModel {
 
     func activate(sessionID: String) {
         debugLog.info("activate \(sessionID, privacy: .public)")
+        if let session = store.sessions[sessionID], sessionID != Self.testSessionID {
+            SessionNavigator.reveal(session)
+        }
         if sessionID == Self.testSessionID {
             _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
         }

@@ -72,9 +72,8 @@ final class MenuBuilder: NSObject {
         return L10n.f("elapsed.hours", Int(seconds / 3600))
     }
 
-    /// Placeholder until navigation lands (Task 10 replaces it with KnownApp.label).
     static func appLabel(_ origin: Origin) -> String {
-        origin.termProgram ?? origin.bundleID ?? "?"
+        KnownApp.label(for: origin)
     }
 
     // MARK: snooze
