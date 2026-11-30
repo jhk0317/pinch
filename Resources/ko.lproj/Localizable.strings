@@ -52,6 +52,7 @@
 "settings.sound" = "소리";
 "settings.sound.enabled" = "소리 켜기";
 "settings.volume" = "볼륨";
+"settings.sound.choose" = "알림 소리";
 "settings.preview.done" = "▶ 완료";
 "settings.preview.wait" = "▶ 승인 대기";
 "settings.general" = "일반";

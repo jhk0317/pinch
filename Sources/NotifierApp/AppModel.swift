@@ -97,7 +97,10 @@ final class AppModel {
             debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
         }
         if !preferences.onboardingDone { showOnboarding() }
-        if ProcessInfo.processInfo.environment["NOTIFIER_OPEN"] == "settings" { openSettings() }   // dev aid
+        // Dev aid: NOTIFIER_OPEN=settings, or settings:<tab index> to open on a given tab.
+        if let open = ProcessInfo.processInfo.environment["NOTIFIER_OPEN"], open.hasPrefix("settings") {
+            openSettings(tab: Int(open.dropFirst("settings:".count)))
+        }
 
         drain(quiet: true)   // catch up on events from while the app was not running, without a jump storm
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
@@ -220,9 +223,12 @@ final class AppModel {
         present(attention.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt))
     }
 
-    func openSettings() {
+    func openSettings(tab: Int? = nil) {
         settingsModel.hooksInstalled = settingsModel.hooks.isInstalled
-        windows.show("settings", title: L10n.t("settings.title")) { SettingsView(model: settingsModel) }
+        windows.showController("settings", title: L10n.t("settings.title")) { SettingsTabController(model: settingsModel) }
+        if let tab, let tabs = windows.controller("settings") as? SettingsTabController, tabs.tabViewItems.indices.contains(tab) {
+            tabs.selectedTabViewItemIndex = tab
+        }
     }
 
     func showOnboarding() {

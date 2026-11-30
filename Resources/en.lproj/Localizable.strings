@@ -52,6 +52,7 @@
 "settings.sound" = "Sound";
 "settings.sound.enabled" = "Play a sound";
 "settings.volume" = "Volume";
+"settings.sound.choose" = "Alert sound";
 "settings.preview.done" = "▶ Done";
 "settings.preview.wait" = "▶ Approval";
 "settings.general" = "General";

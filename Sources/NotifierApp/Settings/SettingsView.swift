@@ -175,31 +175,40 @@ struct SharingModePicker: View {
     }
 }
 
-struct SettingsView: View {
+/// One settings tab: a grouped form at a fixed width, as tall as its rows but never taller than the
+/// screen allows (`maxHeight`); past that the form scrolls.
+struct SettingsPane<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form { content }
+            .formStyle(.grouped)
+            .frame(width: SettingsPaneMetrics.width)
+            .frame(maxHeight: SettingsPaneMetrics.maxHeight)
+    }
+}
+
+@MainActor
+enum SettingsPaneMetrics {
+    static let width: CGFloat = 480
+    /// Title bar plus the toolbar tabs.
+    static let chrome = CGSize(width: 0, height: 80)
+
+    /// The tallest a tab can be and still leave the window on screen; taller forms scroll.
+    static var maxHeight: CGFloat {
+        guard let visible = NSScreen.main?.visibleFrame else { return .infinity }
+        return WindowFit.contentSize(content: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude), chrome: chrome, visible: visible).height
+    }
+}
+
+/// Open at login, the shortcut, and the Claude Code hooks.
+struct GeneralSettings: View {
     @Bindable var model: SettingsViewModel
 
     var body: some View {
-        Form {
-            Section(L10n.t("settings.alerts")) {
-                Picker(L10n.t("settings.mode"), selection: model.binding(\.alertMode)) {
-                    Text(L10n.t("settings.mode.stay")).tag(AlertMode.stayUntilAcknowledged)
-                    Text(L10n.t("settings.mode.once")).tag(AlertMode.notifyOnce)
-                }
-                if model.preferences.value.alertMode == .stayUntilAcknowledged {
-                    seconds(L10n.t("settings.rebounce"), \.rebounceInterval, [10, 20, 30, 60])
-                    Toggle(L10n.t("settings.rebounce.sound"), isOn: model.binding(\.soundOnRebounce))
-                        .disabled(!model.preferences.value.soundEnabled)
-                }
-                seconds(L10n.t("settings.grace"), \.waitingGrace, [3, 5, 10])
-            }
-            Section(L10n.t("settings.sound")) {
-                Toggle(L10n.t("settings.sound.enabled"), isOn: model.binding(\.soundEnabled))
-                Slider(value: model.binding(\.volume), in: 0...1) { Text(L10n.t("settings.volume")) }
-                SoundPicker(model: model)
-            }
-            Section(L10n.t("settings.sharing")) {
-                Toggle(L10n.t("settings.sharing.enabled"), isOn: model.binding(\.quietWhileSharing))
-                SharingModePicker(model: model).disabled(!model.preferences.value.quietWhileSharing)
+        SettingsPane {
+            Section {
+                Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
             }
             Section(L10n.t("settings.shortcut")) {
                 Picker(L10n.t("settings.shortcut.jump"), selection: model.binding(\.hotKey)) {
@@ -209,18 +218,17 @@ struct SettingsView: View {
                 }
                 if model.preferences.value.hotKey == .controlOptionSpace {
                     Text(L10n.t("settings.shortcut.inputSourceNote")).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if model.app?.hotKeyAvailable == false {
                     Label(L10n.t("settings.shortcut.taken"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
             }
-            Section(L10n.t("settings.general")) {
-                Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
-            }
             Section(L10n.t("settings.hooks")) {
                 Text(model.hooksInstalled ? L10n.f("settings.hooks.installed", model.hooks.settingsURL.path) : L10n.t("settings.hooks.missing"))
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
                 HealthLine(health: model.health)
                 HStack {
                     Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }
@@ -234,26 +242,77 @@ struct SettingsView: View {
                 }
                 if let message = model.hookMessage {
                     Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Section(L10n.t("settings.advanced")) {
-                Button(L10n.t("settings.test")) { model.testAlert() }
-                Button(L10n.t("settings.skin")) { model.openSkinFolder() }
+        }
+    }
+}
+
+/// How Clawd gets your attention, and when it holds back.
+struct AlertSettings: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        SettingsPane {
+            Section {
+                Picker(L10n.t("settings.mode"), selection: model.binding(\.alertMode)) {
+                    Text(L10n.t("settings.mode.stay")).tag(AlertMode.stayUntilAcknowledged)
+                    Text(L10n.t("settings.mode.once")).tag(AlertMode.notifyOnce)
+                }
+                if model.preferences.value.alertMode == .stayUntilAcknowledged {
+                    seconds(L10n.t("settings.rebounce"), \.rebounceInterval, [10, 20, 30, 60])
+                    Toggle(L10n.t("settings.rebounce.sound"), isOn: model.binding(\.soundOnRebounce))
+                        .disabled(!model.preferences.value.soundEnabled)
+                }
+                seconds(L10n.t("settings.grace"), \.waitingGrace, [3, 5, 10])
             }
-            Section(L10n.t("settings.about")) {
-                Text(L10n.f("settings.version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"))
-                    .foregroundStyle(.secondary)
-                Button(L10n.t("settings.support")) { NSWorkspace.shared.open(SettingsViewModel.supportURL) }
+            Section(L10n.t("settings.sharing")) {
+                Toggle(L10n.t("settings.sharing.enabled"), isOn: model.binding(\.quietWhileSharing))
+                SharingModePicker(model: model).disabled(!model.preferences.value.quietWhileSharing)
             }
         }
-        .formStyle(.grouped)
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func seconds(_ title: String, _ keyPath: WritableKeyPath<AppPreferences, TimeInterval>, _ options: [Int]) -> some View {
         Picker(title, selection: model.binding(keyPath)) {
             ForEach(options, id: \.self) { Text(L10n.f("settings.seconds", $0)).tag(TimeInterval($0)) }
+        }
+    }
+}
+
+/// On/off, volume, and the ten sounds.
+struct SoundSettings: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        SettingsPane {
+            Section {
+                Toggle(L10n.t("settings.sound.enabled"), isOn: model.binding(\.soundEnabled))
+                Slider(value: model.binding(\.volume), in: 0...1) { Text(L10n.t("settings.volume")) }
+            }
+            Section(L10n.t("settings.sound.choose")) {
+                SoundPicker(model: model)
+            }
+        }
+    }
+}
+
+/// Version, support link, and the test and skin tools.
+struct AboutSettings: View {
+    @Bindable var model: SettingsViewModel
+
+    var body: some View {
+        SettingsPane {
+            Section {
+                Text(L10n.f("settings.version", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"))
+                    .foregroundStyle(.secondary)
+                Button(L10n.t("settings.support")) { NSWorkspace.shared.open(SettingsViewModel.supportURL) }
+            }
+            Section(L10n.t("settings.advanced")) {
+                Button(L10n.t("settings.test")) { model.testAlert() }
+                Button(L10n.t("settings.skin")) { model.openSkinFolder() }
+            }
         }
     }
 }
@@ -264,19 +323,28 @@ final class WindowPresenter {
     private var windows: [String: NSWindow] = [:]
 
     func show<Content: View>(_ key: String, title: String, @ViewBuilder content: () -> Content) {
+        showController(key, title: title) { NSHostingController(rootView: content()) }
+    }
+
+    func showController(_ key: String, title: String, make: () -> NSViewController) {
         if let window = windows[key] {
             window.makeKeyAndOrderFront(nil)
         } else {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
-            window.title = title
+            let controller = make()
+            let window = NSWindow(contentViewController: controller)
+            // A tab controller titles the window with the selected tab, the way Mac settings do.
+            if !(controller is NSTabViewController) { window.title = title }
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            if controller is NSTabViewController { window.toolbarStyle = .preference }
             window.center()
             windows[key] = window
             window.makeKeyAndOrderFront(nil)
         }
         NSApp.activate()
     }
+
+    func controller(_ key: String) -> NSViewController? { windows[key]?.contentViewController }
 
     func close(_ key: String) {
         windows[key]?.close()
