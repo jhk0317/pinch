@@ -28,4 +28,18 @@ public struct AppPaths: Equatable, Sendable {
     public var bin: URL { root.appendingPathComponent("bin", isDirectory: true) }
     public var hookExecutable: URL { bin.appendingPathComponent("notifier-hook") }
     public var stateFile: URL { root.appendingPathComponent("state.json") }
+    /// Held while the app runs, so a second copy refuses to start.
+    public var lockFile: URL { root.appendingPathComponent(".lock") }
+
+    /// Deletes what Pinch writes under `root`, then `root` itself only if nothing else is left in it.
+    /// It never removes anything else, whatever `root` points at (NOTIFIER_ROOT, an odd app name).
+    public func removeOwnedItems() throws {
+        let fm = FileManager.default
+        for item in [bin, events, stateFile, lockFile] where fm.fileExists(atPath: item.path) {
+            try fm.removeItem(at: item)
+        }
+        if let left = try? fm.contentsOfDirectory(atPath: root.path), left.isEmpty {
+            try fm.removeItem(at: root)
+        }
+    }
 }

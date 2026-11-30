@@ -69,3 +69,46 @@ private final class Recorder {
     #expect(Uninstaller.settingsFiles(chosen: standard, standard: standard) == [standard])
     #expect(Uninstaller.settingsFiles(chosen: URL(fileURLWithPath: "/Users/me/.claude/../.claude/settings.json"), standard: standard) == [standard])
 }
+
+// MARK: data folder
+
+private func scratchRoot() -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("pinch-root-\(UUID().uuidString)")
+    try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
+}
+
+private func populate(_ paths: AppPaths) throws {
+    let fm = FileManager.default
+    try fm.createDirectory(at: paths.bin, withIntermediateDirectories: true)
+    try fm.createDirectory(at: paths.events, withIntermediateDirectories: true)
+    try Data("helper".utf8).write(to: paths.hookExecutable)
+    try Data("{}".utf8).write(to: paths.events.appendingPathComponent("0001.json"))
+    try Data("{}".utf8).write(to: paths.stateFile)
+    try Data().write(to: paths.lockFile)
+}
+
+@Test func removingDataDeletesWhatPinchWroteAndTheEmptyFolder() throws {
+    let paths = AppPaths(root: scratchRoot().appendingPathComponent("Pinch"))
+    try populate(paths)
+    try paths.removeOwnedItems()
+    #expect(!FileManager.default.fileExists(atPath: paths.root.path))
+}
+
+@Test func removingDataNeverTouchesFilesPinchDidNotWrite() throws {
+    // NOTIFIER_ROOT (or a bad app name) could point at a folder that holds other things.
+    let paths = AppPaths(root: scratchRoot())
+    try populate(paths)
+    let theirs = paths.root.appendingPathComponent("someone-elses-notes.txt")
+    try Data("keep me".utf8).write(to: theirs)
+    try paths.removeOwnedItems()
+    #expect(FileManager.default.fileExists(atPath: theirs.path))
+    #expect(!FileManager.default.fileExists(atPath: paths.bin.path))
+    #expect(!FileManager.default.fileExists(atPath: paths.events.path))
+    #expect(!FileManager.default.fileExists(atPath: paths.stateFile.path))
+}
+
+@Test func removingDataThatIsAlreadyGoneIsFine() throws {
+    let paths = AppPaths(root: scratchRoot().appendingPathComponent("never-created"))
+    try paths.removeOwnedItems()
+}

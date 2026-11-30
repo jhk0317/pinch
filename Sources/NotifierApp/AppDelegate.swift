@@ -8,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = AppModel()
-        guard let lock = InstanceLock.acquire(at: model.paths.root.appendingPathComponent(".lock")) else {
+        guard let lock = InstanceLock.acquire(at: model.paths.lockFile) else {
             let alert = NSAlert()
             alert.messageText = L10n.f("alert.alreadyRunning", model.appName)
             alert.runModal()

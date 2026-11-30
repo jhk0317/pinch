@@ -260,16 +260,14 @@ final class AppModel {
     private func uninstall(settingsFiles files: [URL]) {
         let marker = hooks.helperMarker
         let bundleID = Bundle.main.bundleIdentifier ?? ""
-        let root = paths.root
+        let paths = paths
         isUninstalling = true
         let steps = UninstallSteps(
             removeHooks: { try HookSetup.removeHooks(from: $0, marker: marker) },
             disableLoginItem: { try LoginItem.disable() },
             resetAutomation: { try Self.resetAutomation(bundleID: bundleID) },
             deletePreferences: { UserDefaults.standard.removePersistentDomain(forName: bundleID) },
-            deleteData: {
-                if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
-            },
+            deleteData: { try paths.removeOwnedItems() },
             moveAppToTrash: { try FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil) })
         let report = Uninstaller.run(settingsFiles: files, steps: steps, describe: HookSetup.message(for:))
         let result = NSAlert()
