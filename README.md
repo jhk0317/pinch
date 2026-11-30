@@ -129,6 +129,10 @@ log show --predicate 'subsystem == "notifier"' --info --last 5m
 - `NOTIFIER_CLAUDE_SETTINGS` points the installer at another settings file.
 - The sounds are rendered from the original WebAudio synth in `tools/sounds`:
   `cd tools/sounds && npm ci && node render.mjs`.
+- `scripts/make-dmg.sh` builds the drag-to-Applications DMG with
+  [dmgbuild](https://github.com/dmgbuild/dmgbuild) (pinned in `tools/dmg/requirements.txt`, installed
+  into `build/.venv-dmg`). Its background comes from the Clawd sprite:
+  `swift tools/dmg/make-background.swift` writes `Resources/DMG/background.tiff`.
 - The design and plan are in `docs/superpowers/`.
 
 ## Releasing
