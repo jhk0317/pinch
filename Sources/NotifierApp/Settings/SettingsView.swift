@@ -312,6 +312,7 @@ struct AboutSettings: View {
             Section(L10n.t("settings.advanced")) {
                 Button(L10n.t("settings.test")) { model.testAlert() }
                 Button(L10n.t("settings.skin")) { model.openSkinFolder() }
+                Button(L10n.t("settings.uninstall")) { model.app?.confirmUninstall() }
             }
         }
     }

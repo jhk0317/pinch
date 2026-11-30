@@ -58,6 +58,8 @@ final class AppModel {
     private var saveScheduled = false
     private var lastSaved: Snapshot?
     private(set) var screensAsleep = false
+    /// Set while "Uninstall" removes the data folder, so nothing writes it back.
+    private var isUninstalling = false
 
     var preferences: AppPreferences { preferencesStore.value }
 
@@ -95,6 +97,13 @@ final class AppModel {
         applyHotKey()
         do { try hooks.refreshHelper() } catch {
             debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
+        }
+        do {
+            if let backup = try hooks.upgradeIfNeeded() {
+                debugLog.info("rewrote the hooks in the current command form; backup \(backup.path, privacy: .public)")
+            }
+        } catch {
+            debugLog.error("could not upgrade the hooks: \(error.localizedDescription, privacy: .public)")
         }
         if !preferences.onboardingDone { showOnboarding() }
         // Dev aid: NOTIFIER_OPEN=settings, or settings:<tab index> to open on a given tab.
@@ -231,6 +240,74 @@ final class AppModel {
         }
     }
 
+    // MARK: Uninstall
+
+    /// Asks first, then removes the hooks (stopping if that fails), the login item, Automation access,
+    /// preferences, the data folder and the app, and quits.
+    func confirmUninstall() {
+        let files = hooks.uninstallFiles
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L10n.f("uninstall.title", appName)
+        alert.informativeText = L10n.f("uninstall.body", files.map(Self.tilde).joined(separator: "\n"))
+        alert.addButton(withTitle: L10n.t("uninstall.confirm")).hasDestructiveAction = true
+        alert.addButton(withTitle: L10n.t("uninstall.cancel"))
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        uninstall(settingsFiles: files)
+    }
+
+    private func uninstall(settingsFiles files: [URL]) {
+        let marker = hooks.helperMarker
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let root = paths.root
+        isUninstalling = true
+        let steps = UninstallSteps(
+            removeHooks: { try HookSetup.removeHooks(from: $0, marker: marker) },
+            disableLoginItem: { try LoginItem.disable() },
+            resetAutomation: { try Self.resetAutomation(bundleID: bundleID) },
+            deletePreferences: { UserDefaults.standard.removePersistentDomain(forName: bundleID) },
+            deleteData: {
+                if FileManager.default.fileExists(atPath: root.path) { try FileManager.default.removeItem(at: root) }
+            },
+            moveAppToTrash: { try FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil) })
+        let report = Uninstaller.run(settingsFiles: files, steps: steps, describe: HookSetup.message(for:))
+        let result = NSAlert()
+        if let failure = report.hookFailure {
+            isUninstalling = false
+            result.alertStyle = .critical
+            result.messageText = L10n.t("uninstall.failed.title")
+            result.informativeText = L10n.f("uninstall.failed.body", Self.tilde(failure.file), failure.message)
+            result.runModal()
+            return
+        }
+        result.messageText = L10n.f("uninstall.done.title", appName)
+        var lines: [String] = []
+        if !report.backups.isEmpty {
+            lines.append(L10n.f("uninstall.done.backup", report.backups.map(Self.tilde).joined(separator: "\n")))
+        }
+        if !report.problems.isEmpty {
+            lines.append(L10n.t("uninstall.done.problems") + "\n"
+                + report.problems.map { "• " + L10n.t("uninstall.problem.\($0.rawValue)") }.joined(separator: "\n"))
+        }
+        result.informativeText = lines.joined(separator: "\n\n")
+        result.runModal()
+        NSApp.terminate(nil)
+    }
+
+    private static func resetAutomation(bundleID: String) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "AppleEvents", bundleID]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw CocoaError(.executableLoad) }
+    }
+
+    private static func tilde(_ url: URL) -> String { (url.path as NSString).abbreviatingWithTildeInPath }
+
     func showOnboarding() {
         windows.show("onboarding", title: appName) {
             OnboardingView(model: settingsModel) { [weak self] in self?.windows.close("onboarding") }
@@ -314,6 +391,7 @@ final class AppModel {
     }
 
     func saveNow() {
+        guard !isUninstalling else { return }   // the data folder is being deleted
         let snapshot = currentSnapshot
         guard snapshot != lastSaved else { return }
         if (try? snapshot.save(to: paths.stateFile)) != nil { lastSaved = snapshot }

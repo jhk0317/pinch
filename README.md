@@ -53,9 +53,28 @@ lose time to a session that finished ten minutes ago.
 2. Open it and drag **Pinch** into **Applications**.
 3. Start Pinch. The first-run window asks before it adds its hooks to Claude Code.
 
-To uninstall, choose Settings → *Remove* first, then delete the app.
-
 Requires macOS 14 or later (Apple silicon or Intel) and Claude Code.
+
+## Uninstall
+
+Choose **Uninstall Pinch…** from the menu-bar menu (also in Settings → About). After you confirm,
+Pinch:
+
+1. takes its hooks out of Claude Code's `settings.json` and leaves a backup next to it. Only the
+   entries Pinch added are removed. If the file can't be changed (for example, it isn't valid JSON),
+   Pinch stops here and removes nothing else;
+2. turns off Open at login and resets its Automation access;
+3. deletes `~/Library/Application Support/Pinch` and its preferences;
+4. moves itself to the Trash and quits.
+
+If you already dragged the app to the Trash, its leftover hooks do nothing: each one runs the helper
+only if it still exists. To clean up by hand, delete the entries that mention `notifier-hook` from
+`~/.claude/settings.json`, then run:
+
+```sh
+rm -rf ~/Library/Application\ Support/Pinch
+defaults delete io.github.jhk0317.pinch
+```
 
 ## Build from source
 
@@ -75,14 +94,19 @@ Pinch adds one entry per event to `~/.claude/settings.json` for these events: `S
 `Notification`, `Stop` and `SessionEnd`.
 
 ```json
-{ "type": "command", "command": "\"~/Library/Application Support/Pinch/bin/notifier-hook\"", "async": true, "timeout": 10 }
+{ "type": "command", "command": "[ -x \"$HELPER\" ] && \"$HELPER\" || true", "async": true, "timeout": 10 }
 ```
+
+`$HELPER` stands for the full path, `~/Library/Application Support/Pinch/bin/notifier-hook`, written
+out in quotes. The `[ -x … ]` check keeps hooks left behind by a deleted app silent.
 
 - **It never slows a session.** Every hook runs async. The helper writes one small JSON file (under
   4 KB) to `~/Library/Application Support/Pinch/events/` and exits. It never fails a session.
 - **Your settings stay yours.** A backup (`settings.json.bak-YYYYMMDD-HHMMSS`) is written first.
   Existing hooks, key order and formatting are kept, and symlinked settings files stay symlinks.
-- **Removal is clean.** Settings → *Remove* takes out exactly the entries Pinch added. Remove the hooks before deleting the app. If you forget, the helper stops writing once 2,000 unread events have piled up.
+- **Removal is clean.** *Uninstall Pinch…* (or Settings → *Remove* for the hooks alone) takes out
+  exactly the entries this copy of Pinch added. If Pinch isn't running, the helper stops writing once
+  2,000 unread events have piled up.
 - **Nothing leaves your Mac.** No network access, no analytics. The app reads only the hook
   events, plus the tail of a session transcript to notice Esc and permission denials.
   It keeps the first 200 characters of each session's last prompt in

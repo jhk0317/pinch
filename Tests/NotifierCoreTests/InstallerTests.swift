@@ -130,9 +130,68 @@ func orderedJSONRejectsBadInput(text: String) {
     #expect(throws: InstallerError.unexpectedShape("root")) { try HookInstaller.install(into: Data("[]".utf8), command: cmd) }
 }
 
-@Test func commandQuotesForTheShell() {
-    #expect(HookInstaller.command(for: URL(fileURLWithPath: "/tmp/a b/bin/notifier-hook")) == "\"/tmp/a b/bin/notifier-hook\"")
-    #expect(HookInstaller.command(for: URL(fileURLWithPath: "/tmp/$x`y\"z/bin/notifier-hook")) == #""/tmp/\$x\`y\"z/bin/notifier-hook""#)
+@Test func commandRunsTheHelperOnlyWhenItExists() {
+    #expect(HookInstaller.command(for: URL(fileURLWithPath: "/tmp/a b/bin/notifier-hook"))
+        == #"[ -x "/tmp/a b/bin/notifier-hook" ] && "/tmp/a b/bin/notifier-hook" || true"#)
+    #expect(HookInstaller.command(for: URL(fileURLWithPath: "/tmp/$x`y\"z/bin/notifier-hook"))
+        == #"[ -x "/tmp/\$x\`y\"z/bin/notifier-hook" ] && "/tmp/\$x\`y\"z/bin/notifier-hook" || true"#)
+}
+
+/// Runs a hook command the way Claude Code does (through the shell), with `input` on stdin.
+private func runHook(_ command: String, input: String) throws -> (status: Int32, stderr: String) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/bin/sh")
+    process.arguments = ["-c", command]
+    let stdin = Pipe(), stderr = Pipe()
+    process.standardInput = stdin
+    process.standardError = stderr
+    process.standardOutput = FileHandle.nullDevice
+    try process.run()
+    stdin.fileHandleForWriting.write(Data(input.utf8))
+    try stdin.fileHandleForWriting.close()
+    process.waitUntilExit()
+    return (process.terminationStatus, String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+}
+
+@Test func leftoverHookIsSilentOnceTheHelperIsGone() throws {
+    // Pinch dragged to the Trash without "Uninstall": its hooks must not fail in every session.
+    let missing = tempDir().appendingPathComponent("Pinch/bin/notifier-hook")
+    let result = try runHook(HookInstaller.command(for: missing), input: "{}")
+    #expect(result.status == 0)
+    #expect(result.stderr.isEmpty)
+}
+
+@Test func hookPassesClaudeCodesInputToTheHelper() throws {
+    let bin = tempDir().appendingPathComponent("Application Support/Pinch/bin")
+    try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    let helper = bin.appendingPathComponent("notifier-hook")
+    try Data("#!/bin/sh\ncat > \"$(dirname \"$0\")/received\"\n".utf8).write(to: helper)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: helper.path)
+    let input = #"{"hook_event_name":"Stop","session_id":"s1"}"#
+    let result = try runHook(HookInstaller.command(for: helper), input: input)
+    #expect(result.status == 0)
+    #expect(try String(contentsOf: bin.appendingPathComponent("received"), encoding: .utf8) == input)
+}
+
+@Test func olderCommandFormNeedsAnUpgrade() throws {
+    // v0.1.0 builds wrote the bare quoted path; the app rewrites those entries on launch.
+    let bare = try HookInstaller.install(into: nil, command: "\"\(helper.path)\"")
+    #expect(HookInstaller.needsUpgrade(in: bare, helper: helper))
+    #expect(!HookInstaller.needsUpgrade(in: try HookInstaller.install(into: nil, command: cmd), helper: helper))
+    #expect(!HookInstaller.needsUpgrade(in: try fixture("settings-user.json"), helper: helper))
+    #expect(!HookInstaller.needsUpgrade(in: try fixture("settings-broken.json"), helper: helper))
+}
+
+@Test func uninstallLeavesAnotherCopysHooks() throws {
+    // A dev copy (or a second install) keeps its helper elsewhere; removing ours must not remove it.
+    let other = HookInstaller.command(for: URL(fileURLWithPath: "/tmp/dev root/bin/notifier-hook"))
+    func group(_ command: String) -> OrderedJSON {
+        .object([("hooks", .array([.object([("type", .string("command")), ("command", .string(command))])]))])
+    }
+    let both = OrderedJSON.object([("hooks", .object([("Stop", .array([group(cmd), group(other)]))]))]).serialized()
+    let out = String(decoding: try HookInstaller.uninstall(from: both, marker: HookInstaller.marker(for: helper)), as: UTF8.self)
+    #expect(!out.contains(helper.path))
+    #expect(out.contains("/tmp/dev root/bin/notifier-hook"))
 }
 
 // MARK: SettingsFile

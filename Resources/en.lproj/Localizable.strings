@@ -134,3 +134,21 @@
 "a11y.statusPending" = "%1$@: %2$d sessions need you";
 "a11y.statusIdle" = "%@: nothing waiting";
 "a11y.statusBroken" = "%@: Claude Code hooks need attention";
+
+/* Uninstall */
+"menu.uninstall" = "Uninstall %@…";
+"settings.uninstall" = "Uninstall Pinch…";
+"uninstall.title" = "Uninstall %@?";
+"uninstall.body" = "This takes Pinch's hooks out of:\n%@\n(a backup of each file is kept next to it), turns off Open at login, deletes Pinch's data and preferences, and moves the app to the Trash.\n\nYour other Claude Code settings stay as they are.";
+"uninstall.confirm" = "Uninstall";
+"uninstall.cancel" = "Cancel";
+"uninstall.failed.title" = "Uninstall stopped";
+"uninstall.failed.body" = "Pinch couldn't take its hooks out of %@, so it stopped before removing anything else:\n%@\n\nFix the file and try again.";
+"uninstall.done.title" = "%@ is uninstalled";
+"uninstall.done.backup" = "Backup of your settings:\n%@";
+"uninstall.done.problems" = "A few things need a hand:";
+"uninstall.problem.loginItem" = "Turn Pinch off in System Settings → General → Login Items.";
+"uninstall.problem.automation" = "If Pinch is listed in System Settings → Privacy & Security → Automation, remove it.";
+"uninstall.problem.preferences" = "Run defaults delete io.github.jhk0317.pinch in Terminal.";
+"uninstall.problem.data" = "Delete the folder ~/Library/Application Support/Pinch.";
+"uninstall.problem.app" = "Drag Pinch from Applications to the Trash.";

@@ -134,3 +134,21 @@
 "a11y.statusPending" = "%1$@: 확인할 세션 %2$d개";
 "a11y.statusIdle" = "%@: 기다리는 세션 없음";
 "a11y.statusBroken" = "%@: Claude Code hook 확인이 필요해요";
+
+/* Uninstall */
+"menu.uninstall" = "%@ 제거…";
+"settings.uninstall" = "Pinch 제거…";
+"uninstall.title" = "%@를 제거할까요?";
+"uninstall.body" = "다음 파일에서 Pinch hook을 빼요:\n%@\n(파일마다 옆에 백업을 남겨요)\n\n로그인 시 열기를 끄고, Pinch 데이터와 설정을 지운 뒤, 앱을 휴지통으로 옮겨요. Claude Code의 다른 설정은 그대로예요.";
+"uninstall.confirm" = "제거";
+"uninstall.cancel" = "취소";
+"uninstall.failed.title" = "제거를 멈췄어요";
+"uninstall.failed.body" = "%@에서 Pinch hook을 빼지 못해서, 다른 건 지우지 않고 멈췄어요:\n%@\n\n파일을 고친 뒤 다시 시도해 주세요.";
+"uninstall.done.title" = "%@를 제거했어요";
+"uninstall.done.backup" = "설정 백업:\n%@";
+"uninstall.done.problems" = "아래는 직접 마무리해 주세요:";
+"uninstall.problem.loginItem" = "시스템 설정 → 일반 → 로그인 항목에서 Pinch를 꺼 주세요.";
+"uninstall.problem.automation" = "시스템 설정 → 개인정보 보호 및 보안 → 자동화에 Pinch가 있으면 지워 주세요.";
+"uninstall.problem.preferences" = "터미널에서 defaults delete io.github.jhk0317.pinch 를 실행해 주세요.";
+"uninstall.problem.data" = "~/Library/Application Support/Pinch 폴더를 지워 주세요.";
+"uninstall.problem.app" = "응용 프로그램 폴더에서 Pinch를 휴지통으로 옮겨 주세요.";

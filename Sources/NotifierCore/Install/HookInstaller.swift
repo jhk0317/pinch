@@ -19,14 +19,39 @@ public enum HookInstaller {
     public static let marker = "/bin/notifier-hook"
     static let timeoutSeconds = "10"
 
-    /// The helper path, double-quoted for the shell (the default root contains a space).
+    /// Runs the helper only while it exists, so hooks left behind by an app that was dragged to the
+    /// Trash do nothing instead of failing in every session. The path is double-quoted for the shell
+    /// (the default root contains a space).
     public static func command(for helper: URL) -> String {
+        let quoted = "\"\(marker(for: helper))\""
+        return "[ -x \(quoted) ] && \(quoted) || true"
+    }
+
+    /// This copy's helper path as it appears inside its commands: what uninstall looks for, so another
+    /// copy's hooks (a dev build, a second install) are left alone.
+    public static func marker(for helper: URL) -> String {
         var escaped = ""
         for character in helper.path {
             if "\"\\$`".contains(character) { escaped.append("\\") }
             escaped.append(character)
         }
-        return "\"\(escaped)\""
+        return escaped
+    }
+
+    /// True when this copy's hooks are installed in an older command form that should be rewritten.
+    public static func needsUpgrade(in settings: Data, helper: URL) -> Bool {
+        guard let root = try? OrderedJSON.parse(settings), case let .object(events)? = root["hooks"] else { return false }
+        let ours = marker(for: helper), current = command(for: helper)
+        for (_, value) in events {
+            guard case let .array(groups) = value else { continue }
+            for group in groups {
+                guard case let .array(entries)? = group["hooks"] else { continue }
+                for entry in entries {
+                    if case let .string(command)? = entry["command"], command.contains(ours), command != current { return true }
+                }
+            }
+        }
+        return false
     }
 
     public static func install(into settings: Data?, command: String) throws -> Data {

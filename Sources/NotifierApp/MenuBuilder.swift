@@ -44,6 +44,7 @@ final class MenuBuilder: NSObject {
         let settings = NSMenuItem(title: L10n.t("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+        menu.addItem(action(L10n.f("menu.uninstall", model.appName), #selector(uninstall)))
         let quit = NSMenuItem(title: L10n.t("menu.quit"), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -162,5 +163,6 @@ final class MenuBuilder: NSObject {
     @objc private func dismissAll() { model?.acknowledgeAll() }
     @objc private func jumpNewest() { model?.jumpToNewest() }
     @objc private func openSettings() { model?.openSettings() }
+    @objc private func uninstall() { model?.confirmUninstall() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

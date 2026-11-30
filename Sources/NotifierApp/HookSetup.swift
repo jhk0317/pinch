@@ -21,11 +21,27 @@ struct HookSetup {
         } else if let custom = customSettingsPath, !custom.isEmpty {
             settingsURL = URL(fileURLWithPath: custom)
         } else {
-            settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+            settingsURL = Self.standardSettingsURL
         }
+        usesTestOverride = !(environment[Self.settingsOverrideKey] ?? "").isEmpty
     }
 
+    static var standardSettingsURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+    }
+
+    /// Set when `NOTIFIER_CLAUDE_SETTINGS` points at a test file.
+    let usesTestOverride: Bool
+
     var command: String { HookInstaller.command(for: paths.hookExecutable) }
+    /// Finds this copy's entries only, so uninstalling a dev build leaves the real app's hooks alone.
+    var helperMarker: String { HookInstaller.marker(for: paths.hookExecutable) }
+
+    /// Settings files "Uninstall" cleans: the one in use and the default one. With the test override,
+    /// only that file, so a dev copy never touches the real settings.
+    var uninstallFiles: [URL] {
+        usesTestOverride ? [settingsURL] : Uninstaller.settingsFiles(chosen: settingsURL, standard: Self.standardSettingsURL)
+    }
 
     /// Copies the bundled helper to `<root>/bin/notifier-hook` when it differs, so app updates
     /// reach the hooks and moving the app never breaks them.
@@ -62,11 +78,25 @@ struct HookSetup {
 
     @discardableResult
     func uninstall() throws -> URL? {
-        let file = SettingsFile(url: settingsURL)
+        try Self.removeHooks(from: settingsURL, marker: helperMarker)
+    }
+
+    /// Removes the entries containing `marker`; returns the backup, or nil when nothing changed.
+    static func removeHooks(from url: URL, marker: String) throws -> URL? {
+        let file = SettingsFile(url: url)
         guard let data = try file.read() else { return nil }
-        let updated = try HookInstaller.uninstall(from: data)
+        let updated = try HookInstaller.uninstall(from: data, marker: marker)
         guard updated != data else { return nil }
         return try file.write(updated, now: Date())
+    }
+
+    /// Rewrites this copy's hooks when they use an older command form (0.1.0 ran the helper unguarded).
+    /// Returns the backup when it changed the file.
+    @discardableResult
+    func upgradeIfNeeded() throws -> URL? {
+        guard let data = try SettingsFile(url: settingsURL).read(),
+              HookInstaller.needsUpgrade(in: data, helper: paths.hookExecutable) else { return nil }
+        return try install()
     }
 
     static func message(for error: Error) -> String {
