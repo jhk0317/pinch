@@ -1,5 +1,6 @@
-// Renders Resources/AppIcon.icns from the Clawd skin: the pixel sprite, crisp at every size,
-// on a warm rounded-square background that follows the macOS icon grid.
+// Renders Resources/AppIcon.icns (and docs/icon-preview.png) from the Clawd skin: the pixel sprite on
+// a flat night-brown rounded square that follows the macOS icon grid, with a pixel speech bubble
+// holding a "!" (a session needs you). Flat colours only, crisp at every size.
 //   swift tools/icon/make-icon.swift
 import AppKit
 
@@ -10,12 +11,27 @@ let size = skin["size"] as! [Int]
 let palette = skin["palette"] as! [String: String]
 let rows = (skin["frames"] as! [String: [String]])["idle"]!
 
-func color(_ hex: String) -> NSColor {
+func color(_ hex: String, _ alpha: CGFloat = 1) -> NSColor {
     let v = UInt32(hex.dropFirst(), radix: 16)!
-    return NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+    return NSColor(srgbRed: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: alpha)
 }
 
-/// One icon image at `pixels` × `pixels`.
+let night = color("#211C1A"), cream = color("#FBF1E4")
+
+/// The pixel speech bubble (b) with its "!" (i), drawn on the 1024 grid.
+let bubble = [
+    ".bbbbbbb.",
+    "bbbbibbbb",
+    "bbbbibbbb",
+    "bbbbibbbb",
+    "bbbbbbbbb",
+    "bbbbibbbb",
+    ".bbbbbbb.",
+    "bb.......",
+    "b........",
+]
+
+/// One icon image at `pixels` × `pixels`. Layout is on a 1024 grid with the origin at the top left.
 func render(_ pixels: Int) -> NSBitmapImageRep {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -23,23 +39,38 @@ func render(_ pixels: Int) -> NSBitmapImageRep {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     let s = CGFloat(pixels) / 1024
-    // macOS icon grid: 824×824 body inset 100 pt, corner radius ≈ 185.
+    let height = CGFloat(pixels)
+    /// A square of `side` pixels whose top-left corner sits at (x, y) in pixels from the top left.
+    func cell(_ x: CGFloat, _ y: CGFloat, _ side: CGFloat) -> NSRect { NSRect(x: x, y: height - y - side, width: side, height: side) }
+
+    // macOS icon grid: 824×824 body inset 100 pt, corner radius ≈ 185. A faint light edge keeps the
+    // dark tile from melting into a dark Dock.
     let body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
     let shape = NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s)
-    NSGradient(starting: color("#FBF1E4"), ending: color("#EFD9C3"))!.draw(in: shape, angle: -90)
-    NSColor(white: 0, alpha: 0.08).setStroke()
+    night.setFill()
+    shape.fill()
+    NSColor(white: 1, alpha: 0.10).setStroke()
     shape.lineWidth = max(1, 4 * s)
     shape.stroke()
-    // Sprite: integer pixel scale, centred a little below the middle.
-    let scale = floor(560 * s / CGFloat(size[0]))
-    if scale >= 1 {
-        let width = scale * CGFloat(size[0]), height = scale * CGFloat(size[1])
-        let origin = NSPoint(x: round((CGFloat(pixels) - width) / 2), y: round((CGFloat(pixels) - height) / 2 - 20 * s))
-        for (y, row) in rows.enumerated() {
-            for (x, ch) in row.enumerated() where ch != "." {
-                color(palette[String(ch)]!).setFill()
-                NSRect(x: origin.x + CGFloat(x) * scale, y: origin.y + CGFloat(size[1] - 1 - y) * scale, width: scale, height: scale).fill()
-            }
+
+    // Clawd: integer pixel scale, lower left of centre. Its eyes take the tile colour.
+    let scale = max(1, floor(448 * s / CGFloat(size[0])))
+    let spriteWidth = scale * CGFloat(size[0]), spriteHeight = scale * CGFloat(size[1])
+    let left = round(440 * s - spriteWidth / 2), top = round(600 * s - spriteHeight / 2)
+    for (y, row) in rows.enumerated() {
+        for (x, ch) in row.enumerated() where ch != "." {
+            (ch == "e" ? night : color(palette[String(ch)]!)).setFill()
+            cell(left + CGFloat(x) * scale, top + CGFloat(y) * scale, scale).fill()
+        }
+    }
+
+    // The bubble, upper right, on its own integer pixel scale.
+    let unit = max(1, round(22 * s))
+    let bubbleLeft = round(586 * s), bubbleTop = round(228 * s)
+    for (y, row) in bubble.enumerated() {
+        for (x, ch) in row.enumerated() where ch != "." {
+            (ch == "i" ? color(palette["o"]!) : cream).setFill()
+            cell(bubbleLeft + CGFloat(x) * unit, bubbleTop + CGFloat(y) * unit, unit).fill()
         }
     }
     NSGraphicsContext.restoreGraphicsState()
