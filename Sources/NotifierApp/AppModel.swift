@@ -183,6 +183,7 @@ final class AppModel {
 
     private func present(_ commands: [PresentationCommand]) {
         if !commands.isEmpty { presenter.perform(commands) }
+        overlay?.setRestingMood(ClawdMood.resting(lines: attention.lines, now: Date()))
         refreshUI()
         scheduleSave()
     }
@@ -325,6 +326,9 @@ final class AppModel {
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
+
+    /// Any session still at work: when none is, checking the last alert earns a dance (spec §5.9).
+    var isAnySessionWorking: Bool { store.sessions.values.contains { $0.hasActivity && $0.state == .working } }
 
     func displayName(for id: String) -> String { store.displayName(for: id) }
 

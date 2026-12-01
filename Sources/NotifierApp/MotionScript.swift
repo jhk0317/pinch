@@ -57,6 +57,39 @@ enum MotionScript {
             timing: [CAMediaTimingFunction(controlPoints: 0.3, 0, 0.6, 1), CAMediaTimingFunction(name: .easeIn)])
     }
 
+    /// The bow from the mockup: tip forward 14°, dip and squash a little, hold, straighten (1.1 s).
+    /// Negative angle: clockwise on screen, as in the mockup.
+    static func bowTilt() -> CAKeyframeAnimation {
+        let tipped = CATransform3DConcat(CATransform3DMakeScale(1.02, 0.94, 1),
+                                         CATransform3DConcat(CATransform3DMakeRotation(-14 * .pi / 180, 0, 0, 1),
+                                                             CATransform3DMakeTranslation(0, -2, 0)))
+        let animation = CAKeyframeAnimation(keyPath: "transform")
+        animation.values = [CATransform3DIdentity, tipped, tipped, CATransform3DIdentity].map { NSValue(caTransform3D: $0) }
+        animation.keyTimes = [0, 0.35, 0.7, 1]
+        animation.duration = 1.1
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        return animation
+    }
+
+    /// The dance's wiggle: ±6° on every step, easing back each time.
+    static func danceWiggle(steps: Int, stepDuration: CFTimeInterval) -> CAKeyframeAnimation {
+        var values: [NSValue] = [], times: [NSNumber] = []
+        let total = Double(steps) * stepDuration
+        for i in 0 ..< steps {
+            let angle = (i % 2 == 0 ? 6.0 : -6.0) * .pi / 180
+            let start = Double(i) * stepDuration
+            values.append(NSValue(caTransform3D: CATransform3DMakeRotation(angle, 0, 0, 1)))
+            times.append(NSNumber(value: start / total))
+            values.append(NSValue(caTransform3D: CATransform3DIdentity))
+            times.append(NSNumber(value: (start + stepDuration * 0.9) / total))
+        }
+        let animation = CAKeyframeAnimation(keyPath: "transform")
+        animation.values = values
+        animation.keyTimes = times
+        animation.duration = total
+        return animation
+    }
+
     /// Dock-style bounce in place: squash on each landing, stretch at each peak.
     static func bounce(at base: CGPoint, heights: [CGFloat], duration: CFTimeInterval) -> MotionPhase {
         var times: [Double] = [], positions: [CGPoint] = [], scales: [CGSize] = [], timing: [CAMediaTimingFunction] = []

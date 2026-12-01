@@ -1,23 +1,23 @@
 import AppKit
 import NotifierCore
 
-/// The menu-bar Clawd: idle, typing while any session works, asleep during a jump snooze,
-/// with a red count badge for unacknowledged sessions.
+/// The menu-bar Clawd (spec §5.5, §5.9): blinks and glances when idle, types while any session
+/// works, sleeps during a jump snooze, looks worried with a red "!" when the hooks are broken, and
+/// shows a red count badge for unacknowledged sessions.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     static let spriteSize = NSSize(width: 24, height: 15)
-    static let typingInterval: TimeInterval = 0.15
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    private var frames: [String: NSImage] = [:]
     private var working = false
     private var badge = 0
     private var sleeping = false
     private var warning = false
     private var hidden = false
-    private var typingPhase = false
-    private var timer: Timer?
     private var screensAsleep = false
+    /// What the sequencer is playing, so an unchanged state never restarts it.
+    private var playing: String?
+    private lazy var sequencer = FrameSequencer(layer: spriteLayer) { [weak self] in self?.spriteFrames[$0] }
     /// Composed menu-bar images, drawn once per (frame, badge, hidden) and reused: redrawing at the
     /// typing rate was the app's largest steady cost.
     private var imageCache: [String: NSImage] = [:]
@@ -31,10 +31,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     init(skin: Skin) {
         super.init()
-        for name in Skin.requiredFrames {
-            frames[name] = SpriteRenderer.image(skin: skin, frame: name, size: Self.spriteSize)
-            spriteFrames[name] = SpriteRenderer.cgImage(skin: skin, frame: name)
-        }
+        for name in skin.frames.keys { spriteFrames[name] = SpriteRenderer.cgImage(skin: skin, frame: name) }
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -51,12 +48,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func update(working: Bool, badge: Int, sleeping: Bool, warning: Bool) {
         guard working != self.working || badge != self.badge || sleeping != self.sleeping || warning != self.warning else { return }
+        let newlyBroken = warning && !self.warning
         self.working = working
         self.badge = badge
         self.sleeping = sleeping
         self.warning = warning
-        updateTimer()
         redraw()
+        if newlyBroken { shake() }
     }
 
     func setAccessibilityLabel(_ label: String) {
@@ -67,27 +65,39 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func setScreensAsleep(_ asleep: Bool) {
         screensAsleep = asleep
-        updateTimer()
+        redraw()
     }
 
-    private func updateTimer() {
-        if working && !sleeping && !screensAsleep {
-            if timer == nil {
-                let timer = Timer(timeInterval: Self.typingInterval, repeats: true) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        guard let self else { return }
-                        self.typingPhase.toggle()
-                        self.redraw()
-                    }
-                }
-                timer.tolerance = Self.typingInterval / 3
-                RunLoop.main.add(timer, forMode: .common)
-                self.timer = timer
-            }
-        } else {
-            timer?.invalidate()
-            timer = nil
+    /// Broken hooks first (a silent failure is the worst case), then snooze, work, and idle.
+    private var sprite: (name: String, motion: FrameMotion?) {
+        if warning { return ("worried", nil) }
+        if sleeping { return ("sleep", nil) }
+        if working { return ("typing", ClawdMotions.typing) }
+        return ("idle", ClawdMotions.menuIdle)
+    }
+
+    /// Plays the state's motion, or holds its still frame; nothing runs while hidden or in the dark.
+    private func updateSprite() {
+        let (name, motion) = sprite
+        guard let motion, !hidden, !screensAsleep else {
+            if playing != nil || sequencer.isPlaying { sequencer.stop() }
+            playing = nil
+            sequencer.hold(motion == nil ? name : "idle")
+            return
         }
+        guard playing != name || !sequencer.isPlaying else { return }
+        playing = name
+        sequencer.play(motion)
+    }
+
+    /// A short shiver when the hooks first break, so the change is noticed.
+    private func shake() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let animation = CAKeyframeAnimation(keyPath: "position.x")
+        animation.values = [0, 2, -2, 2, -2, 1.5, -1.5, 1, 0]
+        animation.isAdditive = true
+        animation.duration = 0.9
+        spriteLayer.add(animation, forKey: "shake")
     }
 
     /// While Clawd is out on the screen the menu-bar spot is left empty, so it looks like it left.
@@ -108,7 +118,6 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func redraw() {
-        let name = sleeping ? "sleep" : (working ? (typingPhase ? "typeB" : "typeA") : "idle")
         // The button image holds the space and the badge only; it changes rarely.
         let key = "\(badge)|\(warning)"
         let image = imageCache[key] ?? Self.compose(sprite: nil, badge: badge, warning: warning)
@@ -121,29 +130,40 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let frame = CGRect(x: imageRect.minX, y: y, width: Self.spriteSize.width, height: Self.spriteSize.height)
         if spriteLayer.frame != frame { spriteLayer.frame = frame }
         spriteLayer.isHidden = hidden
-        let contents = spriteFrames[name]
-        if (spriteLayer.contents as! CGImage?) !== contents { spriteLayer.contents = contents }
+        updateSprite()
     }
 
+    /// The worried "!" is pixel art at the sprite's own scale (1.5 pt per pixel), like the mockup.
+    static let bang = ["X", "X", "X", ".", "X"]
+    static let bangColor = NSColor(srgbRed: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255, alpha: 1)
+
     private static func compose(sprite: NSImage?, badge: Int, warning: Bool) -> NSImage {
-        // A pending count wins; otherwise a yellow "!" says the hooks aren't working.
-        let text: String? = badge > 0 ? (badge > 9 ? "9+" : "\(badge)") : (warning ? "!" : nil)
-        let size = NSSize(width: spriteSize.width + (text == nil ? 0 : 8), height: 18)
+        // A pending count wins; otherwise a red pixel "!" beside a worried Clawd says the hooks aren't working.
+        let text: String? = badge > 0 ? (badge > 9 ? "9+" : "\(badge)") : nil
+        let showBang = text == nil && warning
+        let extra: CGFloat = text != nil ? 8 : (showBang ? 4.5 : 0)
+        let size = NSSize(width: spriteSize.width + extra, height: 18)
         let image = NSImage(size: size)
         image.lockFocus()
         sprite?.draw(in: NSRect(x: 0, y: 1.5, width: spriteSize.width, height: spriteSize.height))
         if let text {
             let diameter: CGFloat = 12
             let circle = NSRect(x: size.width - diameter, y: size.height - diameter, width: diameter, height: diameter)
-            (badge > 0 ? NSColor.systemRed : NSColor.systemYellow).setFill()
+            NSColor.systemRed.setFill()
             NSBezierPath(ovalIn: circle).fill()
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.boldSystemFont(ofSize: text.count > 1 ? 7 : 8.5),
-                .foregroundColor: badge > 0 ? NSColor.white : NSColor.black,
+                .foregroundColor: NSColor.white,
             ]
             let label = NSAttributedString(string: text, attributes: attributes)
             let labelSize = label.size()
             label.draw(at: NSPoint(x: circle.midX - labelSize.width / 2, y: circle.midY - labelSize.height / 2))
+        } else if showBang {
+            let unit: CGFloat = 1.5
+            bangColor.setFill()
+            for (row, line) in bang.enumerated() where line == "X" {
+                NSRect(x: size.width - 2 * unit, y: size.height - 1.5 - CGFloat(row + 1) * unit, width: unit, height: unit).fill()
+            }
         }
         image.unlockFocus()
         image.isTemplate = false

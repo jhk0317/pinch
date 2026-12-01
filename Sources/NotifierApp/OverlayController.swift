@@ -20,7 +20,9 @@ final class OverlayRootView: NSView {
 }
 
 /// Performs presentation commands: Clawd leaps out of the menu bar, bounces like a Dock icon,
-/// shows the bubble, rebounces, and leaps back (spec §5.2, B-2 mockup).
+/// shows the bubble, rebounces, and leaps back (spec §5.2, B-2 mockup), with the moods of spec §5.9:
+/// cheering or tapping while it bounces, blinking, tapping or dozing while it rests, waving at the
+/// pointer, bowing when clicked, dancing when everything is done, and a hat at night or in December.
 @MainActor
 final class OverlayController: Presenter {
     var onSelect: ((String) -> Void)?
@@ -31,7 +33,9 @@ final class OverlayController: Presenter {
     private let sprite = CALayer()
     private let bubble = BubbleView(frame: .zero)
     private let sounds: SoundPlayer
+    private let skin: Skin
     private var frames: [String: CGImage] = [:]
+    private lazy var sequencer = FrameSequencer(layer: sprite) { [weak self] in self?.stageImage($0) }
 
     private var queue: [PresentationCommand] = []
     private var busy = false
@@ -44,15 +48,21 @@ final class OverlayController: Presenter {
     private var geometry: OverlayGeometry?
     private var lines: [AttentionLine] = []
     private var overflow = 0
-    private var waveTimer: Timer?
     private var hoverMonitors: [Any] = []
     private var screensAsleep = false
-    private var wavePhase = false
+    /// Set by the app from the alert lines (ClawdMood.resting).
+    private var restingMood: RestingMood = .content
+    /// Which way Clawd looks while the pointer is over it.
+    private var gaze: Gaze?
+    /// Clawd or its bubble was clicked: the next acknowledgement gets a bow (or a dance).
+    private var clickedAt: Date?
+    /// A bow or dance is playing; resting waits for it.
+    private var performing = false
 
     init(model: AppModel, skin: Skin, soundsDirectory: URL) {
         self.model = model
+        self.skin = skin
         sounds = SoundPlayer(soundsDirectory: soundsDirectory)
-        for name in Skin.requiredFrames { frames[name] = SpriteRenderer.cgImage(skin: skin, frame: name) }
 
         panel = OverlayPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -67,20 +77,73 @@ final class OverlayController: Presenter {
 
         root.wantsLayer = true
         panel.contentView = root
-        sprite.anchorPoint = CGPoint(x: 0.5, y: 0)
-        sprite.bounds = CGRect(origin: .zero, size: MotionScript.landedSize)
+        // The layer holds the whole stage (room for "?", Zzz and hats); its anchor is the body's
+        // bottom centre, so every position in OverlayGeometry still means "where Clawd stands".
+        let pixel = MotionScript.landedSize.width / CGFloat(max(1, skin.width))
+        let origin = skin.bodyOrigin
+        sprite.bounds = CGRect(x: 0, y: 0, width: CGFloat(skin.stageWidth) * pixel, height: CGFloat(skin.stageHeight) * pixel)
+        sprite.anchorPoint = CGPoint(x: (CGFloat(origin.x) + CGFloat(skin.width) / 2) / CGFloat(max(1, skin.stageWidth)),
+                                     y: CGFloat(skin.stageHeight - origin.y - skin.height) / CGFloat(max(1, skin.stageHeight)))
         sprite.magnificationFilter = .nearest
         sprite.contentsGravity = .resize
-        sprite.contents = frames["idle"]
+        sprite.contents = stageImage("idle")
         root.layer?.addSublayer(sprite)
         bubble.isHidden = true
         root.addSubview(bubble)
 
-        bubble.onSelect = { [weak self] id in self?.onSelect?(id) }
+        bubble.onSelect = { [weak self] id in
+            self?.clickedAt = Date()
+            self?.onSelect?(id)
+        }
         root.onSpriteClick = { [weak self] in
             guard let self, let newest = self.lines.last else { return }
+            self.clickedAt = Date()
             self.onSelect?(newest.sessionID)
         }
+    }
+
+    // MARK: frames and moods
+
+    private func stageImage(_ name: String) -> CGImage? {
+        if let image = frames[name] { return image }
+        let image = SpriteRenderer.cgImage(skin: skin, stageFrame: name)
+        frames[name] = image
+        return image
+    }
+
+    /// The motion in tonight's (or December's) hat, when the skin has one for every frame of it.
+    private func dressed(_ motion: FrameMotion) -> FrameMotion {
+        motion.wearing(ClawdMood.hat(at: Date())) { [skin] in skin.hasStageFrame($0) }
+    }
+
+    private func frameName(_ base: String) -> String {
+        dressed(FrameMotion(steps: [MotionStep(base, 1)], loops: false)).steps[0].frame
+    }
+
+    /// Done alerts cheer on every bounce; a waiting one taps its feet under a "?".
+    private func alertMotion(bounces: Int, duration: CFTimeInterval) -> FrameMotion {
+        lines.contains { $0.kind == .waiting } ? ClawdMotions.wait : ClawdMotions.cheer(bounces: bounces, duration: duration)
+    }
+
+    /// Between bounces: blinking, tapping or dozing, or waving while the pointer is over Clawd.
+    private func rest() {
+        guard isOut, landed, !performing, !screensAsleep else { return }
+        if let gaze { return sequencer.play(dressed(ClawdMotions.wave(gaze))) }
+        sequencer.play(dressed(ClawdMotions.resting(restingMood)))
+    }
+
+    /// From the app's tick: changes only restart the resting motion when the mood really changed.
+    func setRestingMood(_ mood: RestingMood) {
+        guard mood != restingMood else { return }
+        restingMood = mood
+        if !busy { rest() }
+    }
+
+    /// A click within the last two seconds counts for the acknowledgement it caused.
+    private func takeClick() -> Bool {
+        defer { clickedAt = nil }
+        guard let clickedAt else { return false }
+        return Date().timeIntervalSince(clickedAt) < 2
     }
 
     /// The sound player, shared with settings and onboarding for previews.
@@ -110,9 +173,9 @@ final class OverlayController: Presenter {
             guard isOut else { return done() }
             play(sound)
             hop(then: done)
-        case .returnToMenuBar:
+        case let .returnToMenuBar(reason):
             guard isOut else { return done() }
-            returnToMenuBar(then: done)
+            returnToMenuBar(reason: reason, then: done)
         case let .sound(kind):
             play(kind)
             done()
@@ -130,17 +193,19 @@ final class OverlayController: Presenter {
         }
         isOut = true
         landed = false
+        performing = false
+        gaze = nil
         panel.ignoresMouseEvents = true
-        stopWaving()
+        sequencer.stop()
         bubble.isHidden = true
-        setSprite(frame: "idle", position: start, scale: MotionScript.scaled(MotionScript.menuScale))
+        setSprite(frame: frameName("idle"), position: start, scale: MotionScript.scaled(MotionScript.menuScale))
         sprite.opacity = 1
         panel.orderFrontRegardless()
         model?.setStatusItemHidden(true)
         play(sound)
 
         if reduceMotion {
-            setSprite(frame: "idle", position: landing, scale: MotionScript.scaled(1))
+            setSprite(frame: frameName("idle"), position: landing, scale: MotionScript.scaled(1))
             sprite.opacity = 0
             fade(to: 1) { [weak self] in self?.land(then: done) }
             return
@@ -157,11 +222,12 @@ final class OverlayController: Presenter {
         let finish: () -> Void = { [weak self] in
             guard let self else { return }
             self.landed = true
-            self.startWaving()
+            self.rest()
             done()
         }
         if hovering { return finish() }
         let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.landingBounce
+        sequencer.play(dressed(alertMotion(bounces: bounce.heights.count, duration: bounce.duration)))
         run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration), then: finish)
     }
 
@@ -173,33 +239,75 @@ final class OverlayController: Presenter {
         if hop {
             play(sound)
             self.hop(then: done)
+        } else if takeClick(), landed {
+            // Clicked, and other sessions still need you: a thank-you bow, then back to resting.
+            perform(.bow) { [weak self] in
+                self?.rest()
+                done()
+            }
         } else {
+            rest()
             done()
         }
     }
 
     func setScreensAsleep(_ asleep: Bool) {
         screensAsleep = asleep
-        if asleep { stopWaving() } else if landed && isOut { startWaving() }
+        if asleep { sequencer.stop() } else { rest() }
     }
 
     private func hop(then done: @escaping () -> Void) {
-        guard !hovering, !screensAsleep else { return done() }   // hold still under the pointer or in the dark
+        guard !hovering, !screensAsleep, !performing else { return done() }   // hold still under the pointer or in the dark
         let bounce = reduceMotion ? MotionScript.reducedHop : MotionScript.hopBounce
-        stopWaving()
+        var motion = alertMotion(bounces: bounce.heights.count, duration: bounce.duration)
+        if restingMood == .dozing {
+            // Woken with a start for the first bounce, then the usual cheer or tapping.
+            let first = bounce.duration / Double(bounce.heights.count)
+            let rest = alertMotion(bounces: max(1, bounce.heights.count - 1), duration: bounce.duration - first)
+            motion = FrameMotion(steps: [MotionStep("startled", first)] + rest.steps, loops: false)
+        }
+        sequencer.play(dressed(motion))
         run(MotionScript.bounce(at: landing, heights: bounce.heights, duration: bounce.duration)) { [weak self] in
-            self?.startWaving()
+            self?.rest()
             done()
         }
     }
 
-    private func returnToMenuBar(then done: @escaping () -> Void) {
-        landed = false
-        stopWaving()
+    // MARK: bow and dance
+
+    private enum Performance { case bow, dance }
+
+    /// Plays a bow or a dance in place (frames, plus a tilt or a wiggle unless Reduce Motion is on).
+    private func perform(_ performance: Performance, then done: @escaping () -> Void) {
+        performing = true
+        let frames = performance == .bow ? ClawdMotions.bow : ClawdMotions.dance
+        if !reduceMotion {
+            let tilt = performance == .bow ? MotionScript.bowTilt() : MotionScript.danceWiggle(steps: 8, stepDuration: 0.33)
+            sprite.add(tilt, forKey: "performance")
+        }
+        sequencer.play(dressed(frames)) { [weak self] in
+            self?.performing = false
+            done()
+        }
+    }
+
+    private func returnToMenuBar(reason: ReturnReason, then done: @escaping () -> Void) {
+        let farewell = ClawdMood.farewell(reason: reason, clicked: takeClick(),
+                                          anyoneWorking: model?.isAnySessionWorking ?? true)
         stopHoverTracking()
         hovering = false
+        gaze = nil
         panel.ignoresMouseEvents = true
         bubble.isHidden = true
+        guard landed, !screensAsleep, farewell != .leap else { return leapBack(then: done) }
+        settle()
+        perform(farewell == .dance ? .dance : .bow) { [weak self] in self?.leapBack(then: done) }
+    }
+
+    private func leapBack(then done: @escaping () -> Void) {
+        landed = false
+        performing = false
+        sequencer.stop()
         let finish: () -> Void = { [weak self] in
             guard let self else { return }
             self.panel.orderOut(nil)
@@ -211,7 +319,7 @@ final class OverlayController: Presenter {
         if reduceMotion {
             fade(to: 0, then: finish)
         } else {
-            setSprite(frame: "idle", position: landing, scale: MotionScript.scaled(1))
+            setSprite(frame: frameName("idle"), position: landing, scale: MotionScript.scaled(1))
             run(MotionScript.leapBack(from: landing, to: start), then: finish)
         }
     }
@@ -257,7 +365,8 @@ final class OverlayController: Presenter {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         sprite.removeAllAnimations()
-        sprite.contents = frames[name]
+        sequencer.stop()
+        sprite.contents = stageImage(name)
         sprite.position = position
         sprite.transform = CATransform3DMakeScale(scale.width, scale.height, 1)
         CATransaction.commit()
@@ -297,33 +406,6 @@ final class OverlayController: Presenter {
         CATransaction.commit()
     }
 
-    private func startWaving() {
-        stopWaving()
-        guard !hovering, !screensAsleep else { return }
-        let timer = Timer(timeInterval: MotionScript.waveInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.wavePhase.toggle()
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                self.sprite.contents = self.frames[self.wavePhase ? "typeB" : "typeA"]
-                CATransaction.commit()
-            }
-        }
-        timer.tolerance = MotionScript.waveInterval / 4
-        RunLoop.main.add(timer, forMode: .common)
-        waveTimer = timer
-    }
-
-    private func stopWaving() {
-        waveTimer?.invalidate()
-        waveTimer = nil
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        sprite.contents = frames["idle"]
-        CATransaction.commit()
-    }
-
     /// Clicks pass through everywhere except Clawd and the bubble: the panel accepts mouse events only
     /// while the pointer is over one of them. Driven by mouse-moved events (no permission needed),
     /// so nothing runs while the pointer is still.
@@ -347,14 +429,20 @@ final class OverlayController: Presenter {
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
         if over != hovering {
             hovering = over
-            if over { settle() } else if landed { startWaving() }
+            if over { settle() }
+        }
+        // Look toward the pointer and wave while it is over Clawd; go back to resting when it leaves.
+        let newGaze: Gaze? = over && landed && !performing
+            ? ClawdMood.gaze(pointerX: Double(local.x), spriteMidX: Double(landing.x)) : nil
+        if newGaze != gaze {
+            gaze = newGaze
+            if landed && !performing { rest() }
         }
     }
 
     /// Eases Clawd from wherever it is mid-bounce back to its resting spot instead of freezing it.
     /// Removing the running bounce also fires that bounce's completion, so the command queue moves on.
     private func settle() {
-        stopWaving()
         guard sprite.animation(forKey: "position") != nil || sprite.animation(forKey: "transform") != nil,
               let current = sprite.presentation()
         else { return }
