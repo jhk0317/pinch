@@ -40,3 +40,79 @@ private func skin(_ json: String) throws -> Skin {
     let hex = try skin(##"{"size":[1,1],"palette":{"o":"white"},"frames":{"idle":["o"],"typeA":["o"],"typeB":["o"],"sleep":["o"]}}"##)
     #expect(throws: SkinError.badColour("o")) { try hex.validate() }
 }
+
+// MARK: stage frames (spec §5.9)
+
+/// Every on-screen frame the moods use.
+private let moodStageFrames = [
+    "idle", "blink", "lookLeft", "lookRight", "happy", "cheerUp", "cheerDown",
+    "waitA", "waitB", "waitC", "waitD", "waitLook", "waveRightA", "waveRightB", "waveLeftA", "waveLeftB",
+    "dozeA", "dozeB", "startled", "danceA", "danceB", "danceHeart1", "danceHeart2", "danceHeart3", "danceEnd",
+]
+
+@Test func repoSkinHasEveryMoodFrame() throws {
+    let s = try Skin.load(from: skinURL)
+    #expect(s.stageWidth == 20 && s.stageHeight == 16)
+    #expect(s.bodyOrigin.x == 2 && s.bodyOrigin.y == 6)
+    for name in moodStageFrames { #expect(s.hasStageFrame(name), "missing stage frame \(name)") }
+    for name in ["blink", "lookLeft", "lookRight", "worried"] { #expect(s.frames[name] != nil, "missing body frame \(name)") }
+}
+
+@Test func stageIdleIsTheBodyIdleAtTheBodyOrigin() throws {
+    let s = try Skin.load(from: skinURL)
+    let stage = s.stageRows("idle")
+    for (y, row) in s.frames["idle"]!.enumerated() {
+        #expect(Array(stage[y + 6])[2 ..< 18] == ArraySlice(Array(row)))
+    }
+    #expect(stage[0 ..< 6].allSatisfy { $0.allSatisfy { $0 == "." } })
+}
+
+private func pixel(_ rows: [String], _ x: Int, _ y: Int) -> Character { Array(rows[y])[x] }
+
+@Test func moodFramesFollowTheMockup() throws {
+    let s = try Skin.load(from: skinURL)
+    // Happy eyes (^ ^): a caret over each eye column (body x 4 and 11, rows 2-3).
+    let happy = s.stageRows("happy")
+    #expect(pixel(happy, 2 + 4, 6 + 2) == "e" && pixel(happy, 2 + 3, 6 + 3) == "e" && pixel(happy, 2 + 5, 6 + 3) == "e")
+    // Waiting: a white "?" over the head, with a dark drop shadow so it shows on a white window too.
+    let wait = s.stageRows("waitA")
+    #expect(pixel(wait, 8, 0) == "w" && pixel(wait, 10, 1) == "w" && pixel(wait, 9, 4) == "w")
+    #expect(pixel(wait, 11, 1) == "k" && pixel(wait, 10, 5) == "k")
+    #expect(pixel(wait, 7, 0) == ".")
+    // Dozing sits lower (legs gone, body 2 rows down) with a Z beside it.
+    let doze = s.stageRows("dozeA")
+    #expect(pixel(doze, 4, 8) == "o")      // body row 0 now at stage row 8
+    #expect(pixel(doze, 15, 3) == "z")
+    // Arms up while cheering (body rows 0-1, one row higher than usual).
+    #expect(pixel(s.stageRows("cheerUp"), 2, 5) == "o")
+}
+
+@Test func hatsAreAddedOnlyWhereNothingSitsOnTheHead() throws {
+    let s = try Skin.load(from: skinURL)
+    for hat in ["nightcap", "santa"] {
+        for name in ["idle", "blink", "lookLeft", "lookRight", "happy", "cheerUp", "cheerDown", "dozeA", "dozeB", "danceA", "danceB"] {
+            #expect(s.hasStageFrame("\(name)@\(hat)"), "\(name)@\(hat) missing")
+        }
+        for name in ["waitA", "waitLook", "startled", "danceHeart2", "danceEnd"] {
+            #expect(!s.hasStageFrame("\(name)@\(hat)"), "\(name)@\(hat) should not exist: it collides")
+        }
+    }
+    #expect(pixel(s.stageRows("idle@nightcap"), 10, 1) == "b")
+    #expect(pixel(s.stageRows("idle@santa"), 10, 1) == "r")
+}
+
+@Test func aSkinWithoutStageFramesStillDrawsOnScreen() throws {
+    // A future user skin may only have the four body frames.
+    let plain = try skin(##"{"size":[2,1],"palette":{"o":"#FFFFFF"},"frames":{"idle":["o."],"typeA":["oo"],"typeB":["oo"],"sleep":[".o"]}}"##)
+    #expect(plain.stageWidth == 2 && plain.stageHeight == 1)
+    #expect(plain.stageRows("sleep") == [".o"])
+    #expect(plain.stageRows("cheerUp") == ["o."])       // unknown on-screen frame → idle
+    #expect(!plain.hasStageFrame("cheerUp"))
+}
+
+@Test func stageFramesAreValidated() throws {
+    let bad = try skin(##"{"size":[1,1],"palette":{"o":"#FFFFFF"},"frames":{"idle":["o"],"typeA":["o"],"typeB":["o"],"sleep":["o"]},"stage":{"size":[2,2],"body":[1,1],"frames":{"happy":["ooo","oo"]}}}"##)
+    #expect(throws: SkinError.badFrame("stage.happy")) { try bad.validate() }
+    let outside = try skin(##"{"size":[2,2],"palette":{"o":"#FFFFFF"},"frames":{"idle":["oo","oo"],"typeA":["oo","oo"],"typeB":["oo","oo"],"sleep":["oo","oo"]},"stage":{"size":[2,2],"body":[1,1],"frames":{}}}"##)
+    #expect(throws: SkinError.badSize) { try outside.validate() }
+}
