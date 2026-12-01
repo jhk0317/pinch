@@ -66,7 +66,7 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
 @Test func acknowledgeLastLineReturns() {
     var a = AttentionCenter()
     _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
-    #expect(a.acknowledge(sessionID: "s1", prefs: prefs, now: t(102)) == [.returnToMenuBar])
+    #expect(a.acknowledge(sessionID: "s1", prefs: prefs, now: t(102)) == [.returnToMenuBar(.acknowledged)])
     #expect(!a.isOut && a.badgeCount == 0)
 }
 
@@ -122,7 +122,7 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     var a = AttentionCenter()
     _ = a.handle([raise("s1", at: 100)], prefs: p, now: t(100), isLookingAt: nobody)
     #expect(a.tick(prefs: p, now: t(104.9), isLookingAt: nobody) == [])
-    #expect(a.tick(prefs: p, now: t(105), isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: p, now: t(105), isLookingAt: nobody) == [.returnToMenuBar(.timedOut)])
     #expect(!a.isOut && a.badgeCount == 1)
     #expect(a.tick(prefs: p, now: t(200), isLookingAt: nobody) == [])
 }
@@ -132,7 +132,7 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     _ = a.handle([raise("s1", at: 100), raise("s2", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
     #expect(a.tick(prefs: prefs, now: t(101), isLookingAt: { $0 == "s1" })
             == [.update(lines: [line("s2", at: 100)], overflow: 0, hop: false, sound: nil)])
-    #expect(a.tick(prefs: prefs, now: t(102), isLookingAt: { $0 == "s2" }) == [.returnToMenuBar])
+    #expect(a.tick(prefs: prefs, now: t(102), isLookingAt: { $0 == "s2" }) == [.returnToMenuBar(.acknowledged)])
 }
 
 @Test func soundDisabledMeansNoSound() {
@@ -184,7 +184,7 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     var p = prefs
     p.snoozeMode = .soundAndJump
     p.snoozeUntil = t(1000)
-    #expect(a.tick(prefs: p, now: t(101), isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: p, now: t(101), isLookingAt: nobody) == [.returnToMenuBar(.heldBack)])
     #expect(a.tick(prefs: p, now: t(150), isLookingAt: nobody) == [])
     #expect(a.badgeCount == 1)
 }
@@ -274,7 +274,7 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
 @Test func sharingStartSendsClawdBackAndSharingEndReminds() {
     var a = AttentionCenter()
     _ = a.handle([raise("s1", at: 100)], prefs: prefs, now: t(100), isLookingAt: nobody)
-    #expect(a.tick(prefs: prefs, now: t(101), sharing: true, isLookingAt: nobody) == [.returnToMenuBar])
+    #expect(a.tick(prefs: prefs, now: t(101), sharing: true, isLookingAt: nobody) == [.returnToMenuBar(.heldBack)])
     #expect(a.tick(prefs: prefs, now: t(150), sharing: true, isLookingAt: nobody) == [])
     #expect(a.tick(prefs: prefs, now: t(151), sharing: false, isLookingAt: nobody)
             == [.jumpOut(lines: [line("s1", at: 100)], overflow: 0, sound: .done)])

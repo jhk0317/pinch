@@ -19,9 +19,19 @@ public enum PresentationCommand: Equatable, Sendable {
     case update(lines: [AttentionLine], overflow: Int, hop: Bool, sound: AlertKind?)
     /// Bounce again while waiting; `sound` is set only when the user turned on sound-on-rebounce.
     case rebounce(sound: AlertKind?)
-    case returnToMenuBar
+    case returnToMenuBar(ReturnReason)
     /// A new alert while jumping is held back (screen sharing in "don't jump" mode): sound only.
     case sound(AlertKind)
+}
+
+/// Why Clawd goes back: the farewell differs (spec §5.9).
+public enum ReturnReason: Equatable, Sendable {
+    /// Every line was checked (clicked, or the session was looked at).
+    case acknowledged
+    /// Snooze or screen sharing stopped the jumping.
+    case heldBack
+    /// "Bounce once" mode: the short stay is over; the badge keeps the count.
+    case timedOut
 }
 
 /// Decides when Clawd jumps, hops, rebounces and returns (spec §5.2–5.3, §5.5 snooze).
@@ -105,7 +115,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
         let suppressed = prefs.stopsJump(at: now, sharing: sharing)
         if suppressed && isOut {
             isOut = false
-            commands.append(.returnToMenuBar)
+            commands.append(.returnToMenuBar(.heldBack))
         }
         if wasJumpSuppressed && !suppressed && !lines.isEmpty && !isOut {
             let audible = prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing)
@@ -124,7 +134,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
             case .notifyOnce:
                 if let jump = lastJump, now.timeIntervalSince(jump) >= prefs.notifyOnceHold {
                     isOut = false
-                    commands.append(.returnToMenuBar)
+                    commands.append(.returnToMenuBar(.timedOut))
                 }
             }
         }
@@ -173,7 +183,7 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
         guard removed, isOut else { return [] }
         if lines.isEmpty {
             isOut = false
-            return [.returnToMenuBar]
+            return [.returnToMenuBar(.acknowledged)]
         }
         return [.update(lines: visibleLines, overflow: overflow, hop: false, sound: nil)]
     }
