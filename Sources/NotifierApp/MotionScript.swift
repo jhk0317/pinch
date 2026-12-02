@@ -83,6 +83,9 @@ enum MotionScript {
             values.append(NSValue(caTransform3D: CATransform3DIdentity))
             times.append(NSNumber(value: (start + stepDuration * 0.9) / total))
         }
+        // Core Animation expects key times to end at 1; without it the wiggle drifts off the frames.
+        values.append(NSValue(caTransform3D: CATransform3DIdentity))
+        times.append(1)
         let animation = CAKeyframeAnimation(keyPath: "transform")
         animation.values = values
         animation.keyTimes = times

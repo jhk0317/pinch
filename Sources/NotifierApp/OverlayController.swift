@@ -35,7 +35,7 @@ final class OverlayController: Presenter {
     private let sounds: SoundPlayer
     private let skin: Skin
     private var frames: [String: CGImage] = [:]
-    private lazy var sequencer = FrameSequencer(layer: sprite) { [weak self] in self?.stageImage($0) }
+    private lazy var sequencer = FrameSequencer.on(sprite) { [weak self] in self?.stageImage($0) }
 
     private var queue: [PresentationCommand] = []
     private var busy = false
@@ -153,6 +153,8 @@ final class OverlayController: Presenter {
 
     func perform(_ commands: [PresentationCommand]) {
         queue += commands
+        // A new alert does not wait out a bow or a dance: the flourish ends here and the queue moves on.
+        if performing, commands.contains(where: \.isNewAlert) { sequencer.finish() }
         runNext()
     }
 
@@ -251,9 +253,12 @@ final class OverlayController: Presenter {
         }
     }
 
+    /// In the dark nothing animates: a bow or dance in progress finishes at once (so the queue and
+    /// the menu-bar Clawd are never left waiting on it), and motions started meanwhile hold one frame.
     func setScreensAsleep(_ asleep: Bool) {
         screensAsleep = asleep
-        if asleep { sequencer.stop() } else { rest() }
+        sequencer.isDark = asleep
+        if !asleep { rest() }
     }
 
     private func hop(then done: @escaping () -> Void) {
@@ -287,6 +292,7 @@ final class OverlayController: Presenter {
         }
         sequencer.play(dressed(frames)) { [weak self] in
             self?.performing = false
+            self?.sprite.removeAnimation(forKey: "performance")   // already over unless cut short
             done()
         }
     }
@@ -432,11 +438,11 @@ final class OverlayController: Presenter {
             if over { settle() }
         }
         // Look toward the pointer and wave while it is over Clawd; go back to resting when it leaves.
-        let newGaze: Gaze? = over && landed && !performing
-            ? ClawdMood.gaze(pointerX: Double(local.x), spriteMidX: Double(landing.x)) : nil
+        // The gaze is tracked even mid-landing or mid-bow, so the wave starts as soon as Clawd rests.
+        let newGaze: Gaze? = over ? ClawdMood.gaze(pointerX: Double(local.x), spriteMidX: Double(landing.x)) : nil
         if newGaze != gaze {
             gaze = newGaze
-            if landed && !performing { rest() }
+            rest()
         }
     }
 

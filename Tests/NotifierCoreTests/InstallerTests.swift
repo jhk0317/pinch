@@ -174,7 +174,7 @@ private func runHook(_ command: String, input: String) throws -> (status: Int32,
 }
 
 @Test func olderCommandFormNeedsAnUpgrade() throws {
-    // v0.1.0 builds wrote the bare quoted path; the app rewrites those entries on launch.
+    // Early builds wrote the bare quoted path; the app rewrites those entries on launch.
     let bare = try HookInstaller.install(into: nil, command: "\"\(helper.path)\"")
     #expect(HookInstaller.needsUpgrade(in: bare, helper: helper))
     #expect(!HookInstaller.needsUpgrade(in: try HookInstaller.install(into: nil, command: cmd), helper: helper))

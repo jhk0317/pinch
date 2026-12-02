@@ -17,7 +17,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var screensAsleep = false
     /// What the sequencer is playing, so an unchanged state never restarts it.
     private var playing: String?
-    private lazy var sequencer = FrameSequencer(layer: spriteLayer) { [weak self] in self?.spriteFrames[$0] }
+    private lazy var sequencer = FrameSequencer.on(spriteLayer) { [weak self] in self?.spriteFrames[$0] }
     /// Composed menu-bar images, drawn once per (frame, badge, hidden) and reused: redrawing at the
     /// typing rate was the app's largest steady cost.
     private var imageCache: [String: NSImage] = [:]

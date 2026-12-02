@@ -142,3 +142,18 @@ private var seoul: Calendar {
     let once = FrameMotion(steps: [MotionStep("a", 1), MotionStep("b", 1)], loops: false)
     #expect(once.frame(at: 5) == "b")
 }
+
+// MARK: new alerts cut a bow or dance short (review finding: sound held back by a dance)
+
+@Test func jumpsHopsAndSoundsAreNewAlerts() {
+    #expect(PresentationCommand.jumpOut(lines: [], overflow: 0, sound: nil).isNewAlert)
+    #expect(PresentationCommand.update(lines: [], overflow: 0, hop: true, sound: nil).isNewAlert)
+    #expect(PresentationCommand.update(lines: [], overflow: 0, hop: false, sound: .done).isNewAlert)
+    #expect(PresentationCommand.sound(.waiting).isNewAlert)
+}
+
+@Test func refreshesRemindersAndReturnsAreNotNewAlerts() {
+    #expect(!PresentationCommand.update(lines: [], overflow: 0, hop: false, sound: nil).isNewAlert)
+    #expect(!PresentationCommand.rebounce(sound: .waiting).isNewAlert)
+    #expect(!PresentationCommand.returnToMenuBar(.acknowledged).isNewAlert)
+}

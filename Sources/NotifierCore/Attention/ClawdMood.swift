@@ -56,3 +56,16 @@ public enum ClawdMood {
         pointerX < spriteMidX ? .left : .right
     }
 }
+
+extension PresentationCommand {
+    /// Brings something new to notice: a jump, a hop, or a sound. A bow or a dance in progress
+    /// gives way to it, so its sound is not held back by the flourish. Bubble refreshes,
+    /// reminders and returns wait their turn.
+    public var isNewAlert: Bool {
+        switch self {
+        case .jumpOut, .sound: true
+        case let .update(_, _, hop, sound): hop || sound != nil
+        case .rebounce, .returnToMenuBar: false
+        }
+    }
+}

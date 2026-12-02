@@ -90,7 +90,7 @@ struct HookSetup {
         return try file.write(updated, now: Date())
     }
 
-    /// Rewrites this copy's hooks when they use an older command form (0.1.0 ran the helper unguarded).
+    /// Rewrites this copy's hooks when they use an older command form (early builds ran the helper unguarded).
     /// Returns the backup when it changed the file.
     @discardableResult
     func upgradeIfNeeded() throws -> URL? {
