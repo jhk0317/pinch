@@ -15,6 +15,17 @@ public enum ProcessInspector {
         info(pid).map { $0.kp_eproc.e_ppid }
     }
 
+    /// The parent chain above `pid`, nearest first, ending before launchd.
+    public static func ancestors(of pid: Int32) -> [Int32] {
+        var chain: [Int32] = []
+        var current = pid
+        while chain.count < 64, let parent = parentPID(of: current), parent > 1, parent != current {
+            chain.append(parent)
+            current = parent
+        }
+        return chain
+    }
+
     public static func name(of pid: Int32) -> String? {
         guard var info = info(pid) else { return nil }
         return withUnsafeBytes(of: &info.kp_proc.p_comm) { raw in

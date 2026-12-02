@@ -125,8 +125,9 @@ struct OnboardingView: View {
                 Button(L10n.t("onboarding.test")) {
                     model.testAlert()
                     // Ask for Automation access now, in context, instead of on the first real alert.
-                    for app in [KnownApp.iterm, KnownApp.terminal] where AppleScriptRunner.isRunning(app) {
-                        AppleScriptRunner.run("tell application id \"\(app)\" to get version")
+                    // Each running copy by its path: by bundle id, a second copy of iTerm would be launched.
+                    for copy in [KnownApp.iterm, KnownApp.terminal].flatMap(AppleScriptRunner.runningCopies(of:)) {
+                        AppleScriptRunner.run("tell \(ScriptApp.path(copy.path).specifier) to get version")
                     }
                 }
                 Spacer()

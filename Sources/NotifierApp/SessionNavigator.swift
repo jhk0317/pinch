@@ -9,22 +9,30 @@ enum SessionNavigator {
         let target = NavigationTarget.resolve(session.origin, cwd: session.cwd)
         switch target {
         case let .iterm(uuid):
-            guard AppleScriptRunner.isRunning(KnownApp.iterm) else { return }
-            if AppleScriptRunner.run(AppleScriptSource.itermSelect(uuid: uuid)) != "ok" { open(.activate(bundleID: KnownApp.iterm)) }
+            select(in: KnownApp.iterm, under: session.origin.claudePID) { AppleScriptSource.itermSelect(uuid: uuid, in: $0) }
         case let .terminal(tty):
-            guard AppleScriptRunner.isRunning(KnownApp.terminal) else { return }
-            if AppleScriptRunner.run(AppleScriptSource.terminalSelect(tty: tty)) != "ok" { open(.activate(bundleID: KnownApp.terminal)) }
+            select(in: KnownApp.terminal, under: session.origin.claudePID) { AppleScriptSource.terminalSelect(tty: tty, in: $0) }
         case .none:
             break
         default:
-            open(target)
+            if let arguments = target.openArguments { open(arguments) }
         }
     }
 
-    /// `open -b …` through LaunchServices: reliable from a background menu-bar app, and the folder is
-    /// passed as an argument (no shell), so any characters in it are safe.
-    private static func open(_ target: NavigationTarget) {
-        guard let arguments = target.openArguments else { return }
+    /// Asks each running copy of the terminal, the one the session runs under first, to select the
+    /// tab; when none has it, brings that copy forward. Scripts address a copy by its path: by bundle
+    /// id they reach whichever copy LaunchServices prefers, which may not be the session's (ScriptApp).
+    private static func select(in bundleID: String, under claudePID: Int32?, script: (ScriptApp) -> String) {
+        let ancestry = claudePID.map(ProcessInspector.ancestors(of:)) ?? []
+        let copies = RunningCopy.ordered(AppleScriptRunner.runningCopies(of: bundleID), ancestry: ancestry)
+        guard let best = copies.first else { return }
+        for copy in copies where AppleScriptRunner.run(script(.path(copy.path))) == "ok" { return }
+        open(["-a", best.path])
+    }
+
+    /// `open` through LaunchServices: reliable from a background menu-bar app, and paths are passed as
+    /// arguments (no shell), so any characters in them are safe.
+    private static func open(_ arguments: [String]) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = arguments
@@ -43,7 +51,8 @@ final class FocusReader {
     private var backoffUntil = Date.distantPast
 
     func read(needTerminalState: Bool) -> FocusSnapshot {
-        let front = AppleScriptRunner.frontmostBundleID
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        let front = frontApp?.bundleIdentifier
         let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
         var snapshot = FocusSnapshot(frontmostBundleID: front, itermCurrentSessionUUID: nil, terminalSelectedTTY: nil, userIdleSeconds: idle)
         guard needTerminalState, idle < FocusSnapshot.idleThreshold, Date() >= backoffUntil,
@@ -51,11 +60,13 @@ final class FocusReader {
         else { return snapshot }
         let started = Date()
         let reply: String?
+        // Ask the copy that is in front, not whichever copy the bundle id would reach.
+        let app: ScriptApp = frontApp?.bundleURL.map { .path($0.path) } ?? .id(front ?? KnownApp.iterm)
         if front == KnownApp.iterm {
-            reply = AppleScriptRunner.run(AppleScriptSource.itermCurrentSessionID())
+            reply = AppleScriptRunner.run(AppleScriptSource.itermCurrentSessionID(in: app))
             snapshot.itermCurrentSessionUUID = reply
         } else {
-            reply = AppleScriptRunner.run(AppleScriptSource.terminalSelectedTTY())
+            reply = AppleScriptRunner.run(AppleScriptSource.terminalSelectedTTY(in: app))
             snapshot.terminalSelectedTTY = reply
         }
         if reply == nil || Date().timeIntervalSince(started) > Self.slowReply {

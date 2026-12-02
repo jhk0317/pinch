@@ -59,6 +59,39 @@ public enum NavigationTarget: Equatable, Sendable {
     }
 }
 
+/// Which copy of an app a script talks to. By bundle id, AppleScript reaches the copy LaunchServices
+/// prefers, which is not always the one running the session (an iTerm in both /Applications and
+/// ~/Applications: the session's tab is never found, and the other copy opens a new window). By path,
+/// it reaches the copy running from that bundle.
+public enum ScriptApp: Equatable, Sendable {
+    case id(String)
+    case path(String)
+
+    public var specifier: String {
+        switch self {
+        case let .id(bundleID): "application id \"\(AppleScriptSource.escape(bundleID))\""
+        case let .path(path): "application \"\(AppleScriptSource.escape(path))\""
+        }
+    }
+}
+
+/// One running copy of an app.
+public struct RunningCopy: Equatable, Sendable {
+    public var pid: Int32
+    public var path: String
+
+    public init(pid: Int32, path: String) {
+        self.pid = pid
+        self.path = path
+    }
+
+    /// Best first: the copy the session runs under (one of the claude process's ancestors), then the rest.
+    public static func ordered(_ copies: [RunningCopy], ancestry: [Int32]) -> [RunningCopy] {
+        let owners = Set(ancestry)
+        return copies.filter { owners.contains($0.pid) } + copies.filter { !owners.contains($0.pid) }
+    }
+}
+
 /// AppleScript sources for selecting a terminal tab and asking which one is in front.
 public enum AppleScriptSource {
     public static func escape(_ text: String) -> String {
@@ -67,10 +100,10 @@ public enum AppleScriptSource {
 
     // Every script carries an Apple-event timeout so a stalled terminal can't freeze the app.
 
-    public static func itermSelect(uuid: String) -> String {
+    public static func itermSelect(uuid: String, in app: ScriptApp = .id(KnownApp.iterm)) -> String {
         """
         with timeout of 3 seconds
-          tell application id "\(KnownApp.iterm)"
+          tell \(app.specifier)
             repeat with w in windows
               repeat with t in tabs of w
                 repeat with s in sessions of t
@@ -90,14 +123,14 @@ public enum AppleScriptSource {
         """
     }
 
-    public static func itermCurrentSessionID() -> String {
-        "with timeout of 1 second\ntell application id \"\(KnownApp.iterm)\" to get unique id of current session of current window\nend timeout"
+    public static func itermCurrentSessionID(in app: ScriptApp = .id(KnownApp.iterm)) -> String {
+        "with timeout of 1 second\ntell \(app.specifier) to get unique id of current session of current window\nend timeout"
     }
 
-    public static func terminalSelect(tty: String) -> String {
+    public static func terminalSelect(tty: String, in app: ScriptApp = .id(KnownApp.terminal)) -> String {
         """
         with timeout of 3 seconds
-          tell application id "\(KnownApp.terminal)"
+          tell \(app.specifier)
             repeat with w in windows
               repeat with t in tabs of w
                 if tty of t is "\(escape(tty))" then
@@ -114,8 +147,8 @@ public enum AppleScriptSource {
         """
     }
 
-    public static func terminalSelectedTTY() -> String {
-        "with timeout of 1 second\ntell application id \"\(KnownApp.terminal)\" to get tty of selected tab of front window\nend timeout"
+    public static func terminalSelectedTTY(in app: ScriptApp = .id(KnownApp.terminal)) -> String {
+        "with timeout of 1 second\ntell \(app.specifier) to get tty of selected tab of front window\nend timeout"
     }
 }
 

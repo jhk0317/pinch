@@ -1,4 +1,5 @@
 import AppKit
+import NotifierCore
 
 /// Runs AppleScript in-process. The first call to each app triggers macOS's Automation prompt
 /// (NSAppleEventsUsageDescription); a refusal comes back as nil.
@@ -15,11 +16,10 @@ enum AppleScriptRunner {
         return result?.stringValue
     }
 
-    static func isRunning(_ bundleID: String) -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
-    }
-
-    static var frontmostBundleID: String? {
-        NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    /// Every running copy of an app (there can be more than one: the same app installed twice).
+    static func runningCopies(of bundleID: String) -> [RunningCopy] {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).compactMap { app in
+            app.bundleURL.map { RunningCopy(pid: app.processIdentifier, path: $0.path) }
+        }
     }
 }

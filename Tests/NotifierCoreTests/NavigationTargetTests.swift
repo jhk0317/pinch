@@ -102,3 +102,37 @@ func labels(origin: Origin, expected: String) {
         #expect(script.contains("with timeout of"))
     }
 }
+
+// MARK: two copies of one app (an iTerm in /Applications and another in ~/Applications)
+
+@Test func scriptsCanAddressACopyByItsPath() {
+    let copy = ScriptApp.path("/Users/me/Applications/iTerm \"2\".app")
+    let quoted = "tell application \"/Users/me/Applications/iTerm \\\"2\\\".app\""
+    for script in [AppleScriptSource.itermSelect(uuid: "u", in: copy), AppleScriptSource.itermCurrentSessionID(in: copy),
+                   AppleScriptSource.terminalSelect(tty: "t", in: copy), AppleScriptSource.terminalSelectedTTY(in: copy)] {
+        #expect(script.contains(quoted))
+        #expect(!script.contains("application id"))
+    }
+}
+
+@Test func theCopyTheSessionRunsUnderIsTriedFirst() {
+    let preferred = RunningCopy(pid: 6282, path: "/Applications/iTerm.app")
+    let users = RunningCopy(pid: 40931, path: "/Users/me/Applications/iTerm.app")
+    // claude → zsh → login → iTermServer → iTerm2
+    let ancestry: [Int32] = [68210, 68209, 40933, 40931]
+    #expect(RunningCopy.ordered([preferred, users], ancestry: ancestry) == [users, preferred])
+}
+
+@Test func withoutAKnownAncestorTheCopiesKeepTheirOrder() {
+    let a = RunningCopy(pid: 10, path: "/Applications/iTerm.app")
+    let b = RunningCopy(pid: 20, path: "/Users/me/Applications/iTerm.app")
+    #expect(RunningCopy.ordered([a, b], ancestry: []) == [a, b])
+    #expect(RunningCopy.ordered([a, b], ancestry: [99, 98]) == [a, b])
+}
+
+@Test func ancestorsStartAtTheParentAndStopAtLaunchd() {
+    let chain = ProcessInspector.ancestors(of: getpid())
+    #expect(chain.first == getppid())
+    #expect(!chain.contains(getpid()))
+    #expect(chain.allSatisfy { $0 > 1 })
+}
