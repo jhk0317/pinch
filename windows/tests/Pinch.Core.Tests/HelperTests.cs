@@ -77,6 +77,22 @@ public sealed class HelperTests : IDisposable
         Assert.Equal(42, UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!.Session!.UsedPercentage);
     }
 
+    [Fact]
+    public void ALockedUsageFileStillPrintsTheLineAndKeepsTheFile()
+    {
+        // Several sessions' status lines run at once; on Windows a file being replaced can't be opened.
+        Run(["statusline"], StatusInput(60, 18));
+        var path = Path.Combine(root, "usage.json");
+        var before = File.ReadAllBytes(path);
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var (code, output) = Run(["statusline"], StatusInput(42, 18));
+            Assert.Equal(0, code);
+            Assert.Contains("42%", output);   // from what Claude Code just sent
+        }
+        Assert.Equal(before, File.ReadAllBytes(path));   // 60% was not overwritten by an unmerged 42%
+    }
+
     static string Carried(string command) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes(OrderedJson.Serialize(new System.Text.Json.Nodes.JsonObject { ["type"] = "command", ["command"] = command })));
 
