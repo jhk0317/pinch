@@ -68,6 +68,15 @@ public sealed record UsageReading(UsageWindow? Session, UsageWindow? Weekly, Dat
         this with { Session = Session is { } s && s.ResetsAt > now ? s : null, Weekly = Weekly is { } w && w.ResetsAt > now ? w : null };
 
     public UsageWindow? Window(UsageWindowKind kind) => kind == UsageWindowKind.Session ? Session : Weekly;
+
+    /// <summary>usage.json, in the Mac app's format; null when it isn't a reading.</summary>
+    public static UsageReading? FromJson(ReadOnlySpan<byte> json)
+    {
+        try { return JsonSerializer.Deserialize(json, PinchJsonContext.Default.UsageReading); }
+        catch (JsonException) { return null; }
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, PinchJsonContext.Default.UsageReading);
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageWindowKind>))]

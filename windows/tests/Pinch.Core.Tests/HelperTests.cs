@@ -1,0 +1,126 @@
+using System.Diagnostics;
+using System.Text;
+using Pinch.Hook;
+
+namespace Pinch.Core.Tests;
+
+/// <summary>notifier-hook.exe's two modes, run in-process with injected stdin, environment and paths.</summary>
+public sealed class HelperTests : IDisposable
+{
+    readonly string root = Directory.CreateTempSubdirectory("pinch-helper-").FullName;
+    static readonly DateTimeOffset Now = UnixTime.FromSeconds(1_795_877_716.5);
+
+    public void Dispose() => Directory.Delete(root, recursive: true);
+
+    static string Fixture(string name)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "Tests", "NotifierCoreTests", "Fixtures", name);
+            if (File.Exists(candidate)) return candidate;
+        }
+        throw new FileNotFoundException(name);
+    }
+
+    (int Code, string Out) Run(string[] args, byte[] stdin, Dictionary<string, string>? env = null, string? exe = null)
+    {
+        env ??= new() { [AppPaths.RootOverrideKey] = root };
+        var output = new StringWriter();
+        var code = Helper.Run(args, new MemoryStream(stdin), output, env, exe, Now, TimeSpan.FromSeconds(3));
+        return (code, output.ToString());
+    }
+
+    string[] Events(string dataRoot) =>
+        Directory.Exists(Path.Combine(dataRoot, "events")) ? Directory.GetFiles(Path.Combine(dataRoot, "events"), "*.json") : [];
+
+    [Fact]
+    public void HookModeWritesOneEvent()
+    {
+        var (code, output) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")));
+        Assert.Equal(0, code);
+        Assert.Equal("", output);
+        var e = Assert.Single(new EventSpool(Path.Combine(root, "events")).Drain());
+        Assert.Equal("Stop", e.Event);
+        Assert.Equal(2, e.BackgroundTaskCount);
+    }
+
+    [Fact]
+    public void HelperSurvivesBadInput()
+    {
+        foreach (var input in new[] { "", "not json", new string('a', 5_000_000) })
+            Assert.Equal(0, Run([], Encoding.UTF8.GetBytes(input)).Code);
+        Assert.Empty(Events(root));
+        // A data folder that can't be created (a file is in the way): still exit 0, nothing written.
+        var blocked = Path.Combine(root, "blocked");
+        File.WriteAllText(blocked, "a file, not a folder");
+        var env = new Dictionary<string, string> { [AppPaths.RootOverrideKey] = blocked };
+        Assert.Equal(0, Run([], File.ReadAllBytes(Fixture("payload-stop.json")), env).Code);
+        Assert.Equal(0, Run(["statusline"], Encoding.UTF8.GetBytes("""{"rate_limits":{"five_hour":{"used_percentage":5,"resets_at":1795890000}}}"""), env).Code);
+        Assert.True(File.Exists(blocked));
+    }
+
+    static byte[] StatusInput(double session, double weekly) => Encoding.UTF8.GetBytes(
+        "{\"session_id\":\"s1\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":" + session.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ",\"resets_at\":1795890000},\"seven_day\":{\"used_percentage\":" + weekly.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + ",\"resets_at\":1796400000}}}");
+
+    [Fact]
+    public void StatusLineMergesAndPrintsOurLine()
+    {
+        var (code, output) = Run(["statusline"], StatusInput(42, 18));
+        Assert.Equal(0, code);
+        Assert.Equal("\u001b[2mSession 42%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly 18%\u001b[0m", output);
+        var saved = UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!;
+        Assert.Equal(42, saved.Session!.UsedPercentage);
+        // An older, lower number from another session can't lower it.
+        Run(["statusline"], StatusInput(30, 18));
+        Assert.Equal(42, UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!.Session!.UsedPercentage);
+    }
+
+    static string Carried(string command) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes(OrderedJson.Serialize(new System.Text.Json.Nodes.JsonObject { ["type"] = "command", ["command"] = command })));
+
+    [Fact]
+    public void StatusLineChainsPreviousCommand()
+    {
+        var (code, output) = Run(["statusline", Carried("echo my-line")], StatusInput(42, 18));
+        Assert.Equal(0, code);
+        Assert.Equal("my-line", output);   // theirs alone unless asked to add ours under it
+        File.WriteAllText(Path.Combine(root, "statusline.json"), """{"appendToPrevious": true}""");
+        Assert.Equal("my-line\n\u001b[2mSession 42%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly 18%\u001b[0m", Run(["statusline", Carried("echo my-line")], StatusInput(42, 18)).Out);
+    }
+
+    [Fact]
+    public void RootFromHelperPathWithSpacesAndHangul()
+    {
+        var home = Path.Combine(root, "홍 길동", "AppData", "Local", "Pinch");
+        var exe = Path.Combine(home, "bin", AppPaths.HelperFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        var (code, _) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")), env: [], exe: exe);
+        Assert.Equal(0, code);
+        Assert.Single(Events(home));
+    }
+
+    [Fact]
+    public void PreviousCommandIsKilledWithItsChildren()
+    {
+        var (name, command) = OperatingSystem.IsWindows()
+            ? ("PING", "ping -n 30 127.0.0.1 & ping -n 30 127.0.0.1")
+            : ("sleep", "sleep 30 & sleep 30");
+        var before = Process.GetProcessesByName(name).Select(p => p.Id).ToHashSet();
+        var clock = Stopwatch.StartNew();
+        var output = ShellRunner.Run(command, [], TimeSpan.FromSeconds(1), new Dictionary<string, string>());
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
+        Assert.Equal("", output);
+        Thread.Sleep(300);
+        Assert.DoesNotContain(Process.GetProcessesByName(name), p => !before.Contains(p.Id));
+    }
+
+    [Fact]
+    public void AncestryFindsTheParent()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // Toolhelp snapshots are Windows-only
+        Assert.NotNull(ProcessAncestry.Find(Environment.ProcessId, _ => true));
+        Assert.Null(ProcessAncestry.Find(Environment.ProcessId, _ => false));
+    }
+}
