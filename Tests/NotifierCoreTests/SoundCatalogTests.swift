@@ -9,7 +9,7 @@ private let soundsDir = URL(fileURLWithPath: #filePath)
 @Test func catalogOrderAndDefault() {
     #expect(SoundCatalog.all.map(\.id) == ["thock", "marble", "clicky", "typewriter", "chip", "babble", "kalimba", "drop", "knock", "pen"])
     #expect(SoundCatalog.all.map(\.nameKey) == SoundCatalog.all.map { "sound.\($0.id)" })
-    #expect(SoundCatalog.defaultID == "thock")
+    #expect(SoundCatalog.defaultID == "babble")
 }
 
 @Test func everySoundHasDoneAndWaitVariants() {

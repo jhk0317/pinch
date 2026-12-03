@@ -158,9 +158,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     private func redraw() {
-        // The button image holds the space and the badge only; it changes rarely.
-        let key = "\(badge)|\(warning)"
-        let image = imageCache[key] ?? Self.compose(sprite: nil, badge: badge, warning: warning)
+        // The button image holds the space and the badge only; it changes rarely. With usage beside
+        // Clawd it also carries a little clear room on its right, so the number doesn't touch Clawd.
+        let trailing = usage == nil ? 0 : Self.usageGap
+        let key = "\(badge)|\(warning)|\(trailing)"
+        let image = imageCache[key] ?? Self.compose(sprite: nil, badge: badge, warning: warning, trailing: trailing)
         imageCache[key] = image
         guard let button = item.button else { return }
         if button.image !== image { button.image = image }
@@ -178,18 +180,22 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     static let bang = ["X", "X", "X", ".", "X"]
     static let bangColor = NSColor(srgbRed: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255, alpha: 1)
 
-    private static func compose(sprite: NSImage?, badge: Int, warning: Bool) -> NSImage {
+    /// The clear room between Clawd (or its badge) and the usage number.
+    static let usageGap: CGFloat = 4
+
+    private static func compose(sprite: NSImage?, badge: Int, warning: Bool, trailing: CGFloat) -> NSImage {
         // A pending count wins; otherwise a red pixel "!" beside a worried Clawd says the hooks aren't working.
         let text: String? = badge > 0 ? (badge > 9 ? "9+" : "\(badge)") : nil
         let showBang = text == nil && warning
         let extra: CGFloat = text != nil ? 8 : (showBang ? 4.5 : 0)
-        let size = NSSize(width: spriteSize.width + extra, height: 18)
+        let drawn = NSSize(width: spriteSize.width + extra, height: 18)   // Clawd and its badge
+        let size = NSSize(width: drawn.width + trailing, height: drawn.height)
         let image = NSImage(size: size)
         image.lockFocus()
         sprite?.draw(in: NSRect(x: 0, y: 1.5, width: spriteSize.width, height: spriteSize.height))
         if let text {
             let diameter: CGFloat = 12
-            let circle = NSRect(x: size.width - diameter, y: size.height - diameter, width: diameter, height: diameter)
+            let circle = NSRect(x: drawn.width - diameter, y: drawn.height - diameter, width: diameter, height: diameter)
             NSColor.systemRed.setFill()
             NSBezierPath(ovalIn: circle).fill()
             let attributes: [NSAttributedString.Key: Any] = [
@@ -203,7 +209,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             let unit: CGFloat = 1.5
             bangColor.setFill()
             for (row, line) in bang.enumerated() where line == "X" {
-                NSRect(x: size.width - 2 * unit, y: size.height - 1.5 - CGFloat(row + 1) * unit, width: unit, height: unit).fill()
+                NSRect(x: drawn.width - 2 * unit, y: drawn.height - 1.5 - CGFloat(row + 1) * unit, width: unit, height: unit).fill()
             }
         }
         image.unlockFocus()

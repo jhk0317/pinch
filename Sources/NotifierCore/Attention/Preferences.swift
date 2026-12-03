@@ -31,7 +31,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// Play the sound again on every rebounce while a session waits to be checked (off by default).
     public var soundOnRebounce = false
     public var volume = 0.8
-    public var soundID = "thock"
+    public var soundID = SoundCatalog.defaultID
     public var launchAtLogin = false
     public var onboardingDone = false
     public var snoozeMode: SnoozeMode?

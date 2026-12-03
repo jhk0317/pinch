@@ -7,7 +7,7 @@ import Testing
     #expect(p == AppPreferences())
     #expect(p.alertMode == .stayUntilAcknowledged)
     #expect(p.rebounceInterval == 20 && p.waitingGrace == 5 && p.notifyOnceHold == 5)
-    #expect(p.soundEnabled && p.volume == 0.8 && p.soundID == "thock")
+    #expect(p.soundEnabled && p.volume == 0.8 && p.soundID == "babble" && p.soundID == SoundCatalog.defaultID)
     #expect(!p.soundOnRebounce)
     #expect(p.quietWhileSharing && p.sharingQuietMode == .both)
     #expect(p.claudeSettingsPath == nil)

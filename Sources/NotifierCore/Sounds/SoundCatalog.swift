@@ -12,7 +12,7 @@ public enum SoundCatalog {
     public static let all: [SoundOption] = [
         "thock", "marble", "clicky", "typewriter", "chip", "babble", "kalimba", "drop", "knock", "pen",
     ].map { SoundOption(id: $0) }
-    public static let defaultID = "thock"
+    public static let defaultID = "babble"
     static let fileExtension = "caf"
 
     public static func option(for id: String) -> SoundOption? {
