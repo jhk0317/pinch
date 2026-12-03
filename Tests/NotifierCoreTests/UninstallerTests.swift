@@ -86,6 +86,8 @@ private func populate(_ paths: AppPaths) throws {
     try Data("{}".utf8).write(to: paths.events.appendingPathComponent("0001.json"))
     try Data("{}".utf8).write(to: paths.stateFile)
     try Data().write(to: paths.lockFile)
+    try Data("{}".utf8).write(to: paths.usageFile)
+    try Data("{}".utf8).write(to: paths.statusLineConfig)
 }
 
 @Test func removingDataDeletesWhatPinchWroteAndTheEmptyFolder() throws {

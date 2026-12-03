@@ -30,12 +30,16 @@ public struct AppPaths: Equatable, Sendable {
     public var stateFile: URL { root.appendingPathComponent("state.json") }
     /// Held while the app runs, so a second copy refuses to start.
     public var lockFile: URL { root.appendingPathComponent(".lock") }
+    /// The latest usage the status line saw (spec §5.11), written by the helper.
+    public var usageFile: URL { root.appendingPathComponent("usage.json") }
+    /// What the app tells the helper's status line mode, including the status line it replaced.
+    public var statusLineConfig: URL { root.appendingPathComponent("statusline.json") }
 
     /// Deletes what Pinch writes under `root`, then `root` itself only if nothing else is left in it.
     /// It never removes anything else, whatever `root` points at (NOTIFIER_ROOT, an odd app name).
     public func removeOwnedItems() throws {
         let fm = FileManager.default
-        for item in [bin, events, stateFile, lockFile] where fm.fileExists(atPath: item.path) {
+        for item in [bin, events, stateFile, lockFile, usageFile, statusLineConfig] where fm.fileExists(atPath: item.path) {
             try fm.removeItem(at: item)
         }
         if let left = try? fm.contentsOfDirectory(atPath: root.path), left.isEmpty {
