@@ -16,7 +16,7 @@ enum UsageFormat {
     /// "Mon 09:00" for the weekly reset.
     static func day(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("EEE HH:mm")
+        formatter.setLocalizedDateFormatFromTemplate("EEEjmm")   // 12- or 24-hour, as the Mac is set
         return formatter.string(from: date)
     }
 

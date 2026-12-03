@@ -285,7 +285,6 @@ final class AppModel {
     private func uninstall(settingsFiles files: [URL]) {
         let marker = hooks.helperMarker
         let statusLineMarker = statusLine.marker
-        let previousStatusLine = statusLine.config.previous
         let bundleID = Bundle.main.bundleIdentifier ?? ""
         let paths = paths
         isUninstalling = true
@@ -293,7 +292,7 @@ final class AppModel {
             // The status line too, putting back the one the user had (spec §5.11).
             removeHooks: { file in
                 let hooksBackup = try HookSetup.removeHooks(from: file, marker: marker)
-                let lineBackup = try StatusLineSetup.remove(from: file, marker: statusLineMarker, previous: previousStatusLine)
+                let lineBackup = try StatusLineSetup.remove(from: file, marker: statusLineMarker)
                 return hooksBackup ?? lineBackup
             },
             disableLoginItem: { try LoginItem.disable() },
@@ -353,15 +352,16 @@ final class AppModel {
 
     func refreshUI() {
         let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
-        statusItem?.setAccessibilityLabel(attention.badgeCount > 0
-            ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
-            : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName))
         statusItem?.update(working: working, badge: attention.badgeCount,
                            sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
                            warning: preferences.onboardingDone && !health.isHealthy)
         statusItem?.setUsage(UsageDisplay.menuBar(
             usageInstalled ? usage : nil, sessionThresholds: preferences.sessionThresholds,
             weeklyThresholds: preferences.weeklyThresholds, mode: preferences.usageMenuBar, now: Date()))
+        let label = attention.badgeCount > 0
+            ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
+            : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName)
+        statusItem?.setAccessibilityLabel([label, statusItem?.usageDescription].compactMap { $0 }.joined(separator: ", "))
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }

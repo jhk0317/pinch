@@ -2,9 +2,10 @@
 // on stdin. It drops one slim event file into the spool and exits. It must never fail a session,
 // so every path ends in exit(0).
 //
-// `notifier-hook statusline` is Pinch's status line instead (spec §5.11): it saves the usage Claude
-// Code passes in, runs the status line it replaced (if any) on the same input, and prints that
-// output and/or Pinch's usage line.
+// `notifier-hook statusline [previous]` is Pinch's status line instead (spec §5.11): it folds the
+// usage Claude Code passes in into the saved reading, runs the status line it replaced (carried in
+// the argument) on the same input, and prints that output and/or Pinch's usage line.
+import Darwin
 import Foundation
 import NotifierCore
 
@@ -33,51 +34,92 @@ func runHook() throws {
     try EventSpool(directory: paths.events).write(event)
 }
 
-func runStatusLine() {
+func runStatusLine(previousArgument: String?) {
     let input = FileHandle.standardInput.readDataToEndOfFile()
     guard let paths = helperPaths() else { return }
     let now = Date()
     let config = StatusLineConfig.load(from: paths.statusLineConfig) ?? StatusLineConfig()
-    var reading = UsageReading.parse(statusLineInput: input, now: now)
-    if let reading, let data = try? JSONEncoder().encode(reading) {
+    let saved = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
+    var reading = saved
+    if let fresh = UsageReading.parse(statusLineInput: input, now: now), let merged = fresh.merged(into: saved, now: now),
+       let data = try? JSONEncoder().encode(merged) {
         try? FileManager.default.createDirectory(at: paths.root, withIntermediateDirectories: true)
         try? data.write(to: paths.usageFile, options: .atomic)
-    } else if let data = try? Data(contentsOf: paths.usageFile) {
-        // No usage in this input (no response yet in this session): show what another session saw.
-        reading = try? JSONDecoder().decode(UsageReading.self, from: data)
+        reading = merged
     }
-    let previous = config.previousCommand.map { runShell($0, input: input) }
-    let ours = config.showInTerminal ? reading.flatMap { StatusLineText.render($0, config: config, now: now) } : nil
+    let previous = previousArgument.flatMap(StatusLineInstaller.previousCommand(argument:)).map { runShell($0, input: input) }
+    // Alone, Pinch's line shows unless turned off; under someone else's, only when asked for.
+    let wantsOurs = previous == nil ? config.showInTerminal : config.appendToPrevious
+    let ours = wantsOurs ? reading.flatMap { StatusLineText.render($0, config: config, now: now) } : nil
     let text = StatusLineText.compose(previous: previous, ours: ours, append: config.appendToPrevious)
     FileHandle.standardOutput.write(Data(text.utf8))
 }
 
 /// The replaced status line, as Claude Code would have run it: through a shell, with the same input.
-/// It gets 10 seconds; Claude Code cancels a status line that is still running anyway.
+/// It runs in its own process group and gets 10 seconds; then the whole group is killed (a script's
+/// background children included) and whatever it printed so far is used.
 func runShell(_ command: String, input: Data) -> String {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/bin/sh")
-    process.arguments = ["-c", command]
-    let stdin = Pipe(), stdout = Pipe()
-    process.standardInput = stdin
-    process.standardOutput = stdout
-    process.standardError = FileHandle.nullDevice
-    do { try process.run() } catch { return "" }
-    let pid = process.processIdentifier
-    let watchdog = DispatchSource.makeTimerSource(queue: .global())
-    watchdog.schedule(deadline: .now() + 10)
-    watchdog.setEventHandler { kill(pid, SIGTERM) }
-    watchdog.resume()
-    try? stdin.fileHandleForWriting.write(contentsOf: input)
-    try? stdin.fileHandleForWriting.close()
-    let output = stdout.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    watchdog.cancel()
+    signal(SIGPIPE, SIG_IGN)   // a command that exits before reading its input must not kill the helper
+    var toChild: [Int32] = [0, 0], fromChild: [Int32] = [0, 0]
+    guard pipe(&toChild) == 0, pipe(&fromChild) == 0 else { return "" }
+    var actions: posix_spawn_file_actions_t?
+    var attributes: posix_spawnattr_t?
+    posix_spawn_file_actions_init(&actions)
+    posix_spawnattr_init(&attributes)
+    defer {
+        posix_spawn_file_actions_destroy(&actions)
+        posix_spawnattr_destroy(&attributes)
+    }
+    posix_spawn_file_actions_adddup2(&actions, toChild[0], 0)
+    posix_spawn_file_actions_adddup2(&actions, fromChild[1], 1)
+    posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0)
+    for fd in [toChild[0], toChild[1], fromChild[0], fromChild[1]] { posix_spawn_file_actions_addclose(&actions, fd) }
+    posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))
+    posix_spawnattr_setpgroup(&attributes, 0)
+    let arguments = ["/bin/sh", "-c", command].map { strdup($0) }
+    defer { arguments.forEach { free($0) } }
+    var pid: pid_t = 0
+    let spawned = posix_spawn(&pid, "/bin/sh", &actions, &attributes, arguments + [nil], environ)
+    close(toChild[0])
+    close(fromChild[1])
+    guard spawned == 0 else {
+        close(toChild[1])
+        close(fromChild[0])
+        return ""
+    }
+    input.withUnsafeBytes { buffer in
+        var offset = 0
+        while offset < buffer.count {
+            let written = write(toChild[1], buffer.baseAddress! + offset, buffer.count - offset)
+            if written <= 0 { break }
+            offset += written
+        }
+    }
+    close(toChild[1])
+
+    var output = Data()
+    var chunk = [UInt8](repeating: 0, count: 4096)
+    let deadline = Date().addingTimeInterval(10)
+    while true {
+        let remaining = Int32(deadline.timeIntervalSinceNow * 1000)
+        guard remaining > 0 else { killpg(pid, SIGKILL); break }
+        var poller = pollfd(fd: fromChild[0], events: Int16(POLLIN), revents: 0)
+        let ready = poll(&poller, 1, remaining)
+        if ready < 0, errno == EINTR { continue }
+        if ready == 0 { killpg(pid, SIGKILL); break }
+        let count = read(fromChild[0], &chunk, chunk.count)
+        if count <= 0 { break }
+        output.append(chunk, count: count)
+    }
+    close(fromChild[0])
+    var status: Int32 = 0
+    waitpid(pid, &status, 0)
     return String(decoding: output, as: UTF8.self)
 }
 
-if CommandLine.arguments.dropFirst().first == "statusline" {
-    runStatusLine()
+let arguments = CommandLine.arguments.dropFirst()
+if arguments.first == "statusline" {
+    runStatusLine(previousArgument: arguments.dropFirst().first)
 } else {
     do { try runHook() } catch {}
 }

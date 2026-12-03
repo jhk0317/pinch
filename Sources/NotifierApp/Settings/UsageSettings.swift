@@ -25,7 +25,11 @@ struct UsageSettings: View {
                     Text(L10n.t("settings.usage.menuBar.whenWarning")).tag(UsageMenuBarMode.whenWarning)
                     Text(L10n.t("settings.usage.menuBar.off")).tag(UsageMenuBarMode.off)
                 }
-                Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
+                if model.usageChained {
+                    Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
+                } else {
+                    Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
+                }
             }
             Section(L10n.t("settings.usage.alerts")) {
                 ThresholdEditor(title: L10n.t("usage.session"), values: model.binding(\.sessionThresholds))
@@ -65,6 +69,7 @@ struct ThresholdEditor: View {
                     .help(L10n.f("settings.usage.remove", value))
                 }
                 TextField("", text: $draft, prompt: Text("%"))
+                    .accessibilityLabel(L10n.f("settings.usage.addFor", title))
                     .frame(width: 44)
                     .multilineTextAlignment(.trailing)
                     .onSubmit(add)

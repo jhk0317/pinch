@@ -45,8 +45,8 @@ final class OverlayController: Presenter {
     }
 
     private var queue: [Step] = []
-    /// A usage notice in the bubble's top row: it hops a few times and leaves on its own.
-    private var notice: (id: Int, value: UsageNotice)?
+    /// Usage notices in the bubble's top rows: they hop a few times and leave on their own.
+    private var notice: (id: Int, value: [UsageNotice])?
     private var noticeSerial = 0
     private var noticeTimers: [Timer] = []
     static let noticeHops: [TimeInterval] = [3, 6]
@@ -139,7 +139,7 @@ final class OverlayController: Presenter {
     /// its own startles ("!"), or cheers when a limit has reset.
     private func alertMotion(bounces: Int, duration: CFTimeInterval) -> FrameMotion {
         if lines.isEmpty, let notice {
-            if notice.value.event == .limitBack { return ClawdMotions.cheer(bounces: bounces, duration: duration) }
+            if notice.value.allSatisfy({ $0.event == .limitBack }) { return ClawdMotions.cheer(bounces: bounces, duration: duration) }
             return FrameMotion(steps: [MotionStep("startled", duration), MotionStep("idle", 0.3)], loops: false)
         }
         return lines.contains { $0.kind == .waiting } ? ClawdMotions.wait : ClawdMotions.cheer(bounces: bounces, duration: duration)
@@ -192,8 +192,7 @@ final class OverlayController: Presenter {
             guard notice?.id == id, isOut, lines.isEmpty else { return done() }
             hop(then: done)
         case let .noticeEnd(id, clicked):
-            guard notice?.id == id else { return done() }
-            endNotice(clicked: clicked, then: done)
+            endNotice(id: id, clicked: clicked, then: done)
         }
     }
 
@@ -210,7 +209,11 @@ final class OverlayController: Presenter {
             hop(then: done)
         case let .returnToMenuBar(reason):
             guard isOut else { return done() }
-            // A usage notice still showing keeps Clawd out until it ends on its own.
+            // A usage notice still showing keeps Clawd out until it ends on its own, unless jumps are
+            // being held back (snooze, screen sharing): then it ends now.
+            if let notice, reason == .heldBack {
+                return endNotice(id: notice.id, clicked: false, then: done)
+            }
             if notice != nil {
                 lines = []
                 overflow = 0
@@ -221,8 +224,8 @@ final class OverlayController: Presenter {
         case let .sound(kind):
             play(kind)
             done()
-        case let .notice(notice, sound):
-            show(notice, sound: sound, then: done)
+        case let .notice(notices, sound):
+            show(notices, sound: sound, then: done)
         }
     }
 
@@ -230,7 +233,7 @@ final class OverlayController: Presenter {
 
     /// Jumps out (or, when already out, adds the row and hops once) with the sound. On its own it
     /// hops again at 3 and 6 seconds; after 10 it leaves, or only its row goes when sessions still wait.
-    private func show(_ value: UsageNotice, sound: AlertKind?, then done: @escaping () -> Void) {
+    private func show(_ value: [UsageNotice], sound: AlertKind?, then done: @escaping () -> Void) {
         noticeTimers.forEach { $0.invalidate() }
         noticeTimers = []
         noticeSerial += 1
@@ -254,7 +257,8 @@ final class OverlayController: Presenter {
         runNext()
     }
 
-    private func endNotice(clicked: Bool, then done: @escaping () -> Void) {
+    private func endNotice(id: Int, clicked: Bool, then done: @escaping () -> Void) {
+        guard notice?.id == id else { return done() }
         noticeTimers.forEach { $0.invalidate() }
         noticeTimers = []
         notice = nil
@@ -464,8 +468,8 @@ final class OverlayController: Presenter {
 
     private func showBubble() {
         guard let model, let geometry else { return }
-        let row = notice.map { (text: UsageFormat.notice($0.value, now: Date()), good: $0.value.event == .limitBack) }
-        bubble.show(lines: lines, overflow: overflow, notice: row) {
+        let rows = (notice?.value ?? []).map { (text: UsageFormat.notice($0, now: Date()), good: $0.event == .limitBack) }
+        bubble.show(lines: lines, overflow: overflow, notices: rows) {
             model.displayName(for: $0)
         }
         bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size))

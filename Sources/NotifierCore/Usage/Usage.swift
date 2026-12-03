@@ -37,10 +37,27 @@ public struct UsageReading: Codable, Equatable, Sendable {
 
     private static func window(_ value: Any?) -> UsageWindow? {
         guard let object = value as? [String: Any],
-              let used = (object["used_percentage"] as? NSNumber)?.doubleValue,
-              let resets = (object["resets_at"] as? NSNumber)?.doubleValue
+              let used = (object["used_percentage"] as? NSNumber)?.doubleValue, used.isFinite,
+              let resets = (object["resets_at"] as? NSNumber)?.doubleValue, resets.isFinite
         else { return nil }
-        return UsageWindow(usedPercentage: used, resetsAt: Date(timeIntervalSince1970: resets))
+        // Clamped, so a strange value can never trap a conversion to Int.
+        return UsageWindow(usedPercentage: min(max(used, 0), 1000), resetsAt: Date(timeIntervalSince1970: resets))
+    }
+
+    /// This reading (from one session's status line) folded into the saved one; nil when nothing
+    /// changed, so the file and its time stay. Several sessions report: within one window usage only
+    /// grows, so a session repeating an older number can't lower it; a window this session doesn't
+    /// report is kept until it resets.
+    public func merged(into saved: UsageReading?, now: Date) -> UsageReading? {
+        func merge(_ fresh: UsageWindow?, _ old: UsageWindow?) -> UsageWindow? {
+            let old = old.flatMap { $0.resetsAt > now ? $0 : nil }
+            guard let fresh else { return old }
+            guard let old, abs(fresh.resetsAt.timeIntervalSince(old.resetsAt)) <= UsageMonitor.samePeriodTolerance else { return fresh }
+            return UsageWindow(usedPercentage: max(fresh.usedPercentage, old.usedPercentage), resetsAt: fresh.resetsAt)
+        }
+        let session = merge(self.session, saved?.session), weekly = merge(self.weekly, saved?.weekly)
+        if let saved, session == saved.session, weekly == saved.weekly { return nil }
+        return UsageReading(session: session, weekly: weekly, observedAt: now)
     }
 
     /// Without the windows that have reset since: their old numbers no longer mean anything.

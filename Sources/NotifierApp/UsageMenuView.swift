@@ -51,6 +51,10 @@ struct UsageMenuView: View {
                 .frame(width: 86, alignment: .trailing)
         }
         .frame(height: 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.t(kind == .session ? "usage.session" : "usage.weekly"))
+        .accessibilityValue([current.map { "\(Int($0.usedPercentage.rounded(.down)))%" } ?? "—", resetText(kind, window)]
+            .filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     private func resetText(_ kind: UsageWindowKind, _ window: UsageWindow?) -> String {

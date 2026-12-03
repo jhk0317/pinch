@@ -47,6 +47,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var usageMenuBar: UsageMenuBarMode = .always
     /// Print "Session 42% · Weekly 18%" in Claude Code's status line.
     public var usageInTerminal = true
+    /// With the user's own status line chained: also print Pinch's line under it (off by default).
+    public var usageUnderOwnLine = false
     /// Clawd hops and leaves each time one of these is crossed (whole percentages, user-set).
     public var sessionThresholds = UsageThresholds.defaults
     public var weeklyThresholds = UsageThresholds.defaults
@@ -78,6 +80,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         hotKey = try c.decodeIfPresent(HotKeyChoice.self, forKey: .hotKey) ?? d.hotKey
         usageMenuBar = try c.decodeIfPresent(UsageMenuBarMode.self, forKey: .usageMenuBar) ?? d.usageMenuBar
         usageInTerminal = try c.decodeIfPresent(Bool.self, forKey: .usageInTerminal) ?? d.usageInTerminal
+        usageUnderOwnLine = try c.decodeIfPresent(Bool.self, forKey: .usageUnderOwnLine) ?? d.usageUnderOwnLine
         sessionThresholds = try c.decodeIfPresent([Int].self, forKey: .sessionThresholds) ?? d.sessionThresholds
         weeklyThresholds = try c.decodeIfPresent([Int].self, forKey: .weeklyThresholds) ?? d.weeklyThresholds
         usageLimitBack = try c.decodeIfPresent(Bool.self, forKey: .usageLimitBack) ?? d.usageLimitBack

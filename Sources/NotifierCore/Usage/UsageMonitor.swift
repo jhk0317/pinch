@@ -81,14 +81,13 @@ public struct UsageMonitor: Codable, Equatable, Sendable {
         return notices
     }
 
-    /// Like session alerts: a jump with the waiting tone (the done tone for good news), only the
-    /// sound while jumps are held back, no sound while muted.
+    /// Like session alerts: one jump for all of them with the waiting tone (the done tone when it is
+    /// only good news), only the sound while jumps are held back, no sound while muted.
     public static func commands(for notices: [UsageNotice], prefs: AppPreferences, now: Date, sharing: Bool) -> [PresentationCommand] {
-        notices.compactMap { notice in
-            let tone: AlertKind = notice.event == .limitBack ? .done : .waiting
-            let sound = prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing) ? tone : nil
-            if prefs.stopsJump(at: now, sharing: sharing) { return sound.map(PresentationCommand.sound) }
-            return .notice(notice, sound: sound)
-        }
+        guard !notices.isEmpty else { return [] }
+        let tone: AlertKind = notices.allSatisfy { $0.event == .limitBack } ? .done : .waiting
+        let sound = prefs.soundEnabled && !prefs.mutesSound(at: now, sharing: sharing) ? tone : nil
+        if prefs.stopsJump(at: now, sharing: sharing) { return sound.map { [.sound($0)] } ?? [] }
+        return [.notice(notices, sound: sound)]
     }
 }

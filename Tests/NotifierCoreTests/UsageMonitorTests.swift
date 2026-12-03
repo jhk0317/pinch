@@ -86,13 +86,16 @@ private func crossed(_ kind: UsageWindowKind, _ threshold: Int, _ percent: Int, 
     #expect(late.tick(now: t(18_000 + UsageMonitor.liftNoticeWindow), limitBack: true) == [])
 }
 
-@Test func noticesJumpWithTheWaitingToneAndAReturnWithTheDoneTone() {
+@Test func noticesJumpTogetherWithOneSound() {
     let prefs = AppPreferences()
     let warn = crossed(.session, 80, 81, resets: 18_000)
+    let week = crossed(.weekly, 80, 80, resets: 600_000)
     let back = UsageNotice(kind: .weekly, event: .limitBack, resetsAt: nil)
-    #expect(UsageMonitor.commands(for: [warn, back], prefs: prefs, now: t(1), sharing: false)
-            == [.notice(warn, sound: .waiting), .notice(back, sound: .done)])
-    #expect(PresentationCommand.notice(warn, sound: nil).isNewAlert)
+    #expect(UsageMonitor.commands(for: [warn, week], prefs: prefs, now: t(1), sharing: false) == [.notice([warn, week], sound: .waiting)])
+    #expect(UsageMonitor.commands(for: [back], prefs: prefs, now: t(1), sharing: false) == [.notice([back], sound: .done)])
+    #expect(UsageMonitor.commands(for: [back, warn], prefs: prefs, now: t(1), sharing: false) == [.notice([back, warn], sound: .waiting)])
+    #expect(UsageMonitor.commands(for: [], prefs: prefs, now: t(1), sharing: false) == [])
+    #expect(PresentationCommand.notice([warn], sound: nil).isNewAlert)
 }
 
 @Test func noticesFollowSnoozeSoundSettingsAndScreenSharing() {
@@ -102,13 +105,13 @@ private func crossed(_ kind: UsageWindowKind, _ threshold: Int, _ percent: Int, 
     quiet.snoozeUntil = t(100)
     #expect(UsageMonitor.commands(for: [warn], prefs: quiet, now: t(1), sharing: false) == [])
     quiet.snoozeMode = .soundOnly
-    #expect(UsageMonitor.commands(for: [warn], prefs: quiet, now: t(1), sharing: false) == [.notice(warn, sound: nil)])
+    #expect(UsageMonitor.commands(for: [warn], prefs: quiet, now: t(1), sharing: false) == [.notice([warn], sound: nil)])
     var sharing = AppPreferences()
     sharing.sharingQuietMode = .noJump
     #expect(UsageMonitor.commands(for: [warn], prefs: sharing, now: t(1), sharing: true) == [.sound(.waiting)])
     var silent = AppPreferences()
     silent.soundEnabled = false
-    #expect(UsageMonitor.commands(for: [warn], prefs: silent, now: t(1), sharing: false) == [.notice(warn, sound: nil)])
+    #expect(UsageMonitor.commands(for: [warn], prefs: silent, now: t(1), sharing: false) == [.notice([warn], sound: nil)])
 }
 
 @Test func whatWasAlertedSurvivesARelaunch() throws {

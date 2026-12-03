@@ -70,3 +70,39 @@ private func input(_ rateLimits: String) -> Data {
 @Test func thresholdsAreWholePercentagesFromOneToAHundred() {
     #expect(UsageThresholds.normalized([100, 80, 80, 0, 150, -3, 50]) == [50, 80, 100])
 }
+
+// MARK: merging a status line's reading into the saved one
+
+private func reading(_ session: (Double, Double)?, _ weekly: (Double, Double)?, at: Double) -> UsageReading {
+    UsageReading(session: session.map { UsageWindow(usedPercentage: $0.0, resetsAt: t($0.1)) },
+                 weekly: weekly.map { UsageWindow(usedPercentage: $0.0, resetsAt: t($0.1)) }, observedAt: t(at))
+}
+
+@Test func aStaleSessionCannotLowerTheSavedUsage() {
+    let saved = reading((60, 1000), (20, 9000), at: 100)
+    let stale = reading((40, 1000), (18, 9000), at: 200)
+    #expect(stale.merged(into: saved, now: t(200)) == nil)   // nothing new: no write, the time stays
+    let fresher = reading((65, 1000), (18, 9000), at: 300)
+    #expect(fresher.merged(into: saved, now: t(300)) == reading((65, 1000), (20, 9000), at: 300))
+}
+
+
+@Test func aNewWindowTakesTheFreshNumber() {
+    let saved = reading((90, 1000), (20, 9000), at: 100)
+    let next = reading((5, 19_000), (20, 9000), at: 1200)
+    #expect(next.merged(into: saved, now: t(1200)) == reading((5, 19_000), (20, 9000), at: 1200))
+}
+
+@Test func aMissingWindowKeepsTheSavedOneUntilItResets() {
+    let saved = reading((60, 1000), (20, 9000), at: 100)
+    let weekOnly = reading(nil, (21, 9000), at: 200)
+    #expect(weekOnly.merged(into: saved, now: t(200)) == reading((60, 1000), (21, 9000), at: 200))
+    #expect(weekOnly.merged(into: saved, now: t(1000)) == reading(nil, (21, 9000), at: 1000))
+    #expect(reading((1, 2000), nil, at: 5).merged(into: nil, now: t(5)) == reading((1, 2000), nil, at: 5))
+}
+
+@Test func impossiblePercentagesAreClamped() throws {
+    let wild = try #require(UsageReading.parse(statusLineInput: Data(
+        #"{"rate_limits":{"five_hour":{"used_percentage":1e308,"resets_at":1000},"seven_day":{"used_percentage":-4,"resets_at":9000}}}"#.utf8), now: t(1)))
+    #expect(wild.session?.usedPercentage == 1000 && wild.weekly?.usedPercentage == 0)
+}

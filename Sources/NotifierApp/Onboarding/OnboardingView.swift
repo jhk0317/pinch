@@ -51,6 +51,10 @@ struct OnboardingView: View {
                 Text(message).font(.caption).foregroundStyle(installed ? Color.secondary : Color.red).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let message = model.usageMessage {
+                Text(message).font(.caption).foregroundStyle(.red).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !installed {
                 Toggle(L10n.t("onboarding.usage"), isOn: $alsoUsage)
                     .fixedSize(horizontal: false, vertical: true)

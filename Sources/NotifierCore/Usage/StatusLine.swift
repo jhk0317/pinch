@@ -11,11 +11,22 @@ public struct StatusLineConfig: Codable, Equatable, Sendable {
     /// The lowest threshold of each window, where its number turns orange (nil: never).
     public var sessionWarnAt: Int? = 80
     public var weeklyWarnAt: Int? = 80
-    /// The status line Pinch replaced (serialized JSON object), run first and restored on removal.
-    public var previous: String?
 
-    public init(previous: String? = nil) {
-        self.previous = previous
+    public init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case showInTerminal, appendToPrevious, sessionLabel, weeklyLabel, sessionWarnAt, weeklyWarnAt
+    }
+
+    /// Writes "none" as null, so it doesn't fall back to the default when read.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(showInTerminal, forKey: .showInTerminal)
+        try c.encode(appendToPrevious, forKey: .appendToPrevious)
+        try c.encode(sessionLabel, forKey: .sessionLabel)
+        try c.encode(weeklyLabel, forKey: .weeklyLabel)
+        try c.encode(sessionWarnAt, forKey: .sessionWarnAt)
+        try c.encode(weeklyWarnAt, forKey: .weeklyWarnAt)
     }
 
     public init(from decoder: Decoder) throws {
@@ -27,15 +38,6 @@ public struct StatusLineConfig: Codable, Equatable, Sendable {
         weeklyLabel = try c.decodeIfPresent(String.self, forKey: .weeklyLabel) ?? d.weeklyLabel
         sessionWarnAt = c.contains(.sessionWarnAt) ? try c.decodeIfPresent(Int.self, forKey: .sessionWarnAt) : d.sessionWarnAt
         weeklyWarnAt = c.contains(.weeklyWarnAt) ? try c.decodeIfPresent(Int.self, forKey: .weeklyWarnAt) : d.weeklyWarnAt
-        previous = try c.decodeIfPresent(String.self, forKey: .previous)
-    }
-
-    /// The shell command of the status line Pinch replaced.
-    public var previousCommand: String? {
-        guard let previous, let json = try? OrderedJSON.parse(Data(previous.utf8)),
-              case let .string(command)? = json["command"], !command.isEmpty
-        else { return nil }
-        return command
     }
 
     public static func load(from url: URL) -> StatusLineConfig? {

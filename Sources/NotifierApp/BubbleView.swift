@@ -37,8 +37,8 @@ final class BubbleView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Sets the rows and resizes itself to fit them. A usage notice goes on top.
-    func show(lines: [AttentionLine], overflow: Int, notice: (text: String, good: Bool)? = nil, name: (String) -> String) {
-        rows = notice.map { [Row(sessionID: nil, text: Self.noticeText($0.text, good: $0.good), isNotice: true)] } ?? []
+    func show(lines: [AttentionLine], overflow: Int, notices: [(text: String, good: Bool)] = [], name: (String) -> String) {
+        rows = notices.map { Row(sessionID: nil, text: Self.noticeText($0.text, good: $0.good), isNotice: true) }
         rows += lines.map { Row(sessionID: $0.sessionID, text: Self.text(for: $0, name: name($0.sessionID))) }
         if overflow > 0 {
             rows.append(Row(sessionID: nil, text: NSAttributedString(

@@ -53,7 +53,7 @@ import Testing
 
 @Test func usageSettingsDefaultForPeopleUpdatingFromOlderVersions() throws {
     let p = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"soundID":"pen"}"#.utf8))
-    #expect(p.usageMenuBar == .always && p.usageInTerminal && p.usageLimitBack && !p.usageOfferDismissed)
+    #expect(p.usageMenuBar == .always && p.usageInTerminal && p.usageLimitBack && !p.usageOfferDismissed && !p.usageUnderOwnLine)
     #expect(p.sessionThresholds == [80, 100] && p.weeklyThresholds == [80, 100])
 }
 
@@ -65,5 +65,6 @@ import Testing
     p.weeklyThresholds = []
     p.usageLimitBack = false
     p.usageOfferDismissed = true
+    p.usageUnderOwnLine = true
     #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(p)) == p)
 }

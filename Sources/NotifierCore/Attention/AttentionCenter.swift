@@ -22,8 +22,9 @@ public enum PresentationCommand: Equatable, Sendable {
     case returnToMenuBar(ReturnReason)
     /// A new alert while jumping is held back (screen sharing in "don't jump" mode): sound only.
     case sound(AlertKind)
-    /// Usage (spec §5.11): a short jump that leaves on its own; never a line to acknowledge.
-    case notice(UsageNotice, sound: AlertKind?)
+    /// Usage (spec §5.11): a short jump that leaves on its own; never a line to acknowledge. Notices
+    /// from one reading (the session and the week crossing together) come as one, with one sound.
+    case notice([UsageNotice], sound: AlertKind?)
 }
 
 /// Why Clawd goes back: the farewell differs (spec §5.9).

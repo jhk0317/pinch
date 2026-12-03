@@ -181,7 +181,7 @@
 "usage.from" = "Claude Code 기준 · %@";
 "usage.wasReset" = "초기화됨";
 "menu.usageTurnOn" = "사용량 보기 켜기…";
-"menu.usageWaiting" = "Claude Code가 다음에 답하면 사용량이 보여요";
+"menu.usageWaiting" = "Claude Code가 다음에 답하면 사용량이 보여요 (Pro, Max, Ultra 요금제)";
 "menu.usageDetails" = "claude.ai에서 자세히 보기…";
 "settings.usage" = "사용량";
 "settings.usage.show" = "Claude 사용량 보기";
@@ -199,3 +199,7 @@
 "settings.usage.add" = "추가";
 "settings.usage.remove" = "%d%% 빼기";
 "onboarding.usage" = "Claude 사용량도 보기 (status line 추가)";
+"settings.usage.underOwnLine" = "내 status line 아래에 사용량 줄 추가";
+"a11y.usageSession" = "세션 사용량 %d퍼센트";
+"a11y.usageWeekly" = "주간 사용량 %d퍼센트";
+"settings.usage.addFor" = "%@ 기준치 추가";

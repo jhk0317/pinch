@@ -66,26 +66,35 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         redraw()
     }
 
+    /// The usage text beside Clawd; while Clawd is out it turns clear instead of going away, so the
+    /// item keeps its width and its neighbours don't shift with every jump.
     private func updateTitle() {
         guard let button = item.button else { return }
-        guard let usage, !hidden else {
+        guard let usage else {
             if button.imagePosition != .imageOnly {
                 button.attributedTitle = NSAttributedString()
                 button.imagePosition = .imageOnly
             }
             return
         }
-        let color: NSColor = switch usage.level {
+        let levelColor: NSColor = switch usage.level {
         case .normal: .labelColor
         case .warning: .systemOrange
         case .critical: .systemRed
         }
+        let color = hidden ? NSColor.clear : levelColor
         let text = usage.weekly ? L10n.f("usage.menuBar.weekly", usage.percent) : L10n.f("usage.menuBar.session", usage.percent)
         button.attributedTitle = NSAttributedString(string: text, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: usage.level == .normal ? .regular : .semibold),
             .foregroundColor: color,
         ])
         button.imagePosition = .imageLeft
+    }
+
+    /// The usage beside Clawd in words, for VoiceOver (the button's label would hide its title).
+    var usageDescription: String? {
+        guard let usage else { return nil }
+        return usage.weekly ? L10n.f("a11y.usageWeekly", usage.percent) : L10n.f("a11y.usageSession", usage.percent)
     }
 
     func setAccessibilityLabel(_ label: String) {

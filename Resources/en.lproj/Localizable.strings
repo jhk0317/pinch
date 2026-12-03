@@ -181,7 +181,7 @@
 "usage.from" = "From Claude Code · %@";
 "usage.wasReset" = "reset";
 "menu.usageTurnOn" = "Turn on usage…";
-"menu.usageWaiting" = "Usage shows after Claude Code's next reply";
+"menu.usageWaiting" = "Usage shows after Claude Code's next reply (Pro, Max and Ultra plans)";
 "menu.usageDetails" = "Usage details on claude.ai…";
 "settings.usage" = "Usage";
 "settings.usage.show" = "Show Claude usage";
@@ -199,3 +199,7 @@
 "settings.usage.add" = "Add";
 "settings.usage.remove" = "Remove %d%%";
 "onboarding.usage" = "Also show my Claude usage (adds a status line)";
+"settings.usage.underOwnLine" = "Add a usage line under your own status line";
+"a11y.usageSession" = "session usage %d percent";
+"a11y.usageWeekly" = "weekly usage %d percent";
+"settings.usage.addFor" = "Add a %@ threshold";

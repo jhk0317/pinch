@@ -116,10 +116,13 @@ final class SettingsViewModel {
     // MARK: usage (spec §5.11)
 
     var usageInstalled = false
+    /// Pinch's status line runs one the user had (then the terminal toggle means "under it").
+    var usageChained = false
     var usageMessage: String?
 
     func refreshUsageState() {
         usageInstalled = app?.usageInstalled ?? false
+        usageChained = usageInstalled && (app?.statusLine.chainsAnother ?? false)
     }
 
     /// Turns Pinch's status line on or off; a failure is shown under the toggle.
