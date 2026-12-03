@@ -12,11 +12,17 @@ public struct Origin: Codable, Equatable, Sendable {
     public var attended: Bool?
     public var claudePID: Int32?
     public var tty: String?
+    /// Windows (Windows spec §6.2): `WT_SESSION` when the session runs in Windows Terminal.
+    public var wtSession: String?
+    /// Windows: the WSL distro and the Linux PID of `claude` when the session runs inside WSL.
+    public var wslDistro: String?
+    public var wslPID: Int32?
 
     public init(
         termProgram: String? = nil, itermSessionID: String? = nil, termSessionID: String? = nil,
         bundleID: String? = nil, entrypoint: String? = nil, attended: Bool? = nil,
-        claudePID: Int32? = nil, tty: String? = nil
+        claudePID: Int32? = nil, tty: String? = nil,
+        wtSession: String? = nil, wslDistro: String? = nil, wslPID: Int32? = nil
     ) {
         self.termProgram = termProgram
         self.itermSessionID = itermSessionID
@@ -26,6 +32,9 @@ public struct Origin: Codable, Equatable, Sendable {
         self.attended = attended
         self.claudePID = claudePID
         self.tty = tty
+        self.wtSession = wtSession
+        self.wslDistro = wslDistro
+        self.wslPID = wslPID
     }
 
     enum CodingKeys: String, CodingKey {
@@ -37,6 +46,9 @@ public struct Origin: Codable, Equatable, Sendable {
         case attended
         case claudePID = "claude_pid"
         case tty
+        case wtSession = "wt_session"
+        case wslDistro = "wsl_distro"
+        case wslPID = "wsl_pid"
     }
 }
 

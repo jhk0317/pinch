@@ -30,7 +30,10 @@ public enum HookPayload {
             entrypoint: environment["CLAUDE_CODE_ENTRYPOINT"],
             attended: attended(environment["CLAUDE_CODE_SESSION_ATTENDED"]),
             claudePID: claudePID,
-            tty: tty
+            tty: tty,
+            wtSession: environment["WT_SESSION"],
+            wslDistro: environment["PINCH_WSL_DISTRO"],
+            wslPID: environment["PINCH_WSL_PID"].flatMap { Int32($0) }
         )
         return HookEvent(
             ts: now.timeIntervalSince1970,

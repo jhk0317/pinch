@@ -77,3 +77,30 @@ import Testing
         }
     }
 }
+
+@Test func hookPayloadVectors() throws {
+    try Vectors.check("hook-payload.json") { input in
+        switch input["fn"] as? String {
+        case "make":
+            guard let payload = input["payload"] else { throw VectorError.badInput("payload") }
+            do {
+                let event = try HookPayload.makeEvent(
+                    payload: try V.data(payload), environment: input["env"] as? [String: String] ?? [:],
+                    claudePID: (input["claudePID"] as? NSNumber).map { Int32(truncating: $0) },
+                    tty: input["tty"] as? String, now: try V.date(input["now"]))
+                return try V.object(event)
+            } catch let error as HookPayloadError {
+                switch error {
+                case .notJSON: return ["error": "notJSON"]
+                case let .missingField(field): return ["error": "missingField:\(field)"]
+                }
+            }
+        case "decode":
+            return try V.object(V.decode(HookEvent.self, input["json"]))
+        case "interactive":
+            return Interactivity.isInteractive(try V.decode(Origin.self, input["origin"]))
+        case let op:
+            throw VectorError.unknownOp(op ?? "nil")
+        }
+    }
+}
