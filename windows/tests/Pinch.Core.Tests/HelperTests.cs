@@ -118,6 +118,16 @@ public sealed class HelperTests : IDisposable
     }
 
     [Fact]
+    public void TheCapHoldsWhileALargeInputIsWritten()
+    {
+        // A previous command that never reads its input, and more input than any pipe buffer holds (review I2).
+        var command = OperatingSystem.IsWindows() ? "ping -n 8 127.0.0.1" : "sleep 6";
+        var clock = Stopwatch.StartNew();
+        ShellRunner.Run(command, new byte[300_000], TimeSpan.FromSeconds(1), new Dictionary<string, string>());
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
     public void AncestryFindsTheParent()
     {
         if (!OperatingSystem.IsWindows()) return;   // Toolhelp snapshots are Windows-only

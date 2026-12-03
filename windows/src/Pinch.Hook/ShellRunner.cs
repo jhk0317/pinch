@@ -25,6 +25,7 @@ public static class ShellRunner
         try { process.Start(); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return ""; }
 
+        var deadline = DateTime.UtcNow + cap;   // the cap runs from the start, writing the input included
         process.ErrorDataReceived += (_, _) => { };
         process.BeginErrorReadLine();
         var output = new StringBuilder();
@@ -35,16 +36,22 @@ public static class ShellRunner
             while ((count = process.StandardOutput.Read(buffer, 0, buffer.Length)) > 0)
                 lock (output) output.Append(buffer, 0, count);
         });
-        try
+        // In the background: a command that never reads its input would otherwise block this write (and
+        // the cap) once the input outgrows the pipe buffer.
+        _ = Task.Run(() =>
         {
-            process.StandardInput.BaseStream.Write(input);
-            process.StandardInput.Close();
-        }
-        catch (IOException) { }   // a command that exits before reading its input
+            try
+            {
+                process.StandardInput.BaseStream.Write(input);
+                process.StandardInput.Close();
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }   // it exited first
+        });
 
         // Wait for the output to end (every holder of stdout gone), not just the shell: a background child
         // still printing keeps it open. Past the cap the whole tree goes.
-        if (!reading.Wait(cap))
+        var left = deadline - DateTime.UtcNow;
+        if (left <= TimeSpan.Zero || !reading.Wait(left))
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             reading.Wait(TimeSpan.FromSeconds(1));
