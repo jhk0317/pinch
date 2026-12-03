@@ -70,3 +70,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 windows/probe/pinch-probe.ps1
           if ($LASTEXITCODE) { exit 1 }
           pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 windows/probe/pinch-probe.ps1
+
+      - name: Probe setup tries the hook shape Pinch installs (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-probe-setup.ps1 -Probe windows/probe/pinch-probe.ps1
