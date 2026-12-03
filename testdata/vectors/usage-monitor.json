@@ -1,0 +1,954 @@
+{
+  "area" : "usage-monitor",
+  "cases" : [
+    {
+      "expected" : [
+        [
+
+        ],
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ],
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 100,
+                "threshold" : 100
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 50
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 81
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 90
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 100
+              },
+              "weekly" : null
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "crossing a threshold alerts once"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 92,
+                "threshold" : 90
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          50,
+          80,
+          90
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 92.700000000000003
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 94
+              },
+              "weekly" : null
+            }
+          }
+        ],
+        "weekly" : [
+
+        ]
+      },
+      "name" : "crossing several at once alerts the highest only"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 85,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 86,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 36000
+          }
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 85
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 18100,
+              "session" : {
+                "resetsAt" : 36000,
+                "usedPercentage" : 86
+              },
+              "weekly" : null
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "a new window alerts again"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 85,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 85
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18060,
+                "usedPercentage" : 87
+              },
+              "weekly" : null
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "seconds of jitter in the reset time are the same window"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 85,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 100,
+                "threshold" : 100
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 5000
+          }
+        ],
+        [
+          {
+            "event" : "limitBack",
+            "kind" : "session",
+            "resetsAt" : null
+          }
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 85
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 5000,
+                "usedPercentage" : 100
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 5000
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "a much earlier reset is a new window too"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 80,
+                "threshold" : 80
+              }
+            },
+            "kind" : "weekly",
+            "resetsAt" : 600000
+          }
+        ],
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 85,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 10
+              },
+              "weekly" : {
+                "resetsAt" : 600000,
+                "usedPercentage" : 80
+              }
+            }
+          },
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 85
+              },
+              "weekly" : {
+                "resetsAt" : 600000,
+                "usedPercentage" : 82
+              }
+            }
+          }
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "the week is watched on its own"
+    },
+    {
+      "expected" : [
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 100
+              },
+              "weekly" : {
+                "resetsAt" : 600000,
+                "usedPercentage" : 100
+              }
+            }
+          }
+        ],
+        "weekly" : [
+
+        ]
+      },
+      "name" : "empty thresholds never alert"
+    },
+    {
+      "expected" : [
+        [
+
+        ],
+        [
+
+        ],
+        [
+          {
+            "event" : "limitBack",
+            "kind" : "session",
+            "resetsAt" : null
+          }
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 100
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 17999
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 18000
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 18001
+            }
+          }
+        ],
+        "weekly" : [
+
+        ]
+      },
+      "name" : "a reached limit announces its return once"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 100,
+                "threshold" : 100
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 100
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : false,
+              "now" : 18000
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 18001
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "no return notice when turned off"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 99,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 99
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 18000
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "no return notice when the limit was never reached"
+    },
+    {
+      "expected" : [
+        [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 100,
+                "threshold" : 100
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        [
+
+        ]
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "session" : [
+          80,
+          100
+        ],
+        "steps" : [
+          {
+            "observe" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 18000,
+                "usedPercentage" : 100
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "tick" : {
+              "limitBack" : true,
+              "now" : 19800
+            }
+          }
+        ],
+        "weekly" : [
+          80,
+          100
+        ]
+      },
+      "name" : "no return notice long after the reset"
+    },
+    {
+      "expected" : [
+        {
+          "notice" : {
+            "notices" : [
+              {
+                "event" : {
+                  "crossed" : {
+                    "percent" : 81,
+                    "threshold" : 80
+                  }
+                },
+                "kind" : "session",
+                "resetsAt" : 18000
+              },
+              {
+                "event" : {
+                  "crossed" : {
+                    "percent" : 80,
+                    "threshold" : 80
+                  }
+                },
+                "kind" : "weekly",
+                "resetsAt" : 600000
+              }
+            ],
+            "sound" : "waiting"
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          },
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 80,
+                "threshold" : 80
+              }
+            },
+            "kind" : "weekly",
+            "resetsAt" : 600000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+
+        },
+        "sharing" : false
+      },
+      "name" : "commands: notices jump together with one sound"
+    },
+    {
+      "expected" : [
+        {
+          "notice" : {
+            "notices" : [
+              {
+                "event" : "limitBack",
+                "kind" : "weekly",
+                "resetsAt" : null
+              }
+            ],
+            "sound" : "done"
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : "limitBack",
+            "kind" : "weekly",
+            "resetsAt" : null
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+
+        },
+        "sharing" : false
+      },
+      "name" : "commands: a returned limit sounds done"
+    },
+    {
+      "expected" : [
+        {
+          "notice" : {
+            "notices" : [
+              {
+                "event" : "limitBack",
+                "kind" : "weekly",
+                "resetsAt" : null
+              },
+              {
+                "event" : {
+                  "crossed" : {
+                    "percent" : 81,
+                    "threshold" : 80
+                  }
+                },
+                "kind" : "session",
+                "resetsAt" : 18000
+              }
+            ],
+            "sound" : "waiting"
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : "limitBack",
+            "kind" : "weekly",
+            "resetsAt" : null
+          },
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+
+        },
+        "sharing" : false
+      },
+      "name" : "commands: any warning makes it the waiting sound"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+
+        ],
+        "now" : 1,
+        "prefs" : {
+
+        },
+        "sharing" : false
+      },
+      "name" : "commands: nothing to say"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+          "snoozeMode" : "soundAndJump",
+          "snoozeUntil" : -978307100
+        },
+        "sharing" : false
+      },
+      "name" : "commands: snoozed sound and jump"
+    },
+    {
+      "expected" : [
+        {
+          "notice" : {
+            "notices" : [
+              {
+                "event" : {
+                  "crossed" : {
+                    "percent" : 81,
+                    "threshold" : 80
+                  }
+                },
+                "kind" : "session",
+                "resetsAt" : 18000
+              }
+            ],
+            "sound" : null
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+          "snoozeMode" : "soundOnly",
+          "snoozeUntil" : -978307100
+        },
+        "sharing" : false
+      },
+      "name" : "commands: snoozed sound only"
+    },
+    {
+      "expected" : [
+        {
+          "sound" : "waiting"
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+          "sharingQuietMode" : "noJump"
+        },
+        "sharing" : true
+      },
+      "name" : "commands: sharing in no-jump mode plays the sound only"
+    },
+    {
+      "expected" : [
+        {
+          "notice" : {
+            "notices" : [
+              {
+                "event" : {
+                  "crossed" : {
+                    "percent" : 81,
+                    "threshold" : 80
+                  }
+                },
+                "kind" : "session",
+                "resetsAt" : 18000
+              }
+            ],
+            "sound" : null
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "commands",
+        "notices" : [
+          {
+            "event" : {
+              "crossed" : {
+                "percent" : 81,
+                "threshold" : 80
+              }
+            },
+            "kind" : "session",
+            "resetsAt" : 18000
+          }
+        ],
+        "now" : 1,
+        "prefs" : {
+          "soundEnabled" : false
+        },
+        "sharing" : false
+      },
+      "name" : "commands: sound turned off"
+    }
+  ]
+}

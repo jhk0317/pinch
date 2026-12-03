@@ -69,7 +69,8 @@ public enum StatusLineText {
 
     /// The chained status line's output first; Pinch's line alone, or under it when asked to.
     public static func compose(previous: String?, ours: String?, append: Bool) -> String {
-        let theirs = previous.map { $0.hasSuffix("\n") ? String($0.dropLast()) : $0 } ?? ""
+        // One line end dropped, "\n" or "\r\n" (one Character in Swift; a Windows status line prints it).
+        let theirs = previous.map { $0.hasSuffix("\n") || $0.hasSuffix("\r\n") ? String($0.dropLast()) : $0 } ?? ""
         guard let ours else { return theirs }
         if previous == nil || theirs.isEmpty { return ours }
         return append ? theirs + "\n" + ours : theirs

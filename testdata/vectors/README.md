@@ -1,0 +1,42 @@
+# Shared test vectors
+
+Pinch's rules exist twice: in Swift (`Sources/NotifierCore`, the Mac app) and in C# (`windows/src/Pinch.Core`, the Windows app). These files hold inputs and expected results that **both** test suites check, so the two can't drift apart (Windows spec §6.5).
+
+- Swift runner: `Tests/NotifierCoreTests/VectorTests.swift` (+ `VectorSupport.swift`)
+- C# runner: `windows/tests/Pinch.Core.Tests/Vectors/`
+
+## Format
+
+```json
+{ "area": "usage", "cases": [ { "name": "…", "input": { "fn": "<op>", … }, "expected": <json> } ] }
+```
+
+- Case names are unique within a file; both runners report failures by name.
+- **Times are Unix seconds**, everywhere in a vector. The one exception is a `prefs` object: it is the persisted `AppPreferences` JSON, whose dates (`snoozeUntil`) are Swift `Date` seconds since 2001-01-01.
+- Results compare structurally: numbers within 1e-9 (relative), booleans are not numbers, object key order is ignored unless a case says `"ordered": true`.
+- A case with `"platform": "windows"` in its input is checked by the C# suite only (Swift skips it). Cases without a platform, or with `"mac"`, are checked by both.
+
+## Changing a rule
+
+Swift is the reference. Change the Swift code, then let Swift rewrite the expected values:
+
+```sh
+PINCH_UPDATE_VECTORS=1 swift test --filter Vector
+git diff testdata/vectors    # read every changed expectation
+```
+
+The C# suite then fails until the C# port does the same. Windows-only cases are written by hand.
+
+## Files and ops
+
+| File | Ops (`input.fn`) |
+|---|---|
+| `usage.json` | `parse {statusLine, now}`, `merge {fresh, saved, now}`, `current {reading, now}`, `level {percent, thresholds}`, `menuBar {reading, session, weekly, mode, now}`, `normalized {values}` |
+| `usage-monitor.json` | `scenario {session, weekly, steps: [{observe: reading} or {tick: {now, limitBack}}]}`, `commands {notices, prefs, now, sharing}` |
+| `statusline.json` | `render {reading, config, now}`, `compose {previous, ours, append}`, `config {json}` |
+
+Shapes:
+
+- reading: `{"session": {"usedPercentage": n, "resetsAt": t} | null, "weekly": … | null, "observedAt": t}`
+- notice: `{"kind": "session"|"weekly", "event": {"crossed": {"threshold": n, "percent": n}} | "limitBack", "resetsAt": t | null}`
+- presentation command (Swift `PresentationCommand`, C# `PresentationCommand`): `{"jumpOut": {lines, overflow, sound}}`, `{"update": {lines, overflow, hop, sound}}`, `{"rebounce": {sound}}`, `{"returnToMenuBar": "acknowledged"|"heldBack"|"timedOut"}`, `{"sound": "done"|"waiting"}`, `{"notice": {notices, sound}}`; a line is `{"session", "kind", "raisedAt"}`; `sound` is null when silent.

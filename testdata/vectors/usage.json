@@ -1,0 +1,677 @@
+{
+  "area" : "usage",
+  "cases" : [
+    {
+      "expected" : {
+        "observedAt" : 500,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 42
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 18.5
+        }
+      },
+      "input" : {
+        "fn" : "parse",
+        "now" : 500,
+        "statusLine" : {
+          "model" : {
+            "display_name" : "Opus"
+          },
+          "rate_limits" : {
+            "five_hour" : {
+              "resets_at" : 1000,
+              "used_percentage" : 42
+            },
+            "seven_day" : {
+              "resets_at" : 9000,
+              "used_percentage" : 18.5
+            }
+          },
+          "session_id" : "s1"
+        }
+      },
+      "name" : "parse: both windows"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1,
+        "session" : null,
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 7
+        }
+      },
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : {
+          "model" : {
+            "display_name" : "Opus"
+          },
+          "rate_limits" : {
+            "seven_day" : {
+              "resets_at" : 9000,
+              "used_percentage" : 7
+            }
+          },
+          "session_id" : "s1"
+        }
+      },
+      "name" : "parse: a window can be missing"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : {
+          "session_id" : "s1"
+        }
+      },
+      "name" : "parse: no rate_limits"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : {
+          "model" : {
+            "display_name" : "Opus"
+          },
+          "rate_limits" : {
+
+          },
+          "session_id" : "s1"
+        }
+      },
+      "name" : "parse: empty rate_limits"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : "not json"
+      },
+      "name" : "parse: not json"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : {
+          "model" : {
+            "display_name" : "Opus"
+          },
+          "rate_limits" : {
+            "five_hour" : {
+              "used_percentage" : "x"
+            }
+          },
+          "session_id" : "s1"
+        }
+      },
+      "name" : "parse: percentage not a number"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 1000
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 0
+        }
+      },
+      "input" : {
+        "fn" : "parse",
+        "now" : 1,
+        "statusLine" : {
+          "rate_limits" : {
+            "five_hour" : {
+              "resets_at" : 1000,
+              "used_percentage" : 1e+308
+            },
+            "seven_day" : {
+              "resets_at" : 9000,
+              "used_percentage" : -4
+            }
+          }
+        }
+      },
+      "name" : "parse: impossible percentages are clamped"
+    },
+    {
+      "expected" : {
+        "observedAt" : 50,
+        "session" : {
+          "resetsAt" : 100,
+          "usedPercentage" : 90
+        },
+        "weekly" : {
+          "resetsAt" : 900,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "fn" : "current",
+        "now" : 99,
+        "reading" : {
+          "observedAt" : 50,
+          "session" : {
+            "resetsAt" : 100,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 900,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "current: before the reset"
+    },
+    {
+      "expected" : {
+        "observedAt" : 50,
+        "session" : null,
+        "weekly" : {
+          "resetsAt" : 900,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "fn" : "current",
+        "now" : 100,
+        "reading" : {
+          "observedAt" : 50,
+          "session" : {
+            "resetsAt" : 100,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 900,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "current: at the reset the window is dropped"
+    },
+    {
+      "expected" : "normal",
+      "input" : {
+        "fn" : "level",
+        "percent" : 79,
+        "thresholds" : [
+          80,
+          100
+        ]
+      },
+      "name" : "level: under the lowest threshold"
+    },
+    {
+      "expected" : "warning",
+      "input" : {
+        "fn" : "level",
+        "percent" : 80,
+        "thresholds" : [
+          100,
+          80
+        ]
+      },
+      "name" : "level: at the lowest threshold, any order"
+    },
+    {
+      "expected" : "critical",
+      "input" : {
+        "fn" : "level",
+        "percent" : 95,
+        "thresholds" : [
+          80
+        ]
+      },
+      "name" : "level: 95 is critical"
+    },
+    {
+      "expected" : "normal",
+      "input" : {
+        "fn" : "level",
+        "percent" : 60,
+        "thresholds" : [
+
+        ]
+      },
+      "name" : "level: no thresholds"
+    },
+    {
+      "expected" : "critical",
+      "input" : {
+        "fn" : "level",
+        "percent" : 96,
+        "thresholds" : [
+
+        ]
+      },
+      "name" : "level: no thresholds but past 95"
+    },
+    {
+      "expected" : {
+        "level" : "normal",
+        "percent" : 42,
+        "weekly" : false
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 2,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 42.399999999999999
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: calm shows the session"
+    },
+    {
+      "expected" : {
+        "level" : "warning",
+        "percent" : 85,
+        "weekly" : true
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 2,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 42.399999999999999
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 85
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: a more urgent week shows"
+    },
+    {
+      "expected" : {
+        "level" : "normal",
+        "percent" : 30,
+        "weekly" : true
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 20,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 30
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: falls back to the week after the session reset"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "whenWarning",
+        "now" : 20,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 30
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: whenWarning hides a calm week"
+    },
+    {
+      "expected" : {
+        "level" : "critical",
+        "percent" : 99,
+        "weekly" : false
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "whenWarning",
+        "now" : 5,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 30
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: whenWarning shows a hot session"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "off",
+        "now" : 5,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 30
+          }
+        },
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: off"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 5,
+        "reading" : null,
+        "session" : [
+          80
+        ],
+        "weekly" : [
+          80
+        ]
+      },
+      "name" : "menuBar: no reading"
+    },
+    {
+      "expected" : [
+        50,
+        80,
+        100
+      ],
+      "input" : {
+        "fn" : "normalized",
+        "values" : [
+          100,
+          80,
+          80,
+          0,
+          150,
+          -3,
+          50
+        ]
+      },
+      "name" : "normalized: whole percentages from 1 to 100"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 200,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 40
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
+          }
+        },
+        "now" : 200,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: a stale session cannot lower the saved usage"
+    },
+    {
+      "expected" : {
+        "observedAt" : 300,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 65
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 300,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 65
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
+          }
+        },
+        "now" : 300,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: a higher number wins, the week keeps its high"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1200,
+        "session" : {
+          "resetsAt" : 19000,
+          "usedPercentage" : 5
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 1200,
+          "session" : {
+            "resetsAt" : 19000,
+            "usedPercentage" : 5
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "now" : 1200,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: a new window takes the fresh number"
+    },
+    {
+      "expected" : {
+        "observedAt" : 200,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 60
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 21
+        }
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 200,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 21
+          }
+        },
+        "now" : 200,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: a missing window keeps the saved one"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1000,
+        "session" : null,
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 21
+        }
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 200,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 21
+          }
+        },
+        "now" : 1000,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: a missing window goes once it resets"
+    },
+    {
+      "expected" : {
+        "observedAt" : 5,
+        "session" : {
+          "resetsAt" : 2000,
+          "usedPercentage" : 1
+        },
+        "weekly" : null
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 5,
+          "session" : {
+            "resetsAt" : 2000,
+            "usedPercentage" : 1
+          },
+          "weekly" : null
+        },
+        "now" : 5,
+        "saved" : null
+      },
+      "name" : "merge: nothing saved yet"
+    }
+  ]
+}
