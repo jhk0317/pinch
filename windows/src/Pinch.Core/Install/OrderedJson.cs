@@ -22,13 +22,40 @@ public static class OrderedJson
     /// <summary>The tree, or null when the text isn't a single JSON value (or is just <c>null</c>).</summary>
     public static JsonNode? TryParse(string text) => TryParse(text, out var node) ? node : null;
 
-    /// <summary>JSON <c>null</c> parses to a null node; this tells it apart from a parse failure.</summary>
+    /// <summary>
+    /// JSON <c>null</c> parses to a null node; this tells it apart from a parse failure. The whole tree is read
+    /// here, because <see cref="JsonNode"/> builds objects lazily: a duplicated key or a lone surrogate would
+    /// otherwise surface later as a stray exception. A file with either is refused (the Mac keeps duplicates;
+    /// Windows won't guess which one Claude Code uses).
+    /// </summary>
     public static bool TryParse(string text, out JsonNode? node)
     {
         node = null;
         if (text.Length == 0) return false;
-        try { node = JsonNode.Parse(text); return true; }
+        try
+        {
+            var parsed = JsonNode.Parse(text);
+            Touch(parsed);
+            node = parsed;
+            return true;
+        }
         catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    static void Touch(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject o:
+                foreach (var (_, value) in o) Touch(value);
+                break;
+            case JsonArray a:
+                foreach (var item in a) Touch(item);
+                break;
+            case JsonValue v when v.TryGetValue(out JsonElement e) && e.ValueKind == JsonValueKind.String:
+                _ = e.GetString();
+                break;
+        }
     }
 
     public static string Serialize(JsonNode? node)

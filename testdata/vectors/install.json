@@ -702,6 +702,27 @@
         "settings" : "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"PINCH_WSL_PID=$PPID /mnt/c/Users/me/AppData/Local/Pinch/bin/notifier-hook.exe\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
       },
       "name" : "windows uninstallHooks: also removes a WSL-style path"
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\"a\":\"\\ud800\"}"
+      },
+      "name" : "roundTrip: a lone surrogate escape is not JSON"
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"a\":\"\\ud800\"}"
+      },
+      "name" : "installHooks: a lone surrogate escape is not touched"
     }
   ]
 }
