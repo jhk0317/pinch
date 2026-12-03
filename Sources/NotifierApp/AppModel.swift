@@ -115,9 +115,13 @@ final class AppModel {
             openSettings(tab: Int(open.dropFirst("settings:".count)))
         }
 
-        // Catch up on events from while the app was not running without a jump storm, unless it was
-        // only relaunching for an update: those few seconds' events alert as usual.
-        drain(quiet: !Updater.takeRelaunchMark())
+        // Catch up on events from while the app was not running without a jump storm. After a relaunch
+        // for an update, those few seconds' events alert as usual, and alerts the user hadn't checked
+        // come back out (spec §5.10); otherwise Clawd starts in the menu bar with the badge.
+        sharing = ScreenShareDetector.isActive
+        let afterUpdate = Updater.takeRelaunchMark()
+        drain(quiet: !afterUpdate)
+        if afterUpdate { present(attention.resume(prefs: preferences, now: Date(), sharing: sharing)) }
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }

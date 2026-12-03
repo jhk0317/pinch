@@ -305,3 +305,51 @@ private func line(_ id: String, _ kind: AlertKind = .done, at: Double) -> Attent
     try Data(#"{"store":{"sessions":{}},"attention":{"lines":[],"scheduled":[]}}"#.utf8).write(to: url)
     #expect(Snapshot.load(from: url)?.lastEventAt == nil)
 }
+
+// MARK: updates (spec §5.10)
+
+/// The state file an earlier version wrote must still load after an update, or the menu would forget
+/// the open sessions and their alerts. The fixture has 0.1.0's format.
+@Test func aStateFileFromVersion010StillLoads() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("snap-\(UUID().uuidString).json")
+    try fixture("state-v0.1.0.json").write(to: url)
+    let loaded = try #require(Snapshot.load(from: url))
+    #expect(loaded.store.sessions["s1"]?.state == .done)
+    #expect(loaded.store.sessions["s1"]?.origin.claudePID == 4242)
+    #expect(loaded.store.sessions["s2"]?.state == .waiting)
+    #expect(loaded.attention.lines.map(\.sessionID) == ["s1"])
+    #expect(loaded.attention.hasPendingWork && loaded.lastEventAt != nil)
+}
+
+/// Alerts the user hadn't checked when Pinch relaunched for an update come back out, without
+/// sounding again; then they rebounce as before.
+@Test func afterAnUpdateRelaunchUncheckedAlertsComeBackOutSilently() throws {
+    var before = AttentionCenter()
+    _ = before.handle([raise("s1", at: 1)], prefs: prefs, now: t(1), isLookingAt: nobody)
+    var restored = try JSONDecoder().decode(AttentionCenter.self, from: JSONEncoder().encode(before))
+    #expect(!restored.isOut)
+    #expect(restored.resume(prefs: prefs, now: t(60)) == [.jumpOut(lines: [line("s1", at: 1)], overflow: 0, sound: nil)])
+    #expect(restored.isOut)
+    #expect(restored.tick(prefs: prefs, now: t(60 + prefs.rebounceInterval), isLookingAt: nobody) == [.rebounce(sound: nil)])
+}
+
+@Test func resumeDoesNothingWithoutAlertsOrWhileClawdIsOut() {
+    var empty = AttentionCenter()
+    #expect(empty.resume(prefs: prefs, now: t(60)) == [])
+    var out = AttentionCenter()
+    _ = out.handle([raise("s1", at: 1)], prefs: prefs, now: t(1), isLookingAt: nobody)
+    #expect(out.resume(prefs: prefs, now: t(60)) == [])
+}
+
+@Test func resumedAlertsWaitForASnoozeToEnd() throws {
+    var before = AttentionCenter()
+    _ = before.handle([raise("s1", at: 1)], prefs: prefs, now: t(1), isLookingAt: nobody)
+    var restored = try JSONDecoder().decode(AttentionCenter.self, from: JSONEncoder().encode(before))
+    var snoozed = prefs
+    snoozed.snoozeMode = .soundAndJump
+    snoozed.snoozeUntil = t(100)
+    #expect(restored.resume(prefs: snoozed, now: t(60)) == [])
+    #expect(!restored.isOut)
+    #expect(restored.tick(prefs: prefs, now: t(101), isLookingAt: nobody)
+            == [.jumpOut(lines: [line("s1", at: 1)], overflow: 0, sound: .done)])
+}

@@ -1,0 +1,27 @@
+{
+  "attention": {
+    "lines": [{ "sessionID": "s1", "kind": "done", "raisedAt": 786434400 }],
+    "scheduled": [{ "sessionID": "s2", "kind": "waiting", "raisedAt": 786434460 }]
+  },
+  "store": {
+    "sessions": {
+      "s1": {
+        "id": "s1", "cwd": "/Users/me/projects/alpha", "state": "done", "stateSince": 786434400,
+        "lastEventAt": 786434400, "lastPrompt": "fix the build", "waitingDetail": "Bash",
+        "hasActivity": true, "transcriptPath": "/Users/me/.claude/projects/alpha/s1.jsonl",
+        "origin": {
+          "entrypoint": "cli", "attended": true, "claude_pid": 4242, "tty": "/dev/ttys003",
+          "term_program": "iTerm.app", "bundle_id": "com.googlecode.iterm2",
+          "iterm_session_id": "w0t1p0:6B0C3F1E-2A4D-4E8B-9C1F-0D2E3F4A5B6C",
+          "term_session_id": "w0t1p0:6B0C3F1E-2A4D-4E8B-9C1F-0D2E3F4A5B6C"
+        }
+      },
+      "s2": {
+        "id": "s2", "cwd": "/Users/me/projects/beta", "state": "waiting", "stateSince": 786434455,
+        "lastEventAt": 786434455, "hasActivity": true,
+        "origin": { "entrypoint": "cli", "attended": true, "claude_pid": 4343 }
+      }
+    }
+  },
+  "lastEventAt": 786434455
+}

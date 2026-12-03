@@ -141,6 +141,18 @@ public struct AttentionCenter: Codable, Equatable, Sendable {
         return commands
     }
 
+    /// After Pinch relaunched for an update (spec §5.10): Clawd comes back out for the restored alerts
+    /// the user hadn't checked. Silently, since they already sounded. While snoozed or sharing it waits,
+    /// like any held-back alert, and jumps once that ends.
+    public mutating func resume(prefs: AppPreferences, now: Date, sharing: Bool = false) -> [PresentationCommand] {
+        guard !lines.isEmpty, !isOut else { return [] }
+        if prefs.stopsJump(at: now, sharing: sharing) {
+            wasJumpSuppressed = true
+            return []
+        }
+        return [jumpOut(sound: nil, now: now)]
+    }
+
     public mutating func acknowledge(sessionID: String, prefs: AppPreferences, now: Date, sharing: Bool = false) -> [PresentationCommand] {
         scheduled.removeAll { $0.sessionID == sessionID }
         acknowledged.append(sessionID)
