@@ -43,6 +43,17 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var claudeSettingsPath: String?
     /// Global shortcut to the newest session waiting for you.
     public var hotKey: HotKeyChoice = .controlOptionJ
+    // Usage (spec §5.11).
+    public var usageMenuBar: UsageMenuBarMode = .always
+    /// Print "Session 42% · Weekly 18%" in Claude Code's status line.
+    public var usageInTerminal = true
+    /// Clawd hops and leaves each time one of these is crossed (whole percentages, user-set).
+    public var sessionThresholds = UsageThresholds.defaults
+    public var weeklyThresholds = UsageThresholds.defaults
+    /// A hop when a window that hit its limit resets.
+    public var usageLimitBack = true
+    /// "Not now" on the menu's "Turn on usage…": stop offering it there (Settings still can).
+    public var usageOfferDismissed = false
 
     public init() {}
 
@@ -65,6 +76,12 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         sharingQuietMode = try c.decodeIfPresent(SharingQuietMode.self, forKey: .sharingQuietMode) ?? d.sharingQuietMode
         claudeSettingsPath = try c.decodeIfPresent(String.self, forKey: .claudeSettingsPath)
         hotKey = try c.decodeIfPresent(HotKeyChoice.self, forKey: .hotKey) ?? d.hotKey
+        usageMenuBar = try c.decodeIfPresent(UsageMenuBarMode.self, forKey: .usageMenuBar) ?? d.usageMenuBar
+        usageInTerminal = try c.decodeIfPresent(Bool.self, forKey: .usageInTerminal) ?? d.usageInTerminal
+        sessionThresholds = try c.decodeIfPresent([Int].self, forKey: .sessionThresholds) ?? d.sessionThresholds
+        weeklyThresholds = try c.decodeIfPresent([Int].self, forKey: .weeklyThresholds) ?? d.weeklyThresholds
+        usageLimitBack = try c.decodeIfPresent(Bool.self, forKey: .usageLimitBack) ?? d.usageLimitBack
+        usageOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .usageOfferDismissed) ?? d.usageOfferDismissed
     }
 
     public func isSnoozed(at now: Date) -> Bool {

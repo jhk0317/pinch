@@ -15,6 +15,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var warning = false
     private var hidden = false
     private var screensAsleep = false
+    /// Usage beside Clawd (spec §5.11): "42%", or "W 85%" for the week, colored by level.
+    private var usage: (weekly: Bool, percent: Int, level: UsageLevel)?
     /// What the sequencer is playing, so an unchanged state never restarts it.
     private var playing: String?
     private lazy var sequencer = FrameSequencer.on(spriteLayer) { [weak self] in self?.spriteFrames[$0] }
@@ -55,6 +57,35 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         self.warning = warning
         redraw()
         if newlyBroken { shake() }
+    }
+
+    func setUsage(_ usage: (weekly: Bool, percent: Int, level: UsageLevel)?) {
+        let same = usage?.weekly == self.usage?.weekly && usage?.percent == self.usage?.percent && usage?.level == self.usage?.level
+        guard !same else { return }
+        self.usage = usage
+        redraw()
+    }
+
+    private func updateTitle() {
+        guard let button = item.button else { return }
+        guard let usage, !hidden else {
+            if button.imagePosition != .imageOnly {
+                button.attributedTitle = NSAttributedString()
+                button.imagePosition = .imageOnly
+            }
+            return
+        }
+        let color: NSColor = switch usage.level {
+        case .normal: .labelColor
+        case .warning: .systemOrange
+        case .critical: .systemRed
+        }
+        let text = usage.weekly ? L10n.f("usage.menuBar.weekly", usage.percent) : L10n.f("usage.menuBar.session", usage.percent)
+        button.attributedTitle = NSAttributedString(string: text, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: usage.level == .normal ? .regular : .semibold),
+            .foregroundColor: color,
+        ])
+        button.imagePosition = .imageLeft
     }
 
     func setAccessibilityLabel(_ label: String) {
@@ -124,6 +155,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         imageCache[key] = image
         guard let button = item.button else { return }
         if button.image !== image { button.image = image }
+        updateTitle()
         // The sprite sits where the image's sprite slot is drawn.
         let imageRect = button.cell?.imageRect(forBounds: button.bounds) ?? button.bounds
         let y = button.isFlipped ? imageRect.maxY - 1.5 - Self.spriteSize.height : imageRect.minY + 1.5

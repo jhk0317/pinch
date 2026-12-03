@@ -62,6 +62,13 @@ final class AppModel {
     private(set) var screensAsleep = false
     /// Set while "Uninstall" removes the data folder, so nothing writes it back.
     private var isUninstalling = false
+    /// The latest usage the status line saved (spec §5.11), and when that file last changed.
+    private(set) var usage: UsageReading?
+    private var usageFileDate: Date?
+    /// Which usage thresholds already alerted; saved with the state.
+    private var usageMonitor = UsageMonitor()
+    /// Pinch's status line is in Claude Code's settings (checked with the hooks' health).
+    private(set) var usageInstalled = false
 
     var preferences: AppPreferences { preferencesStore.value }
 
@@ -74,6 +81,7 @@ final class AppModel {
             store = snapshot.store
             attention = snapshot.attention
             health.lastEventAt = snapshot.lastEventAt
+            usageMonitor = snapshot.usage
         }
     }
 
@@ -93,6 +101,7 @@ final class AppModel {
         menu.model = self
         preferencesStore.onChange = { [weak self] in
             self?.applyHotKey()
+            self?.updateStatusLineConfig()
             self?.refreshUI()
         }
         hotKey.onPress = { [weak self] in self?.jumpToNewest() }
@@ -171,6 +180,7 @@ final class AppModel {
         commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += attention.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += settleAcknowledged(now: now)
+        commands += pollUsage(now: now)
         if let until = preferences.snoozeUntil, now >= until {
             preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
         }
@@ -273,11 +283,18 @@ final class AppModel {
 
     private func uninstall(settingsFiles files: [URL]) {
         let marker = hooks.helperMarker
+        let statusLineMarker = statusLine.marker
+        let previousStatusLine = statusLine.config.previous
         let bundleID = Bundle.main.bundleIdentifier ?? ""
         let paths = paths
         isUninstalling = true
         let steps = UninstallSteps(
-            removeHooks: { try HookSetup.removeHooks(from: $0, marker: marker) },
+            // The status line too, putting back the one the user had (spec §5.11).
+            removeHooks: { file in
+                let hooksBackup = try HookSetup.removeHooks(from: file, marker: marker)
+                let lineBackup = try StatusLineSetup.remove(from: file, marker: statusLineMarker, previous: previousStatusLine)
+                return hooksBackup ?? lineBackup
+            },
             disableLoginItem: { try LoginItem.disable() },
             resetAutomation: { try Self.resetAutomation(bundleID: bundleID) },
             deletePreferences: { UserDefaults.standard.removePersistentDomain(forName: bundleID) },
@@ -341,6 +358,9 @@ final class AppModel {
         statusItem?.update(working: working, badge: attention.badgeCount,
                            sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
                            warning: preferences.onboardingDone && !health.isHealthy)
+        statusItem?.setUsage(UsageDisplay.menuBar(
+            usageInstalled ? usage : nil, sessionThresholds: preferences.sessionThresholds,
+            weeklyThresholds: preferences.weeklyThresholds, mode: preferences.usageMenuBar, now: Date()))
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
@@ -356,7 +376,87 @@ final class AppModel {
     func checkHealth() {
         lastHealthCheck = Date()
         health.check(hooks)
+        usageInstalled = statusLine.isInstalled
+        updateStatusLineConfig()   // e.g. labels in a new language
         refreshUI()
+    }
+
+    // MARK: usage (spec §5.11)
+
+    /// Pinch's status line, in the same settings file as the hooks.
+    var statusLine: StatusLineSetup { StatusLineSetup(hooks: hooks) }
+
+    /// Reads the status line's latest usage when the file changed, alerts the thresholds it crossed,
+    /// and notices a reset limit on time.
+    private func pollUsage(now: Date) -> [PresentationCommand] {
+        var notices: [UsageNotice] = []
+        let modified = (try? FileManager.default.attributesOfItem(atPath: paths.usageFile.path))?[.modificationDate] as? Date
+        if modified != usageFileDate {
+            usageFileDate = modified
+            usage = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
+            if usageInstalled, let usage {
+                notices += usageMonitor.observe(usage.current(now: now), session: preferences.sessionThresholds,
+                                                weekly: preferences.weeklyThresholds)
+            }
+        }
+        if usageInstalled { notices += usageMonitor.tick(now: now, limitBack: preferences.usageLimitBack) }
+        return UsageMonitor.commands(for: notices, prefs: preferences, now: now, sharing: sharing)
+    }
+
+    private func updateStatusLineConfig() {
+        if usageInstalled { statusLine.update(preferences: preferences) }
+    }
+
+    /// Adds Pinch's status line. Returns an error message, or nil once it is in.
+    @discardableResult
+    func turnOnUsage() -> String? {
+        do {
+            try statusLine.install(preferences: preferences, hooks: hooks)
+            usageInstalled = statusLine.isInstalled
+            refreshUI()
+            return nil
+        } catch {
+            return HookSetup.message(for: error)
+        }
+    }
+
+    @discardableResult
+    func turnOffUsage() -> String? {
+        do {
+            try statusLine.uninstall()
+            usageInstalled = statusLine.isInstalled
+            usage = nil
+            refreshUI()
+            return nil
+        } catch {
+            return HookSetup.message(for: error)
+        }
+    }
+
+    /// The menu's "Turn on usage…": asks first, since it changes Claude Code's settings.
+    func offerUsage() {
+        let alert = NSAlert()
+        alert.messageText = L10n.t("usage.offer.title")
+        alert.informativeText = L10n.f("usage.offer.body", (statusLine.settingsURL.path as NSString).abbreviatingWithTildeInPath)
+        alert.addButton(withTitle: L10n.t("usage.offer.turnOn"))
+        alert.addButton(withTitle: L10n.t("usage.offer.notNow"))
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            if let message = turnOnUsage() {
+                let failed = NSAlert()
+                failed.alertStyle = .warning
+                failed.messageText = message
+                failed.runModal()
+            }
+        } else {
+            preferencesStore.update { $0.usageOfferDismissed = true }
+        }
+    }
+
+    static let usagePageURL = URL(string: "https://claude.ai/settings/usage")!
+
+    func openUsagePage() {
+        NSWorkspace.shared.open(Self.usagePageURL)
     }
 
     private func applyHotKey() {
@@ -395,7 +495,7 @@ final class AppModel {
     }
 
     private var currentSnapshot: Snapshot {
-        Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt)
+        Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt, usage: usageMonitor)
     }
 
     /// Writes state.json only when it would change (it used to be rewritten every second).

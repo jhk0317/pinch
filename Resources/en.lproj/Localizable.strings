@@ -161,3 +161,13 @@
 "uninstall.problem.preferences" = "Run defaults delete io.github.jhk0317.pinch in Terminal.";
 "uninstall.problem.data" = "Delete the folder ~/Library/Application Support/Pinch.";
 "uninstall.problem.app" = "Drag Pinch from Applications to the Trash.";
+
+/* Usage (spec §5.11) */
+"usage.session" = "Session";
+"usage.weekly" = "Weekly";
+"usage.menuBar.session" = "%d%%";
+"usage.menuBar.weekly" = "W %d%%";
+"usage.offer.title" = "Show your Claude usage?";
+"usage.offer.body" = "Pinch adds a status line to Claude Code (%@) so it can see your session and weekly usage. Nothing leaves your Mac. If you already have a status line, it keeps running. You can turn this off in Settings.";
+"usage.offer.turnOn" = "Turn On";
+"usage.offer.notNow" = "Not Now";

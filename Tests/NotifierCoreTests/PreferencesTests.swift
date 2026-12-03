@@ -48,3 +48,22 @@ import Testing
     p.snoozeMode = .soundAndJump
     #expect(p.mutesSound(at: now, sharing: false) && p.stopsJump(at: now, sharing: false))
 }
+
+// MARK: usage (spec §5.11)
+
+@Test func usageSettingsDefaultForPeopleUpdatingFromOlderVersions() throws {
+    let p = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"soundID":"pen"}"#.utf8))
+    #expect(p.usageMenuBar == .always && p.usageInTerminal && p.usageLimitBack && !p.usageOfferDismissed)
+    #expect(p.sessionThresholds == [80, 100] && p.weeklyThresholds == [80, 100])
+}
+
+@Test func usageSettingsRoundTrip() throws {
+    var p = AppPreferences()
+    p.usageMenuBar = .whenWarning
+    p.usageInTerminal = false
+    p.sessionThresholds = [50, 90]
+    p.weeklyThresholds = []
+    p.usageLimitBack = false
+    p.usageOfferDismissed = true
+    #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(p)) == p)
+}
