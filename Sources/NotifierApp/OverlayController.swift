@@ -37,7 +37,20 @@ final class OverlayController: Presenter {
     private var frames: [String: CGImage] = [:]
     private lazy var sequencer = FrameSequencer.on(sprite) { [weak self] in self?.stageImage($0) }
 
-    private var queue: [PresentationCommand] = []
+    /// Commands from the app, plus the timed follow-ups of a usage notice (spec §5.11).
+    private enum Step: Sendable {
+        case command(PresentationCommand)
+        case noticeHop(Int)
+        case noticeEnd(Int, clicked: Bool)
+    }
+
+    private var queue: [Step] = []
+    /// A usage notice in the bubble's top row: it hops a few times and leaves on its own.
+    private var notice: (id: Int, value: UsageNotice)?
+    private var noticeSerial = 0
+    private var noticeTimers: [Timer] = []
+    static let noticeHops: [TimeInterval] = [3, 6]
+    static let noticeStay: TimeInterval = 10
     private var busy = false
     private var isOut = false
     private var landed = false
@@ -95,8 +108,10 @@ final class OverlayController: Presenter {
             self?.clickedAt = Date()
             self?.onSelect?(id)
         }
+        bubble.onNotice = { [weak self] in self?.dismissNotice() }
         root.onSpriteClick = { [weak self] in
-            guard let self, let newest = self.lines.last else { return }
+            guard let self else { return }
+            guard let newest = self.lines.last else { return self.dismissNotice() }
             self.clickedAt = Date()
             self.onSelect?(newest.sessionID)
         }
@@ -120,9 +135,14 @@ final class OverlayController: Presenter {
         dressed(FrameMotion(steps: [MotionStep(base, 1)], loops: false)).steps[0].frame
     }
 
-    /// Done alerts cheer on every bounce; a waiting one taps its feet under a "?".
+    /// Done alerts cheer on every bounce; a waiting one taps its feet under a "?". A usage notice on
+    /// its own startles ("!"), or cheers when a limit has reset.
     private func alertMotion(bounces: Int, duration: CFTimeInterval) -> FrameMotion {
-        lines.contains { $0.kind == .waiting } ? ClawdMotions.wait : ClawdMotions.cheer(bounces: bounces, duration: duration)
+        if lines.isEmpty, let notice {
+            if notice.value.event == .limitBack { return ClawdMotions.cheer(bounces: bounces, duration: duration) }
+            return FrameMotion(steps: [MotionStep("startled", duration), MotionStep("idle", 0.3)], loops: false)
+        }
+        return lines.contains { $0.kind == .waiting } ? ClawdMotions.wait : ClawdMotions.cheer(bounces: bounces, duration: duration)
     }
 
     /// Between bounces: blinking, tapping or dozing, or waving while the pointer is over Clawd.
@@ -152,7 +172,7 @@ final class OverlayController: Presenter {
     // MARK: Presenter
 
     func perform(_ commands: [PresentationCommand]) {
-        queue += commands
+        queue += commands.map(Step.command)
         // A new alert does not wait out a bow or a dance: the flourish ends here and the queue moves on.
         if performing, commands.contains(where: \.isNewAlert) { sequencer.finish() }
         runNext()
@@ -166,6 +186,19 @@ final class OverlayController: Presenter {
             self?.runNext()
         }
         switch queue.removeFirst() {
+        case let .command(command):
+            execute(command, then: done)
+        case let .noticeHop(id):
+            guard notice?.id == id, isOut, lines.isEmpty else { return done() }
+            hop(then: done)
+        case let .noticeEnd(id, clicked):
+            guard notice?.id == id else { return done() }
+            endNotice(clicked: clicked, then: done)
+        }
+    }
+
+    private func execute(_ command: PresentationCommand, then done: @escaping () -> Void) {
+        switch command {
         case let .jumpOut(lines, overflow, sound):
             if isOut { update(lines: lines, overflow: overflow, hop: true, sound: sound, then: done) }
             else { jumpOut(lines: lines, overflow: overflow, sound: sound, then: done) }
@@ -177,14 +210,74 @@ final class OverlayController: Presenter {
             hop(then: done)
         case let .returnToMenuBar(reason):
             guard isOut else { return done() }
+            // A usage notice still showing keeps Clawd out until it ends on its own.
+            if notice != nil {
+                lines = []
+                overflow = 0
+                showBubble()
+                return done()
+            }
             returnToMenuBar(reason: reason, then: done)
         case let .sound(kind):
             play(kind)
             done()
-        case let .notice(_, sound):
-            play(sound)   // the jump comes with the overlay work (plan task 6)
-            done()
+        case let .notice(notice, sound):
+            show(notice, sound: sound, then: done)
         }
+    }
+
+    // MARK: usage notices (spec §5.11)
+
+    /// Jumps out (or, when already out, adds the row and hops once) with the sound. On its own it
+    /// hops again at 3 and 6 seconds; after 10 it leaves, or only its row goes when sessions still wait.
+    private func show(_ value: UsageNotice, sound: AlertKind?, then done: @escaping () -> Void) {
+        noticeTimers.forEach { $0.invalidate() }
+        noticeTimers = []
+        noticeSerial += 1
+        let id = noticeSerial
+        notice = (id, value)
+        if !isOut || lines.isEmpty {
+            for delay in Self.noticeHops { schedule(.noticeHop(id), after: delay) }
+        }
+        schedule(.noticeEnd(id, clicked: false), after: Self.noticeStay)
+        if isOut {
+            update(lines: lines, overflow: overflow, hop: true, sound: sound, then: done)
+        } else {
+            jumpOut(lines: [], overflow: 0, sound: sound, then: done)
+        }
+    }
+
+    /// Clicking Clawd or the notice: a bow, then back (or just the row goes when sessions wait).
+    private func dismissNotice() {
+        guard let notice else { return }
+        queue.append(.noticeEnd(notice.id, clicked: true))
+        runNext()
+    }
+
+    private func endNotice(clicked: Bool, then done: @escaping () -> Void) {
+        noticeTimers.forEach { $0.invalidate() }
+        noticeTimers = []
+        notice = nil
+        guard isOut else { return done() }
+        guard lines.isEmpty else {
+            showBubble()
+            return done()
+        }
+        leaveScreen()
+        guard clicked, landed, !screensAsleep else { return leapBack(then: done) }
+        settle()
+        perform(.bow) { [weak self] in self?.leapBack(then: done) }
+    }
+
+    private func schedule(_ step: Step, after delay: TimeInterval) {
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.queue.append(step)
+                self?.runNext()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        noticeTimers.append(timer)
     }
 
     // MARK: commands
@@ -303,14 +396,19 @@ final class OverlayController: Presenter {
     private func returnToMenuBar(reason: ReturnReason, then done: @escaping () -> Void) {
         let farewell = ClawdMood.farewell(reason: reason, clicked: takeClick(),
                                           anyoneWorking: model?.isAnySessionWorking ?? true)
+        leaveScreen()
+        guard landed, !screensAsleep, farewell != .leap else { return leapBack(then: done) }
+        settle()
+        perform(farewell == .dance ? .dance : .bow) { [weak self] in self?.leapBack(then: done) }
+    }
+
+    /// Stops listening to the pointer and hides the bubble before Clawd goes back.
+    private func leaveScreen() {
         stopHoverTracking()
         hovering = false
         gaze = nil
         panel.ignoresMouseEvents = true
         bubble.isHidden = true
-        guard landed, !screensAsleep, farewell != .leap else { return leapBack(then: done) }
-        settle()
-        perform(farewell == .dance ? .dance : .bow) { [weak self] in self?.leapBack(then: done) }
     }
 
     private func leapBack(then done: @escaping () -> Void) {
@@ -323,6 +421,9 @@ final class OverlayController: Presenter {
             self.model?.setStatusItemHidden(false)
             self.isOut = false
             self.lines = []
+            self.notice = nil
+            self.noticeTimers.forEach { $0.invalidate() }
+            self.noticeTimers = []
             done()
         }
         if reduceMotion {
@@ -363,7 +464,9 @@ final class OverlayController: Presenter {
 
     private func showBubble() {
         guard let model, let geometry else { return }
-        bubble.show(lines: lines, overflow: overflow) { model.displayName(for: $0) }
+        bubble.show(lines: lines, overflow: overflow, notice: notice.map { UsageFormat.notice($0.value, now: Date()) }) {
+            model.displayName(for: $0)
+        }
         bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size))
         bubble.isHidden = false
     }

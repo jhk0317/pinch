@@ -171,3 +171,10 @@
 "usage.offer.body" = "세션과 주간 사용량을 볼 수 있게 Claude Code에 status line을 추가해요(%@). 아무것도 Mac 밖으로 나가지 않아요. 이미 쓰던 status line이 있으면 그대로 실행돼요. 설정에서 언제든 끌 수 있어요.";
 "usage.offer.turnOn" = "켜기";
 "usage.offer.notNow" = "나중에";
+"usage.resetsIn" = "%@ 뒤";
+"usage.notice.session" = "세션 사용량 %d%% · %@ 뒤 초기화";
+"usage.notice.weekly" = "주간 사용량 %d%% · %@ 초기화";
+"usage.notice.sessionLimit" = "세션 한도 도달 · %@ 뒤 풀려요";
+"usage.notice.weeklyLimit" = "주간 한도 도달 · %@에 풀려요";
+"usage.notice.sessionBack" = "세션 한도가 풀렸어요";
+"usage.notice.weeklyBack" = "주간 한도가 풀렸어요";

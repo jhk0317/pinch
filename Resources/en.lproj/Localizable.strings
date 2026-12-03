@@ -171,3 +171,10 @@
 "usage.offer.body" = "Pinch adds a status line to Claude Code (%@) so it can see your session and weekly usage. Nothing leaves your Mac. If you already have a status line, it keeps running. You can turn this off in Settings.";
 "usage.offer.turnOn" = "Turn On";
 "usage.offer.notNow" = "Not Now";
+"usage.resetsIn" = "in %@";
+"usage.notice.session" = "Session usage %d%% · resets in %@";
+"usage.notice.weekly" = "Weekly usage %d%% · resets %@";
+"usage.notice.sessionLimit" = "Session limit reached · back in %@";
+"usage.notice.weeklyLimit" = "Weekly limit reached · back %@";
+"usage.notice.sessionBack" = "Your session limit has reset";
+"usage.notice.weeklyBack" = "Your weekly limit has reset";

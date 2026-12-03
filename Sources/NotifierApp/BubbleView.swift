@@ -8,6 +8,7 @@ final class BubbleView: NSView {
     struct Row {
         let sessionID: String?
         let text: NSAttributedString
+        var isNotice = false
     }
 
     static let padding = NSEdgeInsets(top: 7, left: 11, bottom: 7, right: 11)
@@ -16,6 +17,8 @@ final class BubbleView: NSView {
     static let waitColor = NSColor(srgbRed: 0xD9 / 255, green: 0x77 / 255, blue: 0x06 / 255, alpha: 1)
 
     var onSelect: ((String) -> Void)?
+    /// The usage notice row was clicked (spec §5.11).
+    var onNotice: (() -> Void)?
     private var rows: [Row] = []
     private var rowFrames: [NSRect] = []
 
@@ -33,9 +36,10 @@ final class BubbleView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Sets the rows and resizes itself to fit them.
-    func show(lines: [AttentionLine], overflow: Int, name: (String) -> String) {
-        rows = lines.map { Row(sessionID: $0.sessionID, text: Self.text(for: $0, name: name($0.sessionID))) }
+    /// Sets the rows and resizes itself to fit them. A usage notice goes on top.
+    func show(lines: [AttentionLine], overflow: Int, notice: String? = nil, name: (String) -> String) {
+        rows = notice.map { [Row(sessionID: nil, text: Self.noticeText($0), isNotice: true)] } ?? []
+        rows += lines.map { Row(sessionID: $0.sessionID, text: Self.text(for: $0, name: name($0.sessionID))) }
         if overflow > 0 {
             rows.append(Row(sessionID: nil, text: NSAttributedString(
                 string: L10n.f("bubble.more", overflow),
@@ -56,6 +60,18 @@ final class BubbleView: NSView {
         setAccessibilityRole(.group)
         setAccessibilityLabel(rows.map(\.text.string).joined(separator: ", "))
         needsDisplay = true
+    }
+
+    static let noticeColor = NSColor(srgbRed: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255, alpha: 1)
+
+    static func noticeText(_ notice: String) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: "! ", attributes: [
+            .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: noticeColor,
+        ])
+        text.append(NSAttributedString(string: notice, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor(white: 0.11, alpha: 1),
+        ]))
+        return text
     }
 
     static func text(for line: AttentionLine, name: String) -> NSAttributedString {
@@ -84,10 +100,9 @@ final class BubbleView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         for (row, frame) in zip(rows, rowFrames) {
             let hitBox = NSRect(x: 0, y: frame.minY - Self.rowSpacing / 2, width: bounds.width, height: frame.height + Self.rowSpacing)
-            if hitBox.contains(point), let id = row.sessionID {
-                onSelect?(id)
-                return
-            }
+            guard hitBox.contains(point) else { continue }
+            if row.isNotice { onNotice?() } else if let id = row.sessionID { onSelect?(id) }
+            return
         }
     }
 }
