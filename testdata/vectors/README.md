@@ -25,7 +25,7 @@ PINCH_UPDATE_VECTORS=1 swift test --filter Vector
 git diff testdata/vectors    # read every changed expectation
 ```
 
-The C# suite then fails until the C# port does the same. Windows-only cases are written by hand.
+The C# suite then fails until the C# port does the same. Windows-only cases (`"platform": "windows"`) are not written by Swift: their expected text was generated in the same format Swift writes (Python's `json.dumps(indent=2, ensure_ascii=False)` plus a final newline); edit them the same way.
 
 ## Files and ops
 
