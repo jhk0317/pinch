@@ -24,7 +24,8 @@ public struct UsageNotice: Equatable, Sendable {
 /// are crossed at once, and "the limit is back" once after a window that hit 100% resets. Saved with
 /// the app's state, so a relaunch doesn't alert the same threshold again.
 public struct UsageMonitor: Codable, Equatable, Sendable {
-    /// A later reset time within this is the same window: Claude Code's value can wobble by seconds.
+    /// A reset time within this of the known one is the same window (Claude Code's value can wobble
+    /// by seconds); further off either way, it is a new window.
     public static let samePeriodTolerance: TimeInterval = 120
     /// "The limit is back" only makes sense soon after it happened (not when Pinch starts days later).
     public static let liftNoticeWindow: TimeInterval = 30 * 60
@@ -50,9 +51,10 @@ public struct UsageMonitor: Codable, Equatable, Sendable {
         for kind in UsageWindowKind.allCases {
             guard let window = reading.window(kind), window.resetsAt > reading.observedAt else { continue }
             var period = self[kind] ?? Period(endsAt: window.resetsAt)
-            if window.resetsAt.timeIntervalSince(period.endsAt) > Self.samePeriodTolerance {
+            if abs(window.resetsAt.timeIntervalSince(period.endsAt)) > Self.samePeriodTolerance {
                 period = Period(endsAt: window.resetsAt)
             }
+            period.endsAt = window.resetsAt
             let thresholds = kind == .session ? sessionThresholds : weeklyThresholds
             if let crossed = thresholds.filter({ window.usedPercentage >= Double($0) }).max(), crossed > (period.notified ?? 0) {
                 period.notified = crossed

@@ -45,6 +45,15 @@ private func crossed(_ kind: UsageWindowKind, _ threshold: Int, _ percent: Int, 
     #expect(monitor.observe(reading(session: 87, sessionReset: 18_060), session: both, weekly: both) == [])
 }
 
+@Test func aMuchEarlierResetIsANewWindowToo() {
+    var monitor = UsageMonitor()
+    _ = monitor.observe(reading(session: 85), session: both, weekly: both)
+    #expect(monitor.observe(reading(session: 100, sessionReset: 5_000), session: both, weekly: both)
+            == [crossed(.session, 100, 100, resets: 5_000)])
+    // ...and its limit comes back at that window's own reset time.
+    #expect(monitor.tick(now: t(5_000), limitBack: true) == [UsageNotice(kind: .session, event: .limitBack, resetsAt: nil)])
+}
+
 @Test func theWeekIsWatchedOnItsOwn() {
     var monitor = UsageMonitor()
     #expect(monitor.observe(reading(session: 10, weekly: 80), session: both, weekly: [80]) == [crossed(.weekly, 80, 80, resets: 600_000)])

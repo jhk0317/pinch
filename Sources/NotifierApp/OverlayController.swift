@@ -464,7 +464,8 @@ final class OverlayController: Presenter {
 
     private func showBubble() {
         guard let model, let geometry else { return }
-        bubble.show(lines: lines, overflow: overflow, notice: notice.map { UsageFormat.notice($0.value, now: Date()) }) {
+        let row = notice.map { (text: UsageFormat.notice($0.value, now: Date()), good: $0.value.event == .limitBack) }
+        bubble.show(lines: lines, overflow: overflow, notice: row) {
             model.displayName(for: $0)
         }
         bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size))

@@ -37,8 +37,8 @@ final class BubbleView: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Sets the rows and resizes itself to fit them. A usage notice goes on top.
-    func show(lines: [AttentionLine], overflow: Int, notice: String? = nil, name: (String) -> String) {
-        rows = notice.map { [Row(sessionID: nil, text: Self.noticeText($0), isNotice: true)] } ?? []
+    func show(lines: [AttentionLine], overflow: Int, notice: (text: String, good: Bool)? = nil, name: (String) -> String) {
+        rows = notice.map { [Row(sessionID: nil, text: Self.noticeText($0.text, good: $0.good), isNotice: true)] } ?? []
         rows += lines.map { Row(sessionID: $0.sessionID, text: Self.text(for: $0, name: name($0.sessionID))) }
         if overflow > 0 {
             rows.append(Row(sessionID: nil, text: NSAttributedString(
@@ -64,9 +64,10 @@ final class BubbleView: NSView {
 
     static let noticeColor = NSColor(srgbRed: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255, alpha: 1)
 
-    static func noticeText(_ notice: String) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: "! ", attributes: [
-            .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: noticeColor,
+    /// "!" in red for a warning, "✓" in green when a limit has reset.
+    static func noticeText(_ notice: String, good: Bool) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: good ? "✓ " : "! ", attributes: [
+            .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: good ? doneColor : noticeColor,
         ])
         text.append(NSAttributedString(string: notice, attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor(white: 0.11, alpha: 1),
