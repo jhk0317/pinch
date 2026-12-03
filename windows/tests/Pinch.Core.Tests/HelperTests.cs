@@ -111,7 +111,8 @@ public sealed class HelperTests : IDisposable
         var clock = Stopwatch.StartNew();
         var output = ShellRunner.Run(command, [], TimeSpan.FromSeconds(1), new Dictionary<string, string>());
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"took {clock.Elapsed}");
-        Assert.Equal("", output);
+        // What it printed before the cap is kept (ping prints as it goes; sleep prints nothing).
+        if (OperatingSystem.IsWindows()) Assert.Contains("127.0.0.1", output); else Assert.Equal("", output);
         Thread.Sleep(300);
         Assert.DoesNotContain(Process.GetProcessesByName(name), p => !before.Contains(p.Id));
     }
