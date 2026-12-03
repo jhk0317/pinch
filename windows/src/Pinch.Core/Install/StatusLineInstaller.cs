@@ -15,6 +15,11 @@ public interface IStatusLineCommand
     bool IsOurs(string command, string marker);
     /// <summary>Any copy of Pinch's line.</summary>
     bool IsPinch(string command);
+    /// <summary>
+    /// The status line this command carries (settings text), or null. Each form reads back what its own
+    /// <see cref="Build"/> wrote: if this fails, uninstalling would drop the user's line for good.
+    /// </summary>
+    string? Carried(string command);
 }
 
 /// <summary>The Mac form (<c>[ -x "…" ] &amp;&amp; "…" statusline &lt;base64&gt; || true</c>), kept for parity with the Mac's vectors.</summary>
@@ -31,6 +36,15 @@ public sealed class MacStatusLineCommand : IStatusLineCommand
 
     public bool IsPinch(string command) =>
         command.Contains(HookInstaller.Marker, StringComparison.Ordinal) && command.Contains($"\" {StatusLineInstaller.Mode}", StringComparison.Ordinal);
+
+    public string? Carried(string command)
+    {
+        var at = command.IndexOf($"\" {StatusLineInstaller.Mode} ", StringComparison.Ordinal);
+        if (at < 0) return null;
+        var rest = command[(at + StatusLineInstaller.Mode.Length + 3)..];
+        var space = rest.IndexOf(' ');
+        return StatusLineInstaller.CarriedText(space < 0 ? rest : rest[..space]);
+    }
 }
 
 /// <summary>Pinch as Claude Code's status line (Mac spec §5.11). Port of <c>StatusLineInstaller.swift</c>.</summary>
@@ -47,7 +61,7 @@ public static class StatusLineInstaller
         {
             if (root["statusLine"] is not JsonObject existing) throw new InstallerException("unexpectedShape:statusLine");
             previous = CommandOf(existing) is { } current && form.IsPinch(current)
-                ? EmbeddedPrevious(current)                 // reinstalling: keep carrying the original
+                ? form.Carried(current)                     // reinstalling: keep carrying the original
                 : OrderedJson.Serialize(existing);
             padding = existing["padding"]?.DeepClone();
         }
@@ -62,7 +76,7 @@ public static class StatusLineInstaller
     {
         var root = HookInstaller.Load(settings);
         if (root["statusLine"] is not JsonObject line || CommandOf(line) is not { } current || !form.IsOurs(current, marker)) return settings;
-        if (EmbeddedPrevious(current) is { } previous && OrderedJson.TryParse(previous) is JsonObject restored)
+        if (form.Carried(current) is { } previous && OrderedJson.TryParse(previous) is JsonObject restored)
         {
             OrderedJson.Set(root, "statusLine", restored.DeepClone());
             return OrderedJson.Serialize(root);
@@ -77,26 +91,17 @@ public static class StatusLineInstaller
     /// <summary>The status line Pinch's (any copy's) line carries, as settings text.</summary>
     public static string? Previous(string settings, IStatusLineCommand form) =>
         OrderedJson.TryParse(settings) is JsonObject root && root["statusLine"] is JsonObject line && CommandOf(line) is { } c && form.IsPinch(c)
-            ? EmbeddedPrevious(c) : null;
+            ? form.Carried(c) : null;
 
     /// <summary>The command of the status line carried in <paramref name="argument"/>; null when garbled or empty.</summary>
     public static string? PreviousCommand(string argument) =>
-        Base64Text(argument) is { } text && OrderedJson.TryParse(text) is JsonObject o && o["command"] is JsonValue v
+        CarriedText(argument) is { } text && OrderedJson.TryParse(text) is JsonObject o && o["command"] is JsonValue v
             && v.TryGetValue(out string? command) && command.Length > 0 ? command : null;
 
     static string? CommandOf(JsonObject line) => line["command"] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
 
-    static string? EmbeddedPrevious(string command)
-    {
-        var at = command.IndexOf($"\" {Mode} ", StringComparison.Ordinal);
-        if (at < 0) return null;
-        var rest = command[(at + Mode.Length + 3)..];
-        var space = rest.IndexOf(' ');
-        return Base64Text(space < 0 ? rest : rest[..space]);
-    }
-
     /// <summary>Strict base64 of UTF-8 text, like Swift's <c>Data(base64Encoded:)</c> + <c>String(data:encoding:.utf8)</c>.</summary>
-    static string? Base64Text(string argument)
+    public static string? CarriedText(string argument)
     {
         if (argument.Length % 4 != 0 || argument.Any(char.IsWhiteSpace)) return null;
         var buffer = new byte[argument.Length];

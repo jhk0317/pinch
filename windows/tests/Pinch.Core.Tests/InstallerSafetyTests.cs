@@ -21,3 +21,35 @@ public class InstallerSafetyTests
         Assert.Null(StatusLineInstaller.Previous(settings, new MacStatusLineCommand()));
     }
 }
+
+/// <summary>A status line form unlike the Mac's must still carry and give back the user's own line (review I3).</summary>
+public class StatusLineFormTests
+{
+    /// <summary>A made-up shape with no quote before "statusline", like a Windows form might be.</summary>
+    sealed class ArrowForm : IStatusLineCommand
+    {
+        public string Build(string helperPath, string? previous) =>
+            $"{helperPath} => {StatusLineInstaller.Mode}" + (previous is null ? "" : " " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(previous)));
+
+        public bool IsOurs(string command, string marker) => command.StartsWith(marker + " => ", StringComparison.Ordinal);
+
+        public bool IsPinch(string command) => command.Contains(" => " + StatusLineInstaller.Mode, StringComparison.Ordinal);
+
+        public string? Carried(string command)
+        {
+            var parts = command.Split(" => " + StatusLineInstaller.Mode + " ");
+            return parts.Length == 2 ? StatusLineInstaller.CarriedText(parts[1]) : null;
+        }
+    }
+
+    [Fact]
+    public void AnotherFormRoundTripsTheUsersStatusLine()
+    {
+        const string helper = "C:/Users/me/AppData/Local/Pinch/bin/notifier-hook.exe";
+        const string theirs = "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"mine.ps1\"\n  }\n}\n";
+        var form = new ArrowForm();
+        var installed = StatusLineInstaller.Install(theirs, helper, form);
+        Assert.Contains("\"command\": \"mine.ps1\"", StatusLineInstaller.Previous(installed, form));
+        Assert.Equal(theirs, StatusLineInstaller.Uninstall(installed, helper, form));
+    }
+}
