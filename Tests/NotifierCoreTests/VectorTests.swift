@@ -244,3 +244,72 @@ private func line(_ any: Any) throws -> AttentionLine {
         }
     }
 }
+
+// MARK: settings.json: hooks and the status line, compared as the exact text written
+
+private func settingsText(_ body: () throws -> Data) -> Any {
+    do {
+        return String(decoding: try body(), as: UTF8.self)
+    } catch let error as InstallerError {
+        switch error {
+        case .invalidJSON: return ["error": "invalidJSON"]
+        case let .unexpectedShape(path): return ["error": "unexpectedShape:\(path)"]
+        }
+    } catch {
+        return ["error": "\(error)"]
+    }
+}
+
+@Test func installVectors() throws {
+    try Vectors.check("install.json", run: installOp)
+}
+
+/// One install op. `settings` is text, null, or another op whose text result feeds in.
+private func installOp(_ input: [String: Any]) throws -> Any? {
+    do {
+        let settings: Data?
+        if let nested = input["settings"] as? [String: Any] {
+            guard let text = try installOp(nested) as? String else { throw VectorError.badInput("nested settings did not give text") }
+            settings = Data(text.utf8)
+        } else {
+            settings = (input["settings"] as? String).map { Data($0.utf8) }
+        }
+        let helper = (input["helper"] as? String).map { URL(fileURLWithPath: $0) }
+        let command = input["command"] as? String ?? helper.map(HookInstaller.command(for:))
+        let marker = input["marker"] as? String ?? helper.map(HookInstaller.marker(for:))
+        switch input["fn"] as? String {
+        case "roundTrip":
+            guard let parsed = try? OrderedJSON.parse(settings ?? Data()) else { return ["error": "invalidJSON"] }
+            return String(decoding: parsed.serialized(), as: UTF8.self)
+        case "installHooks":
+            return settingsText { try HookInstaller.install(into: settings, command: command ?? "") }
+        case "uninstallHooks":
+            return settingsText { try HookInstaller.uninstall(from: settings ?? Data(), marker: marker ?? HookInstaller.marker) }
+        case "hooksInstalled":
+            return HookInstaller.isInstalled(in: settings ?? Data(), command: command ?? "")
+        case "needsUpgrade":
+            guard let helper else { throw VectorError.badInput("helper") }
+            return HookInstaller.needsUpgrade(in: settings ?? Data(), helper: helper)
+        case "hookCommand":
+            return command
+        case "installStatusLine":
+            guard let helper else { throw VectorError.badInput("helper") }
+            return settingsText { try StatusLineInstaller.install(into: settings, helper: helper) }
+        case "uninstallStatusLine":
+            return settingsText { try StatusLineInstaller.uninstall(from: settings ?? Data(), marker: marker ?? "") }
+        case "statusLineInstalled":
+            return StatusLineInstaller.isInstalled(in: settings ?? Data(), marker: marker ?? "")
+        case "previousStatusLine":
+            return StatusLineInstaller.previous(in: settings ?? Data())
+        case "previousCommand":
+            return StatusLineInstaller.previousCommand(argument: input["argument"] as? String ?? "")
+        case "statusLineCommand":
+            guard let helper else { throw VectorError.badInput("helper") }
+            return StatusLineInstaller.command(for: helper, previous: input["previous"] as? String)
+        case "health":
+            return "\(HealthCheck.evaluate(settings: settings, command: command ?? ""))"
+        case let op:
+            throw VectorError.unknownOp(op ?? "nil")
+        }
+    }
+}

@@ -1,0 +1,707 @@
+{
+  "area" : "install",
+  "cases" : [
+    {
+      "expected" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n",
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+      },
+      "name" : "roundTrip: the user's settings come back byte for byte"
+    },
+    {
+      "expected" : "{\n  \"s\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t \\u0001 😀\"\n}\n",
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\"s\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t \\u0001 😀\"}"
+      },
+      "name" : "roundTrip: strings survive escaping"
+    },
+    {
+      "expected" : "{\n  \"k\": \"é😀/\\n\",\n  \"n\": -1.5e3,\n  \"t\": true,\n  \"f\": false,\n  \"z\": null\n}\n",
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\"k\":\"é😀\\/\\n\",\"n\":-1.5e3,\"t\":true,\"f\":false,\"z\":null}"
+      },
+      "name" : "roundTrip: escapes and surrogates"
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{"
+      },
+      "name" : "roundTrip: rejects bad input 0 \"{\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\"a\":1,}"
+      },
+      "name" : "roundTrip: rejects bad input 1 \"{\\\"a\\\":1,}\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{} x"
+      },
+      "name" : "roundTrip: rejects bad input 2 \"{} x\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "{\"a\" 1}"
+      },
+      "name" : "roundTrip: rejects bad input 3 \"{\\\"a\\\" 1}\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "[1 2]"
+      },
+      "name" : "roundTrip: rejects bad input 4 \"[1 2]\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "\"\\x\""
+      },
+      "name" : "roundTrip: rejects bad input 5 \"\\\"\\\\x\\\"\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : "tru"
+      },
+      "name" : "roundTrip: rejects bad input 6 \"tru\""
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "roundTrip",
+        "settings" : ""
+      },
+      "name" : "roundTrip: rejects bad input 7 \"\""
+    },
+    {
+      "expected" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      },\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+      },
+      "name" : "installHooks: keeps the user's hooks"
+    },
+    {
+      "expected" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      },\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+        }
+      },
+      "name" : "installHooks: is idempotent"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/old/place/bin/notifier-hook",
+          "settings" : null
+        }
+      },
+      "name" : "installHooks: replaces an older helper path"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\",\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : null
+      },
+      "name" : "installHooks: into a missing file"
+    },
+    {
+      "expected" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+        }
+      },
+      "name" : "uninstallHooks: restores the user's file"
+    },
+    {
+      "expected" : "{}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : null
+        }
+      },
+      "name" : "uninstallHooks: drops the empty containers it emptied"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"PreCompact\": []\n  },\n  \"permissions\": {}\n}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\n  \"hooks\": {\n    \"PreCompact\": []\n  },\n  \"permissions\": {}\n}\n"
+        }
+      },
+      "name" : "uninstallHooks: keeps the user's own empty containers"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "hooksInstalled",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+      },
+      "name" : "hooksInstalled: not in the user's file"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "fn" : "hooksInstalled",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+        }
+      },
+      "name" : "hooksInstalled: after install"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "hooksInstalled",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "uninstallHooks",
+          "settings" : {
+            "fn" : "installHooks",
+            "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+            "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+          }
+        }
+      },
+      "name" : "hooksInstalled: after uninstall"
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"hooks\": {\n    \"Stop\": [\n"
+      },
+      "name" : "installHooks: a broken file"
+    },
+    {
+      "expected" : {
+        "error" : "unexpectedShape:hooks"
+      },
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"hooks\": []}"
+      },
+      "name" : "installHooks: hooks is not an object"
+    },
+    {
+      "expected" : {
+        "error" : "unexpectedShape:hooks.Stop"
+      },
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"hooks\": {\"Stop\": {}}}"
+      },
+      "name" : "installHooks: an event is not a list"
+    },
+    {
+      "expected" : {
+        "error" : "unexpectedShape:root"
+      },
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "[]"
+      },
+      "name" : "installHooks: the root is not an object"
+    },
+    {
+      "expected" : "[ -x \"/tmp/a b/bin/notifier-hook\" ] && \"/tmp/a b/bin/notifier-hook\" || true",
+      "input" : {
+        "fn" : "hookCommand",
+        "helper" : "/tmp/a b/bin/notifier-hook"
+      },
+      "name" : "hookCommand: a path with a space"
+    },
+    {
+      "expected" : "[ -x \"/tmp/\\$x\\`y\\\"z/bin/notifier-hook\" ] && \"/tmp/\\$x\\`y\\\"z/bin/notifier-hook\" || true",
+      "input" : {
+        "fn" : "hookCommand",
+        "helper" : "/tmp/$x`y\"z/bin/notifier-hook"
+      },
+      "name" : "hookCommand: shell characters are escaped"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "fn" : "needsUpgrade",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "command" : "\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\"",
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : null
+        }
+      },
+      "name" : "needsUpgrade: the bare quoted path of early builds"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "needsUpgrade",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : null
+        }
+      },
+      "name" : "needsUpgrade: the current form"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "needsUpgrade",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"env\": {\n    \"SOME_VAR\": \"x\"\n  },\n  \"attribution\": {\n    \"commit\": \"x\"\n  },\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"/Users/me/.claude/skills/gstack/hosts/claude/hooks/timeline-stop-hook\",\n            \"timeout\": 5\n          }\n        ]\n      }\n    ]\n  },\n  \"enabledPlugins\": {\n    \"x@y\": true\n  },\n  \"extraKnownMarketplaces\": {},\n  \"effortLevel\": \"high\",\n  \"skipDangerousModePermissionPrompt\": true,\n  \"switchModelsOnFlag\": false,\n  \"agentPushNotifEnabled\": true,\n  \"modelSettings\": {\n    \"ratio\": 1.50,\n    \"list\": [],\n    \"nothing\": null,\n    \"text\": \"한글 \\\"quote\\\" \\\\ / é \\n tab\\t\"\n  }\n}\n"
+      },
+      "name" : "needsUpgrade: the user's file"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "needsUpgrade",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"hooks\": {\n    \"Stop\": [\n"
+      },
+      "name" : "needsUpgrade: a broken file"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/tmp/dev root/bin/notifier-hook\\\" ] && \\\"/tmp/dev root/bin/notifier-hook\\\" || true\"\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" || true\"\n          }\n        ]\n      },\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"[ -x \\\"/tmp/dev root/bin/notifier-hook\\\" ] && \\\"/tmp/dev root/bin/notifier-hook\\\" || true\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "name" : "uninstallHooks: leaves another copy's hooks"
+    },
+    {
+      "expected" : "notInstalled",
+      "input" : {
+        "fn" : "health",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : null
+      },
+      "name" : "health: no settings file"
+    },
+    {
+      "expected" : "ok",
+      "input" : {
+        "fn" : "health",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : null
+        }
+      },
+      "name" : "health: installed"
+    },
+    {
+      "expected" : "notInstalled",
+      "input" : {
+        "fn" : "health",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"hooks\":{}}"
+      },
+      "name" : "health: hooks removed"
+    },
+    {
+      "expected" : "disabled",
+      "input" : {
+        "fn" : "health",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"disableAllHooks\": true}"
+        }
+      },
+      "name" : "health: all hooks disabled"
+    },
+    {
+      "expected" : "unreadable",
+      "input" : {
+        "fn" : "health",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{ nope"
+      },
+      "name" : "health: unreadable"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"hooks\": {},\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" statusline || true\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"model\": \"opus\", \"hooks\": {}}"
+      },
+      "name" : "installStatusLine: adds ours and keeps the rest"
+    },
+    {
+      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" statusline || true\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : null
+      },
+      "name" : "installStatusLine: into a missing file"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "fn" : "statusLineInstalled",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"hooks\": {}}"
+        }
+      },
+      "name" : "statusLineInstalled: after install"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "previousStatusLine",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"hooks\": {}}"
+        }
+      },
+      "name" : "previousStatusLine: none of theirs"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo= || true\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+      },
+      "name" : "installStatusLine: over someone else's carries it in the command"
+    },
+    {
+      "expected" : "{\n  \"type\": \"command\",\n  \"command\": \"~/.claude/statusline.sh\",\n  \"padding\": 2\n}\n",
+      "input" : {
+        "fn" : "previousStatusLine",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "previousStatusLine: theirs, carried"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"[ -x \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" ] && \\\"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\\\" statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo= || true\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "installStatusLine: again over ours keeps carrying the original"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.claude/statusline.sh\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "uninstallStatusLine: restores theirs"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\"\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\"}"
+        }
+      },
+      "name" : "uninstallStatusLine: removes ours"
+    },
+    {
+      "expected" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+      },
+      "name" : "uninstallStatusLine: leaves someone else's alone"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "statusLineInstalled",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+      },
+      "name" : "statusLineInstalled: someone else's"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"[ -x \\\"/tmp/dev/bin/notifier-hook\\\" ] && \\\"/tmp/dev/bin/notifier-hook\\\" statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo= || true\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "/tmp/dev/bin/notifier-hook",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "uninstallStatusLine: leaves another copy's Pinch line"
+    },
+    {
+      "expected" : {
+        "error" : "invalidJSON"
+      },
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "settings" : "{ nope"
+      },
+      "name" : "installStatusLine: a broken file is not touched"
+    },
+    {
+      "expected" : "~/.claude/statusline.sh",
+      "input" : {
+        "argument" : "ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQ==",
+        "fn" : "previousCommand"
+      },
+      "name" : "previousCommand: from the carried argument"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "argument" : "%%%",
+        "fn" : "previousCommand"
+      },
+      "name" : "previousCommand: a garbled argument"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "argument" : "bm90IGpzb24=",
+        "fn" : "previousCommand"
+      },
+      "name" : "previousCommand: not json"
+    },
+    {
+      "expected" : "[ -x \"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\" ] && \"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\" statusline || true",
+      "input" : {
+        "fn" : "statusLineCommand",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook"
+      },
+      "name" : "statusLineCommand: alone"
+    },
+    {
+      "expected" : "[ -x \"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\" ] && \"/Users/me/Library/Application Support/Pinch/bin/notifier-hook\" statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogImdpdC1zdGF0dXMuc2giCn0K || true",
+      "input" : {
+        "fn" : "statusLineCommand",
+        "helper" : "/Users/me/Library/Application Support/Pinch/bin/notifier-hook",
+        "previous" : "{\n  \"type\": \"command\",\n  \"command\": \"git-status.sh\"\n}\n"
+      },
+      "name" : "statusLineCommand: carrying a previous line"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : null
+      },
+      "name" : "windows installHooks: into a missing file (exec form)"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      },\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n"
+      },
+      "name" : "windows installHooks: keeps the user's hooks"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      },\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n"
+        }
+      },
+      "name" : "windows installHooks: is idempotent"
+    },
+    {
+      "expected" : "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"UserPromptSubmit\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PostToolUseFailure\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"PermissionRequest\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Notification\": [\n      {\n        \"matcher\": \"*\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ],\n    \"SessionEnd\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe\",\n            \"args\": [],\n            \"async\": true,\n            \"timeout\": 10\n          }\n        ]\n      }\n    ]\n  }\n}\n",
+      "input" : {
+        "fn" : "installHooks",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "D:/old/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : null
+        }
+      },
+      "name" : "windows installHooks: replaces an older helper path"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n"
+        }
+      },
+      "name" : "windows uninstallHooks: restores the user's file"
+    },
+    {
+      "expected" : "{}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : null
+        }
+      },
+      "name" : "windows uninstallHooks: drops the empty containers it emptied"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "fn" : "hooksInstalled",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n"
+        }
+      },
+      "name" : "windows hooksInstalled: after install"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "fn" : "hooksInstalled",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : "{\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"C:/tools/other.exe\",\n            \"args\": []\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\": {}\n}\n"
+      },
+      "name" : "windows hooksInstalled: not in the user's file"
+    },
+    {
+      "expected" : "ok",
+      "input" : {
+        "fn" : "health",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installHooks",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : null
+        }
+      },
+      "name" : "windows health: installed"
+    },
+    {
+      "expected" : "{}\n",
+      "input" : {
+        "fn" : "uninstallHooks",
+        "platform" : "windows",
+        "settings" : "{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"PINCH_WSL_PID=$PPID /mnt/c/Users/me/AppData/Local/Pinch/bin/notifier-hook.exe\"\n          }\n        ]\n      }\n    ]\n  }\n}\n"
+      },
+      "name" : "windows uninstallHooks: also removes a WSL-style path"
+    }
+  ]
+}

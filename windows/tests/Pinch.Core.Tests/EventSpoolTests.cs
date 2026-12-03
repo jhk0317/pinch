@@ -76,3 +76,41 @@ public class AppPathsTests
         Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Pinch"),
             AppPaths.Default(new Dictionary<string, string>()).Root);
 }
+
+public sealed class RemoveOwnedItemsTests : IDisposable
+{
+    readonly string root = Path.Combine(Directory.CreateTempSubdirectory("pinch-root-").FullName, "Pinch");
+
+    public void Dispose() => Directory.Delete(Path.GetDirectoryName(root)!, recursive: true);
+
+    AppPaths Populated()
+    {
+        var p = new AppPaths(root);
+        Directory.CreateDirectory(p.Bin);
+        Directory.CreateDirectory(p.Events);
+        foreach (var f in new[] { p.HelperExecutable, p.StateFile, p.LockFile, p.UsageFile, p.StatusLineConfig, Path.Combine(p.Events, "x.json") })
+            File.WriteAllText(f, "x");
+        return p;
+    }
+
+    [Fact]
+    public void RemovingDataDeletesWhatPinchWroteAndTheEmptyFolder()
+    {
+        Populated().RemoveOwnedItems();
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
+    public void RemovingDataNeverTouchesFilesPinchDidNotWrite()
+    {
+        var p = Populated();
+        var mine = Path.Combine(root, "notes.txt");
+        File.WriteAllText(mine, "keep");
+        p.RemoveOwnedItems();
+        Assert.True(File.Exists(mine));
+        Assert.Equal(["notes.txt"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void RemovingDataThatIsAlreadyGoneIsFine() => new AppPaths(root).RemoveOwnedItems();
+}
