@@ -42,6 +42,8 @@ final class AppModel {
 
     private var statusItem: StatusItemController?
     private(set) var overlay: OverlayController?
+    /// Created in `start()`, so a second copy that quits right away never checks for updates.
+    private(set) var updater: Updater?
     private let windows = WindowPresenter()
     private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, health: health, app: self)
     let health = HealthMonitor()
@@ -95,6 +97,8 @@ final class AppModel {
         }
         hotKey.onPress = { [weak self] in self?.jumpToNewest() }
         applyHotKey()
+        updater = Updater.makeIfConfigured()
+        updater?.onCycleFinished = { [weak self] in self?.settingsModel.refreshUpdateState() }
         do { try hooks.refreshHelper() } catch {
             debugLog.error("could not install the hook helper: \(error.localizedDescription, privacy: .public)")
         }
@@ -111,7 +115,9 @@ final class AppModel {
             openSettings(tab: Int(open.dropFirst("settings:".count)))
         }
 
-        drain(quiet: true)   // catch up on events from while the app was not running, without a jump storm
+        // Catch up on events from while the app was not running without a jump storm, unless it was
+        // only relaunching for an update: those few seconds' events alert as usual.
+        drain(quiet: !Updater.takeRelaunchMark())
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -165,6 +171,8 @@ final class AppModel {
             preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
         }
         present(commands)
+        updater?.installIfQuiet(userIdleSeconds: focus.userIdleSeconds, hasPendingWork: attention.hasPendingWork,
+                                blocked: isUninstalling, now: now)
     }
 
     /// Esc and permission denials send no hook event; the transcript shows them (docs/verification.md).
@@ -235,6 +243,7 @@ final class AppModel {
 
     func openSettings(tab: Int? = nil) {
         settingsModel.hooksInstalled = settingsModel.hooks.isInstalled
+        settingsModel.refreshUpdateState()
         windows.showController("settings", title: L10n.t("settings.title")) { SettingsTabController(model: settingsModel) }
         if let tab, let tabs = windows.controller("settings") as? SettingsTabController, tabs.tabViewItems.indices.contains(tab) {
             tabs.selectedTabViewItemIndex = tab
@@ -268,7 +277,12 @@ final class AppModel {
             disableLoginItem: { try LoginItem.disable() },
             resetAutomation: { try Self.resetAutomation(bundleID: bundleID) },
             deletePreferences: { UserDefaults.standard.removePersistentDomain(forName: bundleID) },
-            deleteData: { try paths.removeOwnedItems() },
+            deleteData: {
+                try paths.removeOwnedItems()
+                // Sparkle's downloads live in the app's own caches folder.
+                let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+                if !bundleID.isEmpty { try? FileManager.default.removeItem(at: caches.appendingPathComponent(bundleID, isDirectory: true)) }
+            },
             moveAppToTrash: { try FileManager.default.trashItem(at: Bundle.main.bundleURL, resultingItemURL: nil) })
         let report = Uninstaller.run(settingsFiles: files, steps: steps, describe: HookSetup.message(for:))
         let result = NSAlert()

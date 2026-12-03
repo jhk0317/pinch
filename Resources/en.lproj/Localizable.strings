@@ -102,6 +102,15 @@
 "settings.about" = "About";
 "settings.version" = "Version %@";
 "settings.support" = "☕ Buy me a coffee";
+"settings.updates" = "Updates";
+"settings.updates.check" = "Check for updates automatically";
+"settings.updates.install" = "Download and install updates automatically";
+"settings.updates.installNote" = "%@ installs an update while you're away, or the next time it quits.";
+"settings.updates.checkNow" = "Check Now";
+"settings.updates.lastChecked" = "Last checked %@";
+"menu.restartToUpdate" = "Restart to Update to %@ %@";
+"menu.checkForUpdates" = "Check for Updates…";
+"menu.updateAvailable" = "Update available: %@ %@…";
 
 /* Health, onboarding signal, settings file */
 "alert.alreadyRunning" = "%@ is already running.";

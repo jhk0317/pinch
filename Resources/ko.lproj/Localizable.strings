@@ -102,6 +102,15 @@
 "settings.about" = "정보";
 "settings.version" = "버전 %@";
 "settings.support" = "☕ 커피 한 잔 사 주기";
+"settings.updates" = "업데이트";
+"settings.updates.check" = "자동으로 업데이트 확인";
+"settings.updates.install" = "업데이트를 자동으로 내려받아 설치";
+"settings.updates.installNote" = "자리를 비웠을 때나 다음에 %@를 종료할 때 업데이트를 설치해요.";
+"settings.updates.checkNow" = "지금 확인";
+"settings.updates.lastChecked" = "마지막 확인: %@";
+"menu.restartToUpdate" = "다시 시작해서 %@ %@로 업데이트";
+"menu.checkForUpdates" = "업데이트 확인…";
+"menu.updateAvailable" = "업데이트 있음: %@ %@…";
 
 /* Health, onboarding signal, settings file */
 "alert.alreadyRunning" = "%@가 이미 실행 중이에요.";

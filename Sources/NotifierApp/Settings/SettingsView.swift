@@ -113,6 +113,34 @@ final class SettingsViewModel {
 
     static let supportURL = URL(string: "https://buymeacoffee.com/jhk0317")!
 
+    // MARK: updates (spec §5.10). Sparkle keeps these in its own defaults; they are copied here when
+    // Settings opens because its update alert can change them too.
+
+    var checksForUpdates = false
+    var installsUpdates = false
+    var lastUpdateCheck: Date?
+
+    func refreshUpdateState() {
+        guard let updater = app?.updater?.updater else { return }
+        checksForUpdates = updater.automaticallyChecksForUpdates
+        installsUpdates = updater.automaticallyDownloadsUpdates
+        lastUpdateCheck = updater.lastUpdateCheckDate
+    }
+
+    func setChecksForUpdates(_ on: Bool) {
+        app?.updater?.updater.automaticallyChecksForUpdates = on
+        refreshUpdateState()
+    }
+
+    func setInstallsUpdates(_ on: Bool) {
+        app?.updater?.updater.automaticallyDownloadsUpdates = on
+        refreshUpdateState()
+    }
+
+    func checkForUpdates() {
+        app?.updater?.checkForUpdates()
+    }
+
     func openSkinFolder() {
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Skins/clawd") else { return }
         NSWorkspace.shared.activateFileViewerSelecting([folder])
@@ -298,7 +326,7 @@ struct SoundSettings: View {
     }
 }
 
-/// Version, support link, and the test and skin tools.
+/// Version, updates, support link, and the test and skin tools.
 struct AboutSettings: View {
     @Bindable var model: SettingsViewModel
 
@@ -309,10 +337,31 @@ struct AboutSettings: View {
                     .foregroundStyle(.secondary)
                 Button(L10n.t("settings.support")) { NSWorkspace.shared.open(SettingsViewModel.supportURL) }
             }
+            if model.app?.updater != nil { updates }
             Section(L10n.t("settings.advanced")) {
                 Button(L10n.t("settings.test")) { model.testAlert() }
                 Button(L10n.t("settings.skin")) { model.openSkinFolder() }
                 Button(L10n.t("settings.uninstall")) { model.app?.confirmUninstall() }
+            }
+        }
+    }
+
+    private var updates: some View {
+        Section(L10n.t("settings.updates")) {
+            Toggle(L10n.t("settings.updates.check"), isOn: Binding(get: { model.checksForUpdates }, set: { model.setChecksForUpdates($0) }))
+            Toggle(L10n.t("settings.updates.install"), isOn: Binding(get: { model.installsUpdates }, set: { model.setInstallsUpdates($0) }))
+                .disabled(!model.checksForUpdates)
+            if model.installsUpdates && model.checksForUpdates {
+                Text(L10n.f("settings.updates.installNote", model.app?.appName ?? "Pinch"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button(L10n.t("settings.updates.checkNow")) { model.checkForUpdates() }
+                if let checked = model.lastUpdateCheck {
+                    Text(L10n.f("settings.updates.lastChecked", checked.formatted(.relative(presentation: .named))))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

@@ -55,6 +55,13 @@ lose time to a session that finished ten minutes ago.
 
 Requires macOS 14 or later (Apple silicon or Intel) and Claude Code.
 
+Pinch keeps itself up to date (from 0.2.0 on). Once a day it asks GitHub whether there is a newer
+release; that request carries only the Pinch and Sparkle versions and your preferred languages (the
+browser-style `Accept-Language` header). A new version is downloaded and checked against Pinch's
+signing keys. It installs while you are away and Clawd has nothing to show you (after a day of
+waiting, whenever you have been away for half an hour), when you choose **Restart to Update** in
+the menu, or when Pinch quits. Turn it off, or check by hand, in **Settings → About**.
+
 ## Uninstall
 
 Choose **Uninstall Pinch…** from the menu-bar menu (also in Settings → About). After you confirm,
@@ -85,7 +92,8 @@ scripts/bundle.sh          # builds and ad-hoc signs build/Pinch.app
 open build/Pinch.app       # or copy it to /Applications first
 ```
 
-On first run Pinch asks before touching anything. See the next section.
+On first run Pinch asks before touching anything. See the next section. A copy you build yourself
+doesn't update itself; only the signed releases do.
 
 ## How it hooks into Claude Code
 
@@ -137,8 +145,9 @@ log show --predicate 'subsystem == "notifier"' --info --last 5m
 
 ## Releasing
 
-See [docs/RELEASING.md](docs/RELEASING.md). CI runs the tests on every push. Pushing a `v*` tag
-builds, signs and notarizes a DMG and attaches it to a draft release.
+See [docs/RELEASING.md](docs/RELEASING.md). CI runs the tests on every push. Bumping `VERSION` in
+`Config/app.env` on `master` builds, signs and notarizes a DMG, publishes it as a release, and
+updates the feed installed copies check.
 
 ## Support
 

@@ -11,6 +11,11 @@ final class MenuBuilder: NSObject {
         guard let model else { return }
         let now = Date()
         model.checkHealth()
+        if let version = model.updater?.readyVersion {
+            menu.addItem(action(L10n.f("menu.restartToUpdate", model.appName, version), #selector(restartToUpdate)))
+        } else if let update = model.updater?.waitingUpdate {
+            menu.addItem(action(L10n.f("menu.updateAvailable", model.appName, update.displayVersionString), #selector(checkForUpdates)))
+        }
         menu.addItem(healthItem(model, now: now))
         if model.attention.badgeCount > 0 {
             let shortcut = model.preferences.hotKey.label
@@ -44,6 +49,7 @@ final class MenuBuilder: NSObject {
         let settings = NSMenuItem(title: L10n.t("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
+        if model.updater != nil { menu.addItem(action(L10n.t("menu.checkForUpdates"), #selector(checkForUpdates))) }
         menu.addItem(action(L10n.f("menu.uninstall", model.appName), #selector(uninstall)))
         let quit = NSMenuItem(title: L10n.t("menu.quit"), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
@@ -163,6 +169,8 @@ final class MenuBuilder: NSObject {
     @objc private func dismissAll() { model?.acknowledgeAll() }
     @objc private func jumpNewest() { model?.jumpToNewest() }
     @objc private func openSettings() { model?.openSettings() }
+    @objc private func checkForUpdates() { model?.updater?.checkForUpdates() }
+    @objc private func restartToUpdate() { model?.updater?.installNowFromMenu() }
     @objc private func uninstall() { model?.confirmUninstall() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

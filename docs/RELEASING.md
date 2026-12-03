@@ -5,13 +5,19 @@ Releases are cut by bumping the version. When `VERSION` in `Config/app.env` chan
 
 1. checks that `vVERSION` has no release yet (otherwise it stops there)
 2. runs the tests
-3. builds a universal app (Apple silicon + Intel) and signs it with your Developer ID
+3. builds a universal app (Apple silicon + Intel), signs it with your Developer ID and launches it
+   once (`scripts/smoke-launch.sh`), because notarization would pass an app that can't load Sparkle
 4. notarizes and staples the app, so it opens offline once it is out of the DMG
 5. wraps it in the DMG, then notarizes and staples the DMG
-6. publishes GitHub release `vVERSION` with the DMG and its SHA-256
+6. signs the DMG with the update key and writes `appcast.xml` (`scripts/appcast.sh`)
+7. publishes GitHub release `vVERSION` with the DMG, its SHA-256 and `appcast.xml`
 
-CI (`ci.yml`) runs on every push and pull request. It runs the tests and keeps an unsigned DMG
-as a build artifact for 14 days.
+Installed copies read `releases/latest/download/appcast.xml` once a day, so a release reaches them on
+its own (spec §5.10). While a downloaded update waits for a quiet moment to install, a copy checks
+for nothing newer. The feed only works while the repository is public.
+
+CI (`ci.yml`) runs on every push and pull request. It runs the tests, launches the app once, and
+keeps an unsigned DMG as a build artifact for 14 days.
 
 The actions both workflows use are pinned to commits, because the release job can read the signing
 secrets. To update one, look up the new tag's commit with
@@ -40,7 +46,30 @@ Only the team's Account Holder can create this certificate.
 4. Note the **Key ID** and the **Issuer ID** shown on that page.
 5. Copy the key as base64: `base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy`.
 
-### 3. Repository secrets
+### 3. Update signing key (Sparkle)
+
+Every update is signed with an EdDSA key, and installed copies only accept updates signed by the key
+whose public half is `SPARKLE_PUBLIC_KEY` in `Config/app.env`. It was made once with Sparkle's
+`generate_keys` (in `.build/artifacts/sparkle/Sparkle/bin` after `swift build`), which keeps the
+private key in your login keychain and can export it:
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -p                     # prints the public key
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle-private-key.txt  # exports the private key
+pbcopy < sparkle-private-key.txt
+```
+
+Paste it into the secret, then copy something else so the key doesn't stay on the clipboard (or
+sync to your other devices). Keep a copy of the exported file in your password manager, then delete
+it.
+
+If the key is lost, installed copies can still be moved to a new one by a release signed with the
+same Developer ID and the new key (Sparkle calls this key rotation; never change the key and the
+certificate at once). It is slow: Pinch requires a signed feed, so installed copies ignore a feed
+signed with the new key until it has failed validation for 20 days, and that update shows no release
+notes.
+
+### 4. Repository secrets
 
 In GitHub, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
 
@@ -51,12 +80,14 @@ In GitHub, go to **Settings → Secrets and variables → Actions → New reposi
 | `NOTARY_KEY_P8_BASE64` | base64 of `AuthKey_….p8` |
 | `NOTARY_KEY_ID` | the Key ID |
 | `NOTARY_ISSUER_ID` | the Issuer ID |
+| `SPARKLE_PRIVATE_KEY` | the exported update key (one line of base64) |
 
 Never commit these files and never paste them anywhere else, including chats. Delete the local
-`.p12` and `.p8` copies once they are stored safely, for example in your password manager. If one
-leaks, revoke the certificate in the Apple Developer site and the key in App Store Connect.
+`.p12`, `.p8` and update key copies once they are stored safely, for example in your password
+manager. If one leaks, revoke the certificate in the Apple Developer site and the key in App Store
+Connect; for the update key, release a version signed with a new one (key rotation, above).
 
-Once the repository is public, move the five secrets into an environment (**Settings →
+Once the repository is public, move the six secrets into an environment (**Settings →
 Environments → New environment**, name it `release`, add yourself as a required reviewer and allow
 only `master`), then add `environment: release` to the `release` job. Every release then waits for
 your approval before it can read them. Private repositories need a paid GitHub plan for this.
@@ -77,9 +108,38 @@ export NOTARY_KEY_PATH=~/keys/AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER_I
 scripts/notarize.sh build/Pinch.app             # notarize and staple the app first
 SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" scripts/make-dmg.sh
 scripts/notarize.sh build/Pinch-0.1.0.dmg
+SPARKLE_PRIVATE_KEY="$(cat sparkle-private-key.txt)" scripts/appcast.sh   # build/appcast.xml
 ```
+
+## Testing an update locally
+
+Only a signed build with the release bundle id reads the real feed; dev copies (another bundle id)
+and ad-hoc builds have no updater, so they never replace themselves with a release. To try the whole
+update path, build an older and a newer copy that read a local feed signed with a throwaway key (add
+`SIGN_IDENTITY` to all three build commands to test with a Team ID and the hardened runtime, as
+releases run):
+
+```sh
+read PRIV PUB < <(swift tools/sparkle/key.swift new)
+TEST=(BUNDLE_ID_OVERRIDE=io.github.jhk0317.pinch.updtest FEED_URL_OVERRIDE=http://127.0.0.1:8765/appcast.xml SPARKLE_PUBLIC_KEY_OVERRIDE=$PUB ARCHS=arm64)
+env "${TEST[@]}" OUT_DIR=/tmp/upd/old VERSION_OVERRIDE=0.0.1 scripts/bundle.sh
+env "${TEST[@]}" OUT_DIR=/tmp/upd/new scripts/bundle.sh && OUT_DIR=/tmp/upd/new scripts/make-dmg.sh
+OUT_DIR=/tmp/upd/new DOWNLOAD_URL_PREFIX=http://127.0.0.1:8765/ SPARKLE_PUBLIC_KEY_OVERRIDE=$PUB SPARKLE_PRIVATE_KEY=$PRIV scripts/appcast.sh
+(cd /tmp/upd/new && python3 -m http.server 8765 --bind 127.0.0.1) &
+open -n /tmp/upd/old/Pinch.app --env NOTIFIER_ROOT=/tmp/upd/root --env NOTIFIER_CLAUDE_SETTINGS=/tmp/upd/settings.json
+```
+
+The old copy downloads the update right after launch (`log show --predicate 'subsystem == "notifier"'
+--info` says it is ready), offers **Restart to Update** in its menu, and installs it when it quits.
+Restarting (from the menu, or on its own while you are away) relaunches it without the `NOTIFIER_*`
+variables, so it then uses the data folder named after its `CFBundleName`. Before testing a restart,
+rename both copies (`PlistBuddy -c "Set :CFBundleName PinchUpdTest"`, then sign the app again) so
+that folder isn't the real Pinch's, and remove `~/Library/Application Support/PinchUpdTest` afterwards.
 
 ## Never change
 
 `BUNDLE_ID` (`io.github.jhk0317.pinch`) must stay the same, and so must the signing team.
 Changing either makes macOS forget the user's settings and Automation permission.
+
+`SPARKLE_PUBLIC_KEY` and `FEED_URL` must stay the same too: installed copies only look at that feed
+and only trust that key. Change the key only by key rotation (above).
