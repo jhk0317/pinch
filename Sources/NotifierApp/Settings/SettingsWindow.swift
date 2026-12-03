@@ -3,12 +3,13 @@ import SwiftUI
 
 /// The settings window's tabs, in toolbar order.
 enum SettingsTab: CaseIterable {
-    case general, alerts, sound, about
+    case general, alerts, usage, sound, about
 
     var titleKey: String {
         switch self {
         case .general: "settings.general"
         case .alerts: "settings.alerts"
+        case .usage: "settings.usage"
         case .sound: "settings.sound"
         case .about: "settings.about"
         }
@@ -18,6 +19,7 @@ enum SettingsTab: CaseIterable {
         switch self {
         case .general: "gearshape"
         case .alerts: "bell.badge"
+        case .usage: "gauge.with.dots.needle.50percent"
         case .sound: "speaker.wave.2"
         case .about: "info.circle"
         }
@@ -35,6 +37,7 @@ final class SettingsTabController: NSTabViewController {
             let pane: NSViewController = switch tab {
             case .general: NSHostingController(rootView: GeneralSettings(model: model))
             case .alerts: NSHostingController(rootView: AlertSettings(model: model))
+            case .usage: NSHostingController(rootView: UsageSettings(model: model))
             case .sound: NSHostingController(rootView: SoundSettings(model: model))
             case .about: NSHostingController(rootView: AboutSettings(model: model))
             }

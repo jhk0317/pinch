@@ -113,6 +113,25 @@ final class SettingsViewModel {
 
     static let supportURL = URL(string: "https://buymeacoffee.com/jhk0317")!
 
+    // MARK: usage (spec §5.11)
+
+    var usageInstalled = false
+    var usageMessage: String?
+
+    func refreshUsageState() {
+        usageInstalled = app?.usageInstalled ?? false
+    }
+
+    /// Turns Pinch's status line on or off; a failure is shown under the toggle.
+    func setUsage(_ on: Bool) {
+        usageMessage = on ? app?.turnOnUsage() : app?.turnOffUsage()
+        refreshUsageState()
+    }
+
+    var statusLineFile: String {
+        (hooks.settingsURL.path as NSString).abbreviatingWithTildeInPath
+    }
+
     // MARK: updates (spec §5.10). Sparkle keeps these in its own defaults; they are copied here when
     // Settings opens because its update alert can change them too.
 

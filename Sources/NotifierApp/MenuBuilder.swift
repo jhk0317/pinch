@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import NotifierCore
 
 /// Builds the status-item menu (spec §5.5, macOS menu style): sessions needing attention first,
@@ -15,6 +16,11 @@ final class MenuBuilder: NSObject {
             menu.addItem(action(L10n.f("menu.restartToUpdate", model.appName, version), #selector(restartToUpdate)))
         } else if let update = model.updater?.waitingUpdate {
             menu.addItem(action(L10n.f("menu.updateAvailable", model.appName, update.displayVersionString), #selector(checkForUpdates)))
+        }
+        let usage = usageItems(model, now: now)
+        if !usage.isEmpty {
+            usage.forEach(menu.addItem)
+            menu.addItem(.separator())
         }
         menu.addItem(healthItem(model, now: now))
         if model.attention.badgeCount > 0 {
@@ -99,6 +105,28 @@ final class MenuBuilder: NSObject {
         KnownApp.label(for: origin)
     }
 
+    // MARK: usage (spec §5.11)
+
+    /// Bars for the session and the week with "Usage details on claude.ai…"; before the first reading
+    /// a note; while off, the offer to turn it on (until "Not Now").
+    private func usageItems(_ model: AppModel, now: Date) -> [NSMenuItem] {
+        guard model.usageInstalled else {
+            return model.preferences.usageOfferDismissed ? [] : [action(L10n.t("menu.usageTurnOn"), #selector(turnOnUsage))]
+        }
+        guard let reading = model.usage else {
+            let waiting = NSMenuItem(title: L10n.t("menu.usageWaiting"), action: nil, keyEquivalent: "")
+            waiting.isEnabled = false
+            return [waiting, action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+        }
+        let view = NSHostingView(rootView: UsageMenuView(
+            reading: reading, sessionThresholds: model.preferences.sessionThresholds,
+            weeklyThresholds: model.preferences.weeklyThresholds, now: now))
+        view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
+        let bars = NSMenuItem()
+        bars.view = view
+        return [bars, action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+    }
+
     // MARK: health
 
     private func healthItem(_ model: AppModel, now: Date) -> NSMenuItem {
@@ -171,6 +199,8 @@ final class MenuBuilder: NSObject {
     @objc private func openSettings() { model?.openSettings() }
     @objc private func checkForUpdates() { model?.updater?.checkForUpdates() }
     @objc private func restartToUpdate() { model?.updater?.installNowFromMenu() }
+    @objc private func turnOnUsage() { model?.offerUsage() }
+    @objc private func openUsagePage() { model?.openUsagePage() }
     @objc private func uninstall() { model?.confirmUninstall() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

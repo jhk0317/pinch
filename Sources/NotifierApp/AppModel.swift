@@ -258,6 +258,7 @@ final class AppModel {
     func openSettings(tab: Int? = nil) {
         settingsModel.hooksInstalled = settingsModel.hooks.isInstalled
         settingsModel.refreshUpdateState()
+        settingsModel.refreshUsageState()
         windows.showController("settings", title: L10n.t("settings.title")) { SettingsTabController(model: settingsModel) }
         if let tab, let tabs = windows.controller("settings") as? SettingsTabController, tabs.tabViewItems.indices.contains(tab) {
             tabs.selectedTabViewItemIndex = tab

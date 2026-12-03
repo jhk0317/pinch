@@ -11,6 +11,8 @@ struct OnboardingView: View {
     @State private var installed = false
     @State private var waitingSince = Date()
     @State private var openAtLogin = true
+    /// Also add Pinch's status line, for usage (spec §5.11).
+    @State private var alsoUsage = true
 
     static let signalHintAfter: TimeInterval = 120
 
@@ -49,6 +51,10 @@ struct OnboardingView: View {
                 Text(message).font(.caption).foregroundStyle(installed ? Color.secondary : Color.red).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if !installed {
+                Toggle(L10n.t("onboarding.usage"), isOn: $alsoUsage)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if installed { selfTestLine }
             HStack {
                 Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }.disabled(installed)
@@ -57,7 +63,10 @@ struct OnboardingView: View {
                 if installed {
                     Button(L10n.t("onboarding.next")) { step = 2 }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button(L10n.t("onboarding.install")) { installed = model.installHooks() }.keyboardShortcut(.defaultAction)
+                    Button(L10n.t("onboarding.install")) {
+                        installed = model.installHooks()
+                        if installed && alsoUsage { model.setUsage(true) }
+                    }.keyboardShortcut(.defaultAction)
                 }
             }
         }
