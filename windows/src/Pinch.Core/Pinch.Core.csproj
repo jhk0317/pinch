@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The rules shared with the Mac app (Sources/NotifierCore), ported to C#. No Windows UI here. -->
+  <PropertyGroup>
+    <RootNamespace>Pinch.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

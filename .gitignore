@@ -7,3 +7,6 @@ DerivedData/
 .claude/*.spike-bak
 build/
 tools/sounds/node_modules/
+windows/**/bin/
+windows/**/obj/
+windows/**/TestResults/

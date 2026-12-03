@@ -40,3 +40,30 @@ jobs:
           name: unsigned-dmg-${{ github.sha }}
           path: build/*.dmg
           retention-days: 14
+
+  # Pinch for Windows (docs/superpowers/specs/2026-12-04-windows-port-design.md): the C# rules and
+  # tests, notifier-hook.exe built with NativeAOT, and the probe script parsed by both PowerShells.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+
+      - name: Test
+        run: dotnet test windows/Pinch.sln -c Release
+
+      - name: Publish notifier-hook.exe (NativeAOT)
+        run: dotnet publish windows/src/Pinch.Hook -c Release -r win-x64 -o build/win/hook
+
+      - name: Probe script parses in Windows PowerShell 5.1 and PowerShell 7
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 windows/probe/pinch-probe.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 windows/probe/pinch-probe.ps1

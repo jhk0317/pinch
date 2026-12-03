@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- notifier-hook.exe: what Claude Code runs for every hook and for the status line. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>notifier-hook</AssemblyName>
+    <RootNamespace>Pinch.Hook</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pinch.Core/Pinch.Core.csproj" />
+  </ItemGroup>
+</Project>
