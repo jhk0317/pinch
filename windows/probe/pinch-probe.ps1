@@ -1,6 +1,6 @@
 <#
   Pinch probe: records how Claude Code runs hooks and the status line on this PC, so Pinch for
-  Windows can be built against the real thing (docs/superpowers/specs/2026-12-04-windows-port-design.md §8).
+  Windows can be built against the real thing (docs/superpowers/specs/2026-12-04-windows-port-design.md, section 8).
 
   Nothing here changes your Claude Code settings. Claude Code is started with
   `claude --settings <file>`, which adds the probe's hooks for that one session only.
@@ -31,9 +31,9 @@ try { $stdin = [Console]::In.ReadToEnd() } catch {}
 
 # Only these values are recorded; every other variable is recorded by name only.
 $allow = 'TERM_PROGRAM','TERM_PROGRAM_VERSION','WT_SESSION','WT_PROFILE_ID','TERM','COLORTERM','CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT','CLAUDE_CODE_SESSION_ATTENDED','VSCODE_PID','VSCODE_INJECTION','WSL_DISTRO_NAME',
-  'PINCH_WSL_DISTRO','PINCH_WSL_PID','WSLENV','CLAUDE_CODE_GIT_BASH_PATH','SHELL','MSYSTEM','ConEmuPID',
-  'TERMINAL_EMULATOR','PROMPT','PSModulePath'
+  'CLAUDE_CODE_ENTRYPOINT','CLAUDE_CODE_SESSION_ATTENDED','CLAUDE_PID','VSCODE_PID','VSCODE_INJECTION','WSL_DISTRO_NAME',
+  'PINCH_WSL_DISTRO','PINCH_WSL_PID','PINCH_T0','WSLENV','CLAUDE_CODE_GIT_BASH_PATH','SHELL','MSYSTEM','ConEmuPID',
+  'TERMINAL_EMULATOR'
 $env_values = [ordered]@{}
 foreach ($name in $allow) { $v = [Environment]::GetEnvironmentVariable($name); if ($v -ne $null) { $env_values[$name] = $v } }
 $env_names = @(Get-ChildItem Env: | ForEach-Object { $_.Name } | Sort-Object)
@@ -68,9 +68,12 @@ try {
   if ($o.PSObject.Properties['rate_limits']) { $payload.rate_limits = (ConvertTo-Json -InputObject $o.rate_limits -Depth 4 -Compress) }
 } catch { $payload.parse_error = $_.Exception.Message }
 
+$wsl_latency_ms = $null
+if ($env:PINCH_T0) { try { $wsl_latency_ms = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - [long]$env:PINCH_T0 } catch {} }
 $line = [ordered]@{
   tag = $Tag; extra = $Extra; time = (Get-Date).ToString('o')
   startup_ms = [int]((Get-Date) - $started).TotalMilliseconds
+  wsl_latency_ms = $wsl_latency_ms
   args = @($args); cwd = (Get-Location).Path
   env = $env_values; env_names = $env_names; chain = $chain; payload = $payload
 } | ConvertTo-Json -Depth 6 -Compress
@@ -98,11 +101,60 @@ function Hook-Groups([scriptblock]$Entries) {
   $hooks
 }
 
+# A tiny program in a folder whose name has a space and Hangul, registered exactly the way Pinch registers
+# its helper: exec form, a forward-slash path as the command, empty args. It only logs that it ran.
+$ExecSource = @'
+using System;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+public static class ProbeExec
+{
+    public static int Main(string[] args)
+    {
+        try
+        {
+            string input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false)).ReadToEnd();
+            Match m = Regex.Match(input, "\"hook_event_name\"\\s*:\\s*\"([A-Za-z]*)\"");
+            string self = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            string log = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(self)), "log.jsonl");
+            string line = "{\"tag\":\"exec-shape\",\"extra\":\"" + (m.Success ? m.Groups[1].Value : "") + "\",\"time\":\""
+                + DateTime.Now.ToString("o") + "\",\"args\":" + args.Length + ",\"bytes\":" + input.Length + "}";
+            using (Mutex mutex = new Mutex(false, "PinchProbeLog"))
+            {
+                bool owned = mutex.WaitOne(3000);
+                try { File.AppendAllText(log, line + "\n", new UTF8Encoding(false)); }
+                finally { if (owned) mutex.ReleaseMutex(); }
+            }
+        }
+        catch { }
+        return 0;
+    }
+}
+'@
+
+function Build-ExecProbe {
+  # "pinch probe <Hong Gil-dong in Hangul>", built from code points so the script itself stays ASCII.
+  $name = 'pinch probe ' + [string][char]0xD64D + ' ' + [string][char]0xAE38 + [string][char]0xB3D9
+  $folder = Join-Path $Dir $name
+  New-Item -ItemType Directory -Force -Path $folder | Out-Null
+  $exe = Join-Path $folder 'probe-exec.exe'
+  try {
+    Add-Type -TypeDefinition $ExecSource -OutputAssembly $exe -OutputType ConsoleApplication -ErrorAction Stop
+    return $exe
+  } catch {
+    Write-Warning "Could not build the exec-form test program: $($_.Exception.Message)"
+    return $null
+  }
+}
+
 function Setup {
   New-Item -ItemType Directory -Force -Path $Dir | Out-Null
   [IO.File]::WriteAllText($HookScript, $HookSource, $Utf8)
   if (Test-Path $Log) { Remove-Item $Log }
   $fwd = $HookScript.Replace('\', '/')
+  $execProbe = Build-ExecProbe
 
   # Windows: the same script as an exec-form hook (no shell) and a shell-form hook (Git Bash or
   # PowerShell, whichever Claude Code picks). The status line passes `~/x` to see who expands `~`.
@@ -111,6 +163,7 @@ function Setup {
       param($evt)
       [ordered]@{ type = 'command'; command = 'powershell.exe'; args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $HookScript, 'exec', $evt); async = $true }
       [ordered]@{ type = 'command'; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$fwd' shellform $evt"; async = $true }
+      if ($execProbe) { [ordered]@{ type = 'command'; command = $execProbe.Replace('\', '/'); args = @(); async = $true } }
     }
     statusLine = [ordered]@{ type = 'command'; command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File '$fwd' statusline ~/tilde-check" }
   }
@@ -118,7 +171,7 @@ function Setup {
 
   # WSL: a Linux shell runs the hook and hands the distro name and claude's PID to the Windows side.
   $ps = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
-  $pass = 'PINCH_WSL_DISTRO="$WSL_DISTRO_NAME" PINCH_WSL_PID="$PPID" WSLENV="PINCH_WSL_DISTRO:PINCH_WSL_PID:$WSLENV"'
+  $pass = 'PINCH_T0="$(date +%s%3N)" PINCH_WSL_DISTRO="$WSL_DISTRO_NAME" PINCH_WSL_PID="$PPID" WSLENV="PINCH_T0:PINCH_WSL_DISTRO:PINCH_WSL_PID:$WSLENV"'
   $wsl = [ordered]@{
     hooks = Hook-Groups {
       param($evt)
@@ -166,6 +219,9 @@ function Report {
   } catch { [void]$sb.AppendLine("Screens: $($_.Exception.Message)") }
 
   Section $sb 'Tools'
+  foreach ($tool in 'git', 'bash', 'claude') {
+    try { [void]$sb.AppendLine("where $($tool): " + ((& where.exe $tool 2>$null) -join ' | ')) } catch {}
+  }
   $bash = $env:CLAUDE_CODE_GIT_BASH_PATH
   if (-not $bash) { $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe' }
   [void]$sb.AppendLine("Git Bash: $bash exists=$(Test-Path $bash)")
@@ -201,7 +257,10 @@ function Report {
   $out = Join-Path ([Environment]::GetFolderPath('Desktop')) 'pinch-probe-report.txt'
   [IO.File]::WriteAllText($out, $sb.ToString(), $Utf8)
   Write-Host "Report written to $out" -ForegroundColor Green
-  Write-Host 'It contains your user folder path, tab titles and the folder names of the sessions; nothing else personal.'
+  Write-Host 'It contains: your user folder path; Windows Terminal tab titles; the folder of each session; the first'
+  Write-Host '60 characters of each prompt; the command lines of the processes above each hook (claude, node, shells,'
+  Write-Host 'terminals; first 160 characters); background task and loop lists; and the values of terminal-related'
+  Write-Host 'environment variables (other variables by name only). Read it before sending it.'
 }
 
 switch ($Command) {

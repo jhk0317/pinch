@@ -1,5 +1,5 @@
 # CI check (Windows): `pinch-probe.ps1 setup` must write settings that try the hook shape Pinch itself
-# installs — an exec-form hook whose command is a forward-slash path with a space and Hangul — and that
+# installs - an exec-form hook whose command is a forward-slash path with a space and Hangul - and that
 # hook's program must run and log. Run with Windows PowerShell 5.1, which the probe's README uses.
 param([Parameter(Mandatory)][string]$Probe)
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ $env:TEMP = $temp
 if ($LASTEXITCODE) { throw "setup exited $LASTEXITCODE" }
 $dir = Join-Path $temp 'pinch-probe'
 $settings = [IO.File]::ReadAllText((Join-Path $dir 'settings.json')) | ConvertFrom-Json
-$shaped = @($settings.hooks.Stop[0].hooks | Where-Object { $_.args -ne $null -and $_.command -like '*/*' -and $_.command -match ' ' -and $_.command -match '[가-힣]' })
+$shaped = @($settings.hooks.Stop[0].hooks | Where-Object { $_.args -ne $null -and $_.command -like '*/*' -and $_.command -match ' ' -and $_.command -match '[\uAC00-\uD7A3]' })
 if ($shaped.Count -ne 1) { throw 'no exec-form hook with a forward-slash path containing a space and Hangul' }
 $exe = $shaped[0].command
 if (-not (Test-Path -LiteralPath $exe)) { throw "the hook's program is missing: $exe" }
