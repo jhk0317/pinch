@@ -39,7 +39,7 @@ enum Vectors {
                 continue
             }
             if updating {
-                cases[index]["expected"] = actual
+                cases[index]["expected"] = JSONValue.composed(actual)
             } else if !JSONValue.equal(actual, cases[index]["expected"] ?? NSNull()) {
                 Issue.record("\(file) › \(name)\n  expected \(JSONValue.text(cases[index]["expected"] ?? NSNull()))\n  got      \(JSONValue.text(actual))")
             }
@@ -64,7 +64,8 @@ enum VectorError: Error, CustomStringConvertible {
     }
 }
 
-/// Structural JSON comparison: numbers within 1e-9, booleans are not numbers, key order ignored.
+/// Structural JSON comparison: numbers within a microsecond (or 1e-9 relative), booleans are not
+/// numbers, strings compared in NFC, key order ignored.
 enum JSONValue {
     static func equal(_ a: Any, _ b: Any) -> Bool {
         switch (a, b) {
@@ -73,15 +74,28 @@ enum JSONValue {
         case let (x as NSNumber, y as NSNumber):
             let xb = CFGetTypeID(x) == CFBooleanGetTypeID(), yb = CFGetTypeID(y) == CFBooleanGetTypeID()
             if xb || yb { return xb && yb && x.boolValue == y.boolValue }
-            return abs(x.doubleValue - y.doubleValue) <= 1e-9 * max(1, abs(x.doubleValue))
+            // A microsecond: Swift's Date keeps seconds since 2001, so a Unix time like 4.01 comes back as
+            // 4.0099999905 there, while C# ticks keep it exact. No rule in Pinch cares below that.
+            return abs(x.doubleValue - y.doubleValue) <= max(1e-6, 1e-9 * abs(x.doubleValue))
         case let (x as String, y as String):
-            return x == y
+            // macOS hands back some names decomposed (URL path components); Windows composed. Same text.
+            return x.precomposedStringWithCanonicalMapping == y.precomposedStringWithCanonicalMapping
         case let (x as [Any], y as [Any]):
             return x.count == y.count && zip(x, y).allSatisfy { equal($0, $1) }
         case let (x as [String: Any], y as [String: Any]):
             return Set(x.keys) == Set(y.keys) && x.allSatisfy { key, value in equal(value, y[key]!) }
         default:
             return false
+        }
+    }
+
+    /// Strings in canonical composed form (NFC), so the files hold one spelling of each text.
+    static func composed(_ value: Any) -> Any {
+        switch value {
+        case let s as String: s.precomposedStringWithCanonicalMapping
+        case let a as [Any]: a.map(composed)
+        case let o as [String: Any]: o.mapValues(composed)
+        default: value
         }
     }
 
@@ -192,3 +206,4 @@ enum V {
         }
     }
 }
+

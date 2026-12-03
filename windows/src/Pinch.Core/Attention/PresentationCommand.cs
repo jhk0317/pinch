@@ -26,6 +26,9 @@ public enum ReturnReason
 /// <summary>What the overlay should do. <c>Lines</c> are the visible ones; <c>Overflow</c> is the +N count. Port of the Swift enum.</summary>
 public abstract record PresentationCommand
 {
+    /// <summary>A jump, a hop or a sound: something new to notice (see <see cref="ClawdMood.IsNewAlertCommand"/>).</summary>
+    public bool IsNewAlert => ClawdMood.IsNewAlertCommand(this);
+
     public sealed record JumpOut(IReadOnlyList<AttentionLine> Lines, int Overflow, AlertKind? Sound) : PresentationCommand;
 
     public sealed record Update(IReadOnlyList<AttentionLine> Lines, int Overflow, bool Hop, AlertKind? Sound) : PresentationCommand;

@@ -1,0 +1,208 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Pinch.Core;
+
+/// <summary>
+/// All known Claude Code sessions and the rules that move them between states (Mac spec §5.1).
+/// Pure: feed events in, get effects out. Port of <c>SessionStore.swift</c>.
+/// </summary>
+public sealed class SessionStore
+{
+    static readonly HashSet<string> HandledEvents =
+    [
+        "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+        "PermissionRequest", "Notification", "Stop", "SessionEnd",
+    ];
+    static readonly HashSet<string> InputNotifications = ["elicitation_dialog", "elicitation_url_dialog"];
+    static readonly HashSet<string> GraceEntrypoints = ["claude-vscode", "claude-desktop"];
+
+    /// <summary>Claude resumes by itself after a background task with a synthetic prompt that starts like this.</summary>
+    const string SelfResumePrefix = "<task-notification>";
+    const int NamePromptLength = 20;
+
+    /// <summary>How long to wait before alerting for a Stop inside a Stop-hook loop.</summary>
+    public const double StopHookDelay = 15;
+
+    public Dictionary<string, Session> Sessions { get; init; } = new(StringComparer.Ordinal);
+
+    public IReadOnlyList<StoreEffect> Apply(HookEvent e, double waitingGrace)
+    {
+        if (!Interactivity.IsInteractive(e.Origin) || !HandledEvents.Contains(e.Event)) return [];
+        var id = e.SessionId;
+        var at = UnixTime.FromSeconds(e.Ts);
+        if (e.Event == "SessionEnd")
+        {
+            Sessions.Remove(id);
+            return [new StoreEffect.Retract(id)];
+        }
+        if (e.Event == "Notification")
+        {
+            var type = e.NotificationType ?? "";
+            if (type != "permission_prompt" && !InputNotifications.Contains(type)) return [];
+        }
+        if (!Sessions.TryGetValue(id, out var session))
+            session = new Session { Id = id, Cwd = e.Cwd ?? "", State = SessionState.Idle, StateSince = at, LastEventAt = at, Origin = e.Origin };
+        session.LastEventAt = at;
+        session.Origin = e.Origin;
+        if (e.Event != "SessionStart") session.HasActivity = true;
+        if (e.Cwd is { } cwd) session.Cwd = cwd;
+        if (e.TranscriptPath is { } transcript) session.TranscriptPath = transcript;
+
+        var effects = new List<StoreEffect>();
+        void Move(SessionState state)
+        {
+            if (state == session.State) return;
+            session.State = state;
+            session.StateSince = at;
+            if (!state.NeedsAttention()) effects.Add(new StoreEffect.Retract(id));
+        }
+
+        switch (e.Event)
+        {
+            case "UserPromptSubmit":
+                if (e.Prompt is { } prompt && !prompt.StartsWith(SelfResumePrefix, StringComparison.Ordinal)) session.LastPrompt = prompt;
+                Move(SessionState.Working);
+                if (effects.Count == 0) effects.Add(new StoreEffect.Retract(id));
+                break;
+            case "Stop":
+                if ((e.BackgroundTaskCount ?? 0) > 0) Move(SessionState.BackgroundWait);
+                else if ((e.SessionCronCount ?? 0) > 0) Move(SessionState.Looping);
+                else
+                {
+                    Move(SessionState.Done);
+                    var delay = e.StopHookActive == true ? StopHookDelay : 0;
+                    effects.Add(new StoreEffect.Raise(id, AlertKind.Done, at.AddSeconds(delay)));
+                }
+                break;
+            case "PermissionRequest":
+                Move(SessionState.Waiting);
+                session.WaitingDetail = e.ToolName;
+                // CLI sessions send Notification(permission_prompt) only while the prompt is still open after
+                // ~6 s; other clients fall back to the grace period.
+                if (e.Origin.Entrypoint is { } ep && GraceEntrypoints.Contains(ep))
+                    effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at.AddSeconds(waitingGrace)));
+                break;
+            case "Notification":
+                if (e.NotificationType == "permission_prompt")
+                {
+                    if (session.State != SessionState.Waiting)
+                    {
+                        Move(SessionState.Waiting);
+                        session.WaitingDetail = e.Message;
+                    }
+                    effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at));
+                }
+                else
+                {
+                    Move(SessionState.Waiting);
+                    session.WaitingDetail = e.Message;
+                    effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at.AddSeconds(waitingGrace)));
+                }
+                break;
+            case "PostToolUse" or "PostToolUseFailure":
+                Move(SessionState.Working);
+                break;
+            case "PreToolUse":
+                // A PreToolUse arrives just before its own PermissionRequest, so it cannot end a wait.
+                if (session.State != SessionState.Waiting) Move(SessionState.Working);
+                break;
+        }
+        Sessions[id] = session;
+        return effects;
+    }
+
+    /// <summary>The user checked a finished session: it becomes idle. A waiting session stays waiting until it moves on.</summary>
+    public IReadOnlyList<StoreEffect> Acknowledge(string id, DateTimeOffset now)
+    {
+        if (!Sessions.TryGetValue(id, out var session) || session.State != SessionState.Done) return [];
+        session.State = SessionState.Idle;
+        session.StateSince = now;
+        return [new StoreEffect.Retract(id)];
+    }
+
+    /// <summary>
+    /// Removes sessions whose claude process is gone, and idle sessions with no events for <paramref name="idleTimeout"/>
+    /// seconds. An unacknowledged done session is kept even if its process exited.
+    /// </summary>
+    public IReadOnlyList<StoreEffect> Prune(DateTimeOffset now, Func<int, bool> isAlive, double idleTimeout = 86_400)
+    {
+        var effects = new List<StoreEffect>();
+        foreach (var (id, session) in Sessions.OrderBy(p => p.Key, StringComparer.Ordinal).ToList())
+        {
+            var dead = session.State != SessionState.Done && session.Origin.ClaudePid is { } pid && !isAlive(pid);
+            var stale = session.State == SessionState.Idle && (now - session.LastEventAt).TotalSeconds > idleTimeout;
+            if (!dead && !stale) continue;
+            Sessions.Remove(id);
+            effects.Add(new StoreEffect.Retract(id));
+        }
+        return effects;
+    }
+
+    /// <summary>Esc and a permission denial send no hook event; the app detects them from the transcript.</summary>
+    public IReadOnlyList<StoreEffect> MarkInterrupted(string id, DateTimeOffset now)
+    {
+        if (!Sessions.TryGetValue(id, out var session) || session.State is not (SessionState.Working or SessionState.Waiting)) return [];
+        session.State = SessionState.Idle;
+        session.StateSince = now;
+        return [new StoreEffect.Retract(id)];
+    }
+
+    /// <summary>Folder name, plus the start of the last prompt when another session shares the folder name.</summary>
+    public string DisplayName(string id)
+    {
+        if (!Sessions.TryGetValue(id, out var session)) return id;
+        var name = session.FolderName;
+        var shared = Sessions.Values.Any(s => s.Id != id && s.HasActivity && s.FolderName == name);
+        var prompt = session.LastPrompt?.Trim();
+        if (!shared || string.IsNullOrEmpty(prompt)) return name;
+        var flat = new StringInfo(prompt.Replace("\n", " "));
+        var start = flat.LengthInTextElements > NamePromptLength ? flat.SubstringByTextElements(0, NamePromptLength) : flat.String;
+        return $"{name} · {start}";
+    }
+
+    /// <summary>Needs-attention first (newest first), then working, background, looping, idle.</summary>
+    public IReadOnlyList<Session> OrderedForMenu =>
+        Sessions.Values.Where(s => s.HasActivity)
+            .OrderBy(s => s.State switch
+            {
+                SessionState.Done or SessionState.Waiting => 0,
+                SessionState.Working => 1,
+                SessionState.BackgroundWait => 2,
+                SessionState.Looping => 3,
+                _ => 4,
+            })
+            .ThenByDescending(s => s.StateSince)
+            .ThenBy(s => s.Id, StringComparer.Ordinal)
+            .ToList();
+
+    public string ToJson() => JsonSerializer.Serialize(this, PinchJsonContext.Default.SessionStore);
+}
+
+/// <summary>
+/// Detects an Esc interrupt or a permission denial from the tail of a session transcript (JSONL): both
+/// leave a <c>user</c> entry starting with the marker. Only the last user/assistant entry counts.
+/// </summary>
+public static class TranscriptProbe
+{
+    public const string InterruptMarker = "[Request interrupted by user";
+
+    public static bool WasInterrupted(string tail)
+    {
+        foreach (var line in tail.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            string? type;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("type", out var t)
+                    || t.ValueKind != JsonValueKind.String) continue;
+                type = t.GetString();
+            }
+            catch (JsonException) { continue; }
+            if (type is not ("user" or "assistant")) continue;
+            return type == "user" && line.Contains(InterruptMarker, StringComparison.Ordinal);
+        }
+        return false;
+    }
+}

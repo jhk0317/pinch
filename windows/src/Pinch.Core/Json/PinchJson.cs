@@ -22,4 +22,8 @@ public sealed class CamelEnum<T> : JsonStringEnumConverter<T> where T : struct, 
 [JsonSerializable(typeof(AppPreferences))]
 [JsonSerializable(typeof(HookEvent))]
 [JsonSerializable(typeof(Origin))]
+[JsonSerializable(typeof(SessionStore))]
+[JsonSerializable(typeof(AttentionState))]
+[JsonSerializable(typeof(SnapshotFile))]
+[JsonSerializable(typeof(UsageMonitor))]
 public partial class PinchJsonContext : JsonSerializerContext;

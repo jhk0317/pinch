@@ -104,3 +104,143 @@ import Testing
         }
     }
 }
+
+// MARK: sessions and attention: a store, an attention center and preferences driven step by step
+
+private func effect(_ any: Any) throws -> StoreEffect {
+    guard let object = any as? [String: Any] else { throw VectorError.badInput("effect") }
+    if let id = object["retract"] as? String { return .retract(sessionID: id) }
+    guard let raise = object["raise"] as? [String: Any], let id = raise["session"] as? String,
+          let kind = AlertKind(rawValue: raise["kind"] as? String ?? "") else { throw VectorError.badInput("effect") }
+    return .raise(sessionID: id, kind: kind, at: try V.date(raise["at"]))
+}
+
+private func json(_ effect: StoreEffect) -> Any {
+    switch effect {
+    case let .raise(id, kind, at): ["raise": ["session": id, "kind": kind.rawValue, "at": at.timeIntervalSince1970]]
+    case let .retract(id): ["retract": id]
+    }
+}
+
+private func json(_ session: Session, in store: SessionStore) -> Any {
+    ["id": session.id, "state": session.state.rawValue, "since": session.stateSince.timeIntervalSince1970,
+     "lastEventAt": session.lastEventAt.timeIntervalSince1970, "cwd": session.cwd, "prompt": session.lastPrompt ?? NSNull(),
+     "detail": session.waitingDetail ?? NSNull(), "activity": session.hasActivity, "name": store.displayName(for: session.id),
+     "transcript": session.transcriptPath ?? NSNull()]
+}
+
+private func line(_ any: Any) throws -> AttentionLine {
+    guard let object = any as? [String: Any], let id = object["session"] as? String,
+          let kind = AlertKind(rawValue: object["kind"] as? String ?? "") else { throw VectorError.badInput("line") }
+    return AttentionLine(sessionID: id, kind: kind, raisedAt: try V.date(object["raisedAt"]))
+}
+
+@Test func attentionVectors() throws {
+    try Vectors.check("attention.json") { input in
+        switch input["fn"] as? String {
+        case "scenario":
+            var prefs = try V.decode(AppPreferences.self, input["prefs"])
+            var store = SessionStore()
+            var center = AttentionCenter()
+            var results: [Any] = []
+            for case let step as [String: Any] in input["steps"] as? [Any] ?? [] {
+                let sharing = step["sharing"] as? Bool ?? false
+                let looking = Set(step["looking"] as? [String] ?? [])
+                let isLookingAt: (String) -> Bool = { looking.contains($0) }
+                var effects: [StoreEffect] = [], commands: [PresentationCommand] = [], taken: Any = NSNull()
+                func handle(_ now: Date, quiet: Bool = false) {
+                    commands = center.handle(effects, prefs: prefs, now: now, quiet: quiet, sharing: sharing, isLookingAt: isLookingAt)
+                }
+                if let list = step["handle"] as? [Any] {
+                    effects = try list.map(effect)
+                    handle(try V.date(step["now"]), quiet: step["quiet"] as? Bool ?? false)
+                    effects = []
+                } else if let event = step["event"] {
+                    let e = try V.decode(HookEvent.self, event)
+                    effects = store.apply(e, waitingGrace: prefs.waitingGrace)
+                    handle(Date(timeIntervalSince1970: e.ts))
+                } else if step["tick"] != nil {
+                    commands = center.tick(prefs: prefs, now: try V.date(step["tick"]), sharing: sharing, isLookingAt: isLookingAt)
+                } else if let id = step["acknowledge"] as? String {
+                    commands = center.acknowledge(sessionID: id, prefs: prefs, now: try V.date(step["now"]), sharing: sharing)
+                } else if let id = step["storeAcknowledge"] as? String {
+                    effects = store.acknowledge(id, now: try V.date(step["now"]))
+                    handle(try V.date(step["now"]))
+                } else if step["resume"] != nil {
+                    commands = center.resume(prefs: prefs, now: try V.date(step["resume"]), sharing: sharing)
+                } else if step["prune"] != nil {
+                    let alive = Set(try V.ints(step["alive"] ?? [Int]()).map(Int32.init))
+                    let now = try V.date(step["prune"])
+                    effects = store.prune(now: now, isAlive: { alive.contains($0) },
+                                          idleTimeout: (step["idleTimeout"] as? NSNumber)?.doubleValue ?? 86_400)
+                    handle(now)
+                } else if let id = step["interrupt"] as? String {
+                    effects = store.markInterrupted(id, now: try V.date(step["now"]))
+                    handle(try V.date(step["now"]))
+                } else if step["take"] != nil {
+                    taken = center.takeAcknowledged()
+                } else if step["restore"] != nil {
+                    center = try JSONDecoder().decode(AttentionCenter.self, from: JSONEncoder().encode(center))
+                } else if let next = step["prefs"] {
+                    prefs = try V.decode(AppPreferences.self, next)
+                } else {
+                    throw VectorError.badInput("step \(step.keys.sorted())")
+                }
+                results.append([
+                    "effects": effects.map(json), "commands": commands.map(V.json), "taken": taken,
+                    "out": center.isOut, "badge": center.badgeCount, "overflow": center.overflow, "pending": center.hasPendingWork,
+                    "lines": center.lines.map(V.json), "visible": center.visibleLines.map(\.sessionID),
+                    "sessions": store.sessions.values.sorted { $0.id < $1.id }.map { json($0, in: store) },
+                    "menu": store.orderedForMenu.map(\.id),
+                ] as [String: Any])
+            }
+            return results
+        case "transcript":
+            return TranscriptProbe.wasInterrupted(tail: input["tail"] as? String ?? "")
+        case let op:
+            throw VectorError.unknownOp(op ?? "nil")
+        }
+    }
+}
+
+@Test func clawdMoodVectors() throws {
+    try Vectors.check("clawd-mood.json") { input in
+        switch input["fn"] as? String {
+        case "resting":
+            return "\(ClawdMood.resting(lines: try (input["lines"] as? [Any] ?? []).map(line), now: try V.date(input["now"])))"
+        case "farewell":
+            let reason: ReturnReason = switch input["reason"] as? String {
+            case "acknowledged": .acknowledged
+            case "heldBack": .heldBack
+            default: .timedOut
+            }
+            return "\(ClawdMood.farewell(reason: reason, clicked: input["clicked"] as? Bool ?? false, anyoneWorking: input["anyoneWorking"] as? Bool ?? false))"
+        case "hat":
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(secondsFromGMT: (input["utcOffset"] as? NSNumber)?.intValue ?? 0)!
+            return ClawdMood.hat(at: try V.date(input["at"]), calendar: calendar)?.rawValue
+        case "gaze":
+            return "\(ClawdMood.gaze(pointerX: (input["pointerX"] as? NSNumber)?.doubleValue ?? 0, spriteMidX: (input["spriteMidX"] as? NSNumber)?.doubleValue ?? 0))"
+        case "isNewAlert":
+            let c = input["command"] as? [String: Any] ?? [:]
+            let lines = try ((c.values.first as? [String: Any])?["lines"] as? [Any] ?? []).map(line)
+            let command: PresentationCommand
+            if let j = c["jumpOut"] as? [String: Any] {
+                command = .jumpOut(lines: lines, overflow: 0, sound: AlertKind(rawValue: j["sound"] as? String ?? ""))
+            } else if let u = c["update"] as? [String: Any] {
+                command = .update(lines: lines, overflow: 0, hop: u["hop"] as? Bool ?? false, sound: AlertKind(rawValue: u["sound"] as? String ?? ""))
+            } else if let r = c["rebounce"] as? [String: Any] {
+                command = .rebounce(sound: AlertKind(rawValue: r["sound"] as? String ?? ""))
+            } else if c["returnToMenuBar"] != nil {
+                command = .returnToMenuBar(.acknowledged)
+            } else if let kind = AlertKind(rawValue: c["sound"] as? String ?? "") {
+                command = .sound(kind)
+            } else {
+                command = .notice([], sound: nil)
+            }
+            return command.isNewAlert
+        case let op:
+            throw VectorError.unknownOp(op ?? "nil")
+        }
+    }
+}

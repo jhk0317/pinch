@@ -1,203 +1,209 @@
 {
-  "area": "statusline",
-  "cases": [
+  "area" : "statusline",
+  "cases" : [
     {
-      "expected": "\u001b[2mSession 42%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly 18%\u001b[0m",
-      "input": {
-        "config": {},
-        "fn": "render",
-        "now": 2,
-        "reading": {
-          "observedAt": 1,
-          "session": {
-            "resetsAt": 1000,
-            "usedPercentage": 42
-          },
-          "weekly": {
-            "resetsAt": 9000,
-            "usedPercentage": 18
-          }
-        }
-      },
-      "name": "render: dim, numbers plain under the thresholds"
-    },
-    {
-      "expected": "\u001b[2mSession \u001b[0m\u001b[33m82%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly \u001b[0m\u001b[31m97%\u001b[0m",
-      "input": {
-        "config": {},
-        "fn": "render",
-        "now": 2,
-        "reading": {
-          "observedAt": 1,
-          "session": {
-            "resetsAt": 1000,
-            "usedPercentage": 82
-          },
-          "weekly": {
-            "resetsAt": 9000,
-            "usedPercentage": 97
-          }
-        }
-      },
-      "name": "render: orange past the threshold, red past 95"
-    },
-    {
-      "expected": "\u001b[2m주간 18%\u001b[0m",
-      "input": {
-        "config": {
-          "sessionLabel": "세션",
-          "weeklyLabel": "주간"
+      "expected" : "\u001b[2mSession 42%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly 18%\u001b[0m",
+      "input" : {
+        "config" : {
+
         },
-        "fn": "render",
-        "now": 20,
-        "reading": {
-          "observedAt": 1,
-          "session": {
-            "resetsAt": 10,
-            "usedPercentage": 90
+        "fn" : "render",
+        "now" : 2,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 42
           },
-          "weekly": {
-            "resetsAt": 9000,
-            "usedPercentage": 18
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
           }
         }
       },
-      "name": "render: a reset window is skipped"
+      "name" : "render: dim, numbers plain under the thresholds"
     },
     {
-      "expected": null,
-      "input": {
-        "config": {
-          "sessionLabel": "세션",
-          "weeklyLabel": "주간"
+      "expected" : "\u001b[2mSession \u001b[0m\u001b[33m82%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly \u001b[0m\u001b[31m97%\u001b[0m",
+      "input" : {
+        "config" : {
+
         },
-        "fn": "render",
-        "now": 9000,
-        "reading": {
-          "observedAt": 1,
-          "session": {
-            "resetsAt": 10,
-            "usedPercentage": 90
+        "fn" : "render",
+        "now" : 2,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 82
           },
-          "weekly": {
-            "resetsAt": 9000,
-            "usedPercentage": 18
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 97
           }
         }
       },
-      "name": "render: nothing left to show"
+      "name" : "render: orange past the threshold, red past 95"
     },
     {
-      "expected": "\u001b[2mSession 90%\u001b[0m",
-      "input": {
-        "config": {
-          "sessionWarnAt": null
+      "expected" : "\u001b[2m주간 18%\u001b[0m",
+      "input" : {
+        "config" : {
+          "sessionLabel" : "세션",
+          "weeklyLabel" : "주간"
         },
-        "fn": "render",
-        "now": 2,
-        "reading": {
-          "observedAt": 1,
-          "session": {
-            "resetsAt": 1000,
-            "usedPercentage": 90
+        "fn" : "render",
+        "now" : 20,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 90
           },
-          "weekly": null
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
+          }
         }
       },
-      "name": "render: no threshold never turns orange"
+      "name" : "render: a reset window is skipped"
     },
     {
-      "expected": "git main\nS",
-      "input": {
-        "append": true,
-        "fn": "compose",
-        "ours": "S",
-        "previous": "git main\n"
-      },
-      "name": "compose: theirs first, ours under it"
-    },
-    {
-      "expected": "git main",
-      "input": {
-        "append": false,
-        "fn": "compose",
-        "ours": "S",
-        "previous": "git main"
-      },
-      "name": "compose: theirs alone when not appending"
-    },
-    {
-      "expected": "S",
-      "input": {
-        "append": true,
-        "fn": "compose",
-        "ours": "S",
-        "previous": ""
-      },
-      "name": "compose: an empty previous line gives ours"
-    },
-    {
-      "expected": "S",
-      "input": {
-        "append": false,
-        "fn": "compose",
-        "ours": "S",
-        "previous": null
-      },
-      "name": "compose: ours alone"
-    },
-    {
-      "expected": "",
-      "input": {
-        "append": true,
-        "fn": "compose",
-        "ours": null,
-        "previous": null
-      },
-      "name": "compose: nothing at all"
-    },
-    {
-      "expected": {
-        "appendToPrevious": false,
-        "sessionLabel": "Session",
-        "sessionWarnAt": 80,
-        "showInTerminal": true,
-        "weeklyLabel": "Weekly",
-        "weeklyWarnAt": 80
-      },
-      "input": {
-        "fn": "config",
-        "json": {}
-      },
-      "name": "config: defaults for missing keys"
-    },
-    {
-      "expected": {
-        "appendToPrevious": false,
-        "sessionLabel": "Session",
-        "sessionWarnAt": null,
-        "showInTerminal": false,
-        "weeklyLabel": "Weekly",
-        "weeklyWarnAt": 80
-      },
-      "input": {
-        "fn": "config",
-        "json": {
-          "sessionWarnAt": null,
-          "showInTerminal": false
+      "expected" : null,
+      "input" : {
+        "config" : {
+          "sessionLabel" : "세션",
+          "weeklyLabel" : "주간"
+        },
+        "fn" : "render",
+        "now" : 9000,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 10,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 18
+          }
         }
       },
-      "name": "config: null keeps no threshold"
+      "name" : "render: nothing left to show"
     },
     {
-      "expected": "git main\nS",
-      "input": {
-        "append": true,
-        "fn": "compose",
-        "ours": "S",
-        "previous": "git main\r\n"
+      "expected" : "\u001b[2mSession 90%\u001b[0m",
+      "input" : {
+        "config" : {
+          "sessionWarnAt" : null
+        },
+        "fn" : "render",
+        "now" : 2,
+        "reading" : {
+          "observedAt" : 1,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 90
+          },
+          "weekly" : null
+        }
       },
-      "name": "compose: a CRLF line end is one line end"
+      "name" : "render: no threshold never turns orange"
+    },
+    {
+      "expected" : "git main\nS",
+      "input" : {
+        "append" : true,
+        "fn" : "compose",
+        "ours" : "S",
+        "previous" : "git main\n"
+      },
+      "name" : "compose: theirs first, ours under it"
+    },
+    {
+      "expected" : "git main",
+      "input" : {
+        "append" : false,
+        "fn" : "compose",
+        "ours" : "S",
+        "previous" : "git main"
+      },
+      "name" : "compose: theirs alone when not appending"
+    },
+    {
+      "expected" : "S",
+      "input" : {
+        "append" : true,
+        "fn" : "compose",
+        "ours" : "S",
+        "previous" : ""
+      },
+      "name" : "compose: an empty previous line gives ours"
+    },
+    {
+      "expected" : "S",
+      "input" : {
+        "append" : false,
+        "fn" : "compose",
+        "ours" : "S",
+        "previous" : null
+      },
+      "name" : "compose: ours alone"
+    },
+    {
+      "expected" : "",
+      "input" : {
+        "append" : true,
+        "fn" : "compose",
+        "ours" : null,
+        "previous" : null
+      },
+      "name" : "compose: nothing at all"
+    },
+    {
+      "expected" : {
+        "appendToPrevious" : false,
+        "sessionLabel" : "Session",
+        "sessionWarnAt" : 80,
+        "showInTerminal" : true,
+        "weeklyLabel" : "Weekly",
+        "weeklyWarnAt" : 80
+      },
+      "input" : {
+        "fn" : "config",
+        "json" : {
+
+        }
+      },
+      "name" : "config: defaults for missing keys"
+    },
+    {
+      "expected" : {
+        "appendToPrevious" : false,
+        "sessionLabel" : "Session",
+        "sessionWarnAt" : null,
+        "showInTerminal" : false,
+        "weeklyLabel" : "Weekly",
+        "weeklyWarnAt" : 80
+      },
+      "input" : {
+        "fn" : "config",
+        "json" : {
+          "sessionWarnAt" : null,
+          "showInTerminal" : false
+        }
+      },
+      "name" : "config: null keeps no threshold"
+    },
+    {
+      "expected" : "git main\nS",
+      "input" : {
+        "append" : true,
+        "fn" : "compose",
+        "ours" : "S",
+        "previous" : "git main\r\n"
+      },
+      "name" : "compose: a CRLF line end is one line end"
     }
   ]
 }

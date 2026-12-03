@@ -13,7 +13,7 @@ Pinch's rules exist twice: in Swift (`Sources/NotifierCore`, the Mac app) and in
 
 - Case names are unique within a file; both runners report failures by name.
 - **Times are Unix seconds**, everywhere in a vector. The one exception is a `prefs` object: it is the persisted `AppPreferences` JSON, whose dates (`snoozeUntil`) are Swift `Date` seconds since 2001-01-01.
-- Results compare structurally: numbers within 1e-9 (relative), booleans are not numbers, object key order is ignored unless a case says `"ordered": true`.
+- Results compare structurally: numbers within a microsecond (or 1e-9 relative; Swift's `Date` keeps seconds since 2001 and loses digits there), booleans are not numbers, strings in Unicode NFC (macOS hands back some names decomposed), object key order is ignored unless a case says `"ordered": true`. Update mode writes strings in NFC.
 - A case with `"platform": "windows"` in its input is checked by the C# suite only (Swift skips it). Cases without a platform, or with `"mac"`, are checked by both.
 
 ## Changing a rule

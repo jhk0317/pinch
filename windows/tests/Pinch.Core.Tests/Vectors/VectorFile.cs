@@ -68,7 +68,7 @@ public static class VectorFile
             Assert.Fail($"{file} › {name}\n  expected {Text(expected)}\n  got      {Text(actual)}");
     }
 
-    /// <summary>Structural equality: numbers within 1e-9 (relative), booleans not numbers, key order ignored.</summary>
+    /// <summary>Structural equality: numbers within a microsecond (or 1e-9 relative), booleans not numbers, strings in NFC, key order ignored.</summary>
     public static bool JsonEquals(JsonNode? a, JsonNode? b)
     {
         if (a is null || b is null) return a is null && b is null;
@@ -83,12 +83,14 @@ public static class VectorFile
                 if (kx == JsonValueKind.Number && ky == JsonValueKind.Number)
                 {
                     double dx = x.GetValue<double>(), dy = y.GetValue<double>();
-                    return Math.Abs(dx - dy) <= 1e-9 * Math.Max(1, Math.Abs(dx));
+                    // A microsecond: Swift's Date keeps seconds since 2001 and loses digits there that ticks keep.
+                    return Math.Abs(dx - dy) <= Math.Max(1e-6, 1e-9 * Math.Abs(dx));
                 }
                 if (kx != ky) return false;
                 return kx switch
                 {
-                    JsonValueKind.String => x.GetValue<string>() == y.GetValue<string>(),
+                    // macOS hands back some names decomposed; the same text in NFC is equal.
+                    JsonValueKind.String => x.GetValue<string>().Normalize() == y.GetValue<string>().Normalize(),
                     JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null => true,
                     _ => false,
                 };

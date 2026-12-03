@@ -1,0 +1,421 @@
+{
+  "area" : "clawd-mood",
+  "cases" : [
+    {
+      "expected" : "content",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+          {
+            "kind" : "done",
+            "raisedAt" : 1000000,
+            "session" : "a"
+          }
+        ],
+        "now" : 1000030
+      },
+      "name" : "resting: content for finished sessions"
+    },
+    {
+      "expected" : "waiting",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+          {
+            "kind" : "waiting",
+            "raisedAt" : 1000000,
+            "session" : "a"
+          },
+          {
+            "kind" : "done",
+            "raisedAt" : 1000005,
+            "session" : "b"
+          }
+        ],
+        "now" : 1000030
+      },
+      "name" : "resting: any waiting line keeps Clawd tapping"
+    },
+    {
+      "expected" : "waiting",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+          {
+            "kind" : "waiting",
+            "raisedAt" : 1000000,
+            "session" : "a"
+          }
+        ],
+        "now" : 1000599
+      },
+      "name" : "resting: still waiting at 599 s"
+    },
+    {
+      "expected" : "dozing",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+          {
+            "kind" : "waiting",
+            "raisedAt" : 1000000,
+            "session" : "a"
+          }
+        ],
+        "now" : 1000600
+      },
+      "name" : "resting: dozes at ten minutes"
+    },
+    {
+      "expected" : "content",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+          {
+            "kind" : "done",
+            "raisedAt" : 1000000,
+            "session" : "a"
+          },
+          {
+            "kind" : "done",
+            "raisedAt" : 1000650,
+            "session" : "b"
+          }
+        ],
+        "now" : 1000700
+      },
+      "name" : "resting: a new alert wakes Clawd"
+    },
+    {
+      "expected" : "content",
+      "input" : {
+        "fn" : "resting",
+        "lines" : [
+
+        ],
+        "now" : 1000000
+      },
+      "name" : "resting: no lines"
+    },
+    {
+      "expected" : "bow",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "acknowledged"
+      },
+      "name" : "farewell: acknowledged clicked=True working=True"
+    },
+    {
+      "expected" : "dance",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "acknowledged"
+      },
+      "name" : "farewell: acknowledged clicked=True working=False"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "acknowledged"
+      },
+      "name" : "farewell: acknowledged clicked=False working=True"
+    },
+    {
+      "expected" : "dance",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "acknowledged"
+      },
+      "name" : "farewell: acknowledged clicked=False working=False"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "heldBack"
+      },
+      "name" : "farewell: heldBack clicked=True working=True"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "heldBack"
+      },
+      "name" : "farewell: heldBack clicked=True working=False"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "heldBack"
+      },
+      "name" : "farewell: heldBack clicked=False working=True"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "heldBack"
+      },
+      "name" : "farewell: heldBack clicked=False working=False"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "timedOut"
+      },
+      "name" : "farewell: timedOut clicked=True working=True"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : true,
+        "fn" : "farewell",
+        "reason" : "timedOut"
+      },
+      "name" : "farewell: timedOut clicked=True working=False"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : true,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "timedOut"
+      },
+      "name" : "farewell: timedOut clicked=False working=True"
+    },
+    {
+      "expected" : "leap",
+      "input" : {
+        "anyoneWorking" : false,
+        "clicked" : false,
+        "fn" : "farewell",
+        "reason" : "timedOut"
+      },
+      "name" : "farewell: timedOut clicked=False working=False"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "at" : 1796047140,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: 22:59 no hat"
+    },
+    {
+      "expected" : "nightcap",
+      "input" : {
+        "at" : 1796047200,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: 23:00 nightcap"
+    },
+    {
+      "expected" : "nightcap",
+      "input" : {
+        "at" : 1795895940,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: 04:59 nightcap"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "at" : 1795896000,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: 05:00 no hat"
+    },
+    {
+      "expected" : "santa",
+      "input" : {
+        "at" : 1796101200,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: December afternoon santa"
+    },
+    {
+      "expected" : "santa",
+      "input" : {
+        "at" : 1798727400,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: December night santa"
+    },
+    {
+      "expected" : "nightcap",
+      "input" : {
+        "at" : 1767195000,
+        "fn" : "hat",
+        "utcOffset" : 32400
+      },
+      "name" : "hat: January night nightcap"
+    },
+    {
+      "expected" : "left",
+      "input" : {
+        "fn" : "gaze",
+        "pointerX" : 90,
+        "spriteMidX" : 100
+      },
+      "name" : "gaze: left of the sprite"
+    },
+    {
+      "expected" : "right",
+      "input" : {
+        "fn" : "gaze",
+        "pointerX" : 110,
+        "spriteMidX" : 100
+      },
+      "name" : "gaze: right of the sprite"
+    },
+    {
+      "expected" : "right",
+      "input" : {
+        "fn" : "gaze",
+        "pointerX" : 100,
+        "spriteMidX" : 100
+      },
+      "name" : "gaze: at the middle"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "command" : {
+          "jumpOut" : {
+            "lines" : [
+
+            ],
+            "sound" : null
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a jump"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "command" : {
+          "update" : {
+            "hop" : true,
+            "lines" : [
+
+            ],
+            "sound" : null
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a hop"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "command" : {
+          "update" : {
+            "hop" : false,
+            "lines" : [
+
+            ],
+            "sound" : "done"
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: an update with sound"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "command" : {
+          "sound" : "waiting"
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a sound"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "command" : {
+          "notice" : {
+            "notices" : [
+
+            ],
+            "sound" : null
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a notice"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "command" : {
+          "update" : {
+            "hop" : false,
+            "lines" : [
+
+            ],
+            "sound" : null
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a refresh"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "command" : {
+          "rebounce" : {
+            "sound" : "waiting"
+          }
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a rebounce"
+    },
+    {
+      "expected" : false,
+      "input" : {
+        "command" : {
+          "returnToMenuBar" : "acknowledged"
+        },
+        "fn" : "isNewAlert"
+      },
+      "name" : "isNewAlert: a return"
+    }
+  ]
+}
