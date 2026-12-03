@@ -63,7 +63,7 @@ extension PresentationCommand {
     /// reminders and returns wait their turn.
     public var isNewAlert: Bool {
         switch self {
-        case .jumpOut, .sound: true
+        case .jumpOut, .sound, .notice: true
         case let .update(_, _, hop, sound): hop || sound != nil
         case .rebounce, .returnToMenuBar: false
         }

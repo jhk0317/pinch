@@ -90,7 +90,7 @@ public enum UsageDisplay {
         let shown: (weekly: Bool, pct: Double, level: UsageLevel)?
         if let session, let weekly { shown = weekly.level > session.level ? weekly : session } else { shown = session ?? weekly }
         guard let shown, mode == .always || shown.level >= .warning else { return nil }
-        return (shown.weekly, Int(shown.pct.rounded()), shown.level)
+        return (shown.weekly, Int(shown.pct.rounded(.down)), shown.level)
     }
 }
 

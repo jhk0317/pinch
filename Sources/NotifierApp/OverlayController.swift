@@ -181,6 +181,9 @@ final class OverlayController: Presenter {
         case let .sound(kind):
             play(kind)
             done()
+        case let .notice(_, sound):
+            play(sound)   // the jump comes with the overlay work (plan task 6)
+            done()
         }
     }
 
