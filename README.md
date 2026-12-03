@@ -37,6 +37,13 @@ lose time to a session that finished ten minutes ago.
   until tomorrow morning.
 - **10 sounds** (keyboard thock, marble, clicky, typewriter, 8-bit, babble, kalimba, water drop,
   knock, pen), picked during first run and changeable in Settings.
+- **Claude usage** (optional): your session (5-hour) and weekly usage next to Clawd and at the top
+  of the menu, colored as it nears the limit. Each time usage crosses a threshold you set (default
+  80% and 100%), Clawd hops a few times and goes back on its own; it hops once more when a limit
+  resets. The numbers come from the status line Claude Code feeds them to, which Pinch adds with
+  your OK (a status line you already have keeps running and comes back when you turn this off). No
+  credentials are read and nothing leaves your Mac. Per-model limits such as Fable and extra usage
+  are only on claude.ai; the menu links there.
 
 | Where the session runs | Clicking takes you to |
 |---|---|
