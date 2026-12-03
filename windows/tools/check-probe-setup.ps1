@@ -10,8 +10,11 @@ $env:TEMP = $temp
 if ($LASTEXITCODE) { throw "setup exited $LASTEXITCODE" }
 $dir = Join-Path $temp 'pinch-probe'
 $settings = [IO.File]::ReadAllText((Join-Path $dir 'settings.json')) | ConvertFrom-Json
-$shaped = @($settings.hooks.Stop[0].hooks | Where-Object { $_.args -ne $null -and $_.command -like '*/*' -and $_.command -match ' ' -and $_.command -match '[\uAC00-\uD7A3]' })
-if ($shaped.Count -ne 1) { throw 'no exec-form hook with a forward-slash path containing a space and Hangul' }
+$shaped = @($settings.hooks.Stop[0].hooks | Where-Object { $null -ne $_.args -and $_.command -like '*/*' -and $_.command -match ' ' -and $_.command -match '[\uAC00-\uD7A3]' })
+if ($shaped.Count -ne 1) {
+  $seen = ($settings.hooks.Stop[0].hooks | ForEach-Object { $_.command }) -join ' | '
+  throw "no exec-form hook with a forward-slash path containing a space and Hangul; Stop hooks: $seen"
+}
 $exe = $shaped[0].command
 if (-not (Test-Path -LiteralPath $exe)) { throw "the hook's program is missing: $exe" }
 '{"session_id":"s","hook_event_name":"Stop"}' | & $exe
