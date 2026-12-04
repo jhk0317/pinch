@@ -261,194 +261,6 @@
       "name" : "level: no thresholds but past 95"
     },
     {
-      "expected" : {
-        "level" : "normal",
-        "percent" : 42,
-        "weekly" : false
-      },
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "always",
-        "now" : 2,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 42.399999999999999
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 18
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: calm shows the session"
-    },
-    {
-      "expected" : {
-        "level" : "warning",
-        "percent" : 85,
-        "weekly" : true
-      },
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "always",
-        "now" : 2,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 42.399999999999999
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 85
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: a more urgent week shows"
-    },
-    {
-      "expected" : {
-        "level" : "normal",
-        "percent" : 30,
-        "weekly" : true
-      },
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "always",
-        "now" : 20,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 10,
-            "usedPercentage" : 99
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 30
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: falls back to the week after the session reset"
-    },
-    {
-      "expected" : null,
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "whenWarning",
-        "now" : 20,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 10,
-            "usedPercentage" : 99
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 30
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: whenWarning hides a calm week"
-    },
-    {
-      "expected" : {
-        "level" : "critical",
-        "percent" : 99,
-        "weekly" : false
-      },
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "whenWarning",
-        "now" : 5,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 10,
-            "usedPercentage" : 99
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 30
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: whenWarning shows a hot session"
-    },
-    {
-      "expected" : null,
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "off",
-        "now" : 5,
-        "reading" : {
-          "observedAt" : 1,
-          "session" : {
-            "resetsAt" : 10,
-            "usedPercentage" : 99
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 30
-          }
-        },
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: off"
-    },
-    {
-      "expected" : null,
-      "input" : {
-        "fn" : "menuBar",
-        "mode" : "always",
-        "now" : 5,
-        "reading" : null,
-        "session" : [
-          80
-        ],
-        "weekly" : [
-          80
-        ]
-      },
-      "name" : "menuBar: no reading"
-    },
-    {
       "expected" : [
         50,
         80,
@@ -1751,6 +1563,291 @@
         "seconds" : 99999
       },
       "name" : "refreshInterval: 99999 s"
+    },
+    {
+      "expected" : {
+        "pace" : "comfortable",
+        "percent" : 20,
+        "weekly" : false
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 18
+          }
+        }
+      },
+      "name" : "menuBar: a session within its pace shows, green"
+    },
+    {
+      "expected" : {
+        "pace" : "over",
+        "percent" : 60,
+        "weekly" : true
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBar: a week past its pace shows over a calm session"
+    },
+    {
+      "expected" : {
+        "pace" : "near",
+        "percent" : 30,
+        "weekly" : false
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 30
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 40
+          }
+        }
+      },
+      "name" : "menuBar: both yellow: the session"
+    },
+    {
+      "expected" : {
+        "pace" : "comfortable",
+        "percent" : 30,
+        "weekly" : true
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 99000,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 30
+          }
+        }
+      },
+      "name" : "menuBar: falls back to the week after the session reset"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 18
+          }
+        }
+      },
+      "name" : "menuBar: whenWarning hides a green window"
+    },
+    {
+      "expected" : {
+        "pace" : "near",
+        "percent" : 30,
+        "weekly" : false
+      },
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 30
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 18
+          }
+        }
+      },
+      "name" : "menuBar: whenWarning shows a yellow session"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "off",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 90
+          }
+        }
+      },
+      "name" : "menuBar: off"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "menuBar",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : null
+      },
+      "name" : "menuBar: no reading"
+    },
+    {
+      "expected" : {
+        "allowance" : 40,
+        "elapsed" : 0.40000000000000002,
+        "status" : "comfortable"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 110800,
+          "usedPercentage" : 27
+        }
+      },
+      "name" : "pace: 2 of 5 hours gone is 40%; 27% used is green"
+    },
+    {
+      "expected" : {
+        "allowance" : 40,
+        "elapsed" : 0.40000000000000002,
+        "status" : "near"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 110800,
+          "usedPercentage" : 28
+        }
+      },
+      "name" : "pace: 28% at a 40% pace is yellow (70%)"
+    },
+    {
+      "expected" : {
+        "allowance" : 40,
+        "elapsed" : 0.40000000000000002,
+        "status" : "over"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 110800,
+          "usedPercentage" : 40
+        }
+      },
+      "name" : "pace: exactly at pace is red"
+    },
+    {
+      "expected" : {
+        "allowance" : 50,
+        "elapsed" : 0.5,
+        "status" : "comfortable"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "weekly",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 402400,
+          "usedPercentage" : 10
+        }
+      },
+      "name" : "pace: half the week gone is 50%"
+    },
+    {
+      "expected" : {
+        "allowance" : 15,
+        "elapsed" : 0.050000000000000003,
+        "status" : "comfortable"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 117100,
+          "usedPercentage" : 10
+        }
+      },
+      "name" : "pace: 15 minutes in: pace counts as 15%"
+    },
+    {
+      "expected" : {
+        "allowance" : 15,
+        "elapsed" : 0.050000000000000003,
+        "status" : "over"
+      },
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 117100,
+          "usedPercentage" : 15
+        }
+      },
+      "name" : "pace: 15 minutes in: 15% is red"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "pace",
+        "kind" : "session",
+        "now" : 100000,
+        "window" : {
+          "resetsAt" : 99000,
+          "usedPercentage" : 10
+        }
+      },
+      "name" : "pace: a window that already reset has none"
     }
   ]
 }

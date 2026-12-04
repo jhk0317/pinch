@@ -46,25 +46,55 @@ private func input(_ rateLimits: String) -> Data {
     #expect(UsageLevel.level(96, thresholds: []) == .critical)
 }
 
-@Test func theMenuBarShowsTheSessionUnlessTheWeekIsMoreUrgent() {
-    let both = UsageReading(session: UsageWindow(usedPercentage: 42.4, resetsAt: t(1000)),
-                            weekly: UsageWindow(usedPercentage: 85, resetsAt: t(9000)), observedAt: t(1))
-    let calm = UsageReading(session: UsageWindow(usedPercentage: 42.4, resetsAt: t(1000)),
-                            weekly: UsageWindow(usedPercentage: 18, resetsAt: t(9000)), observedAt: t(1))
-    let shown = UsageDisplay.menuBar(calm, sessionThresholds: [80], weeklyThresholds: [80], mode: .always, now: t(2))
-    #expect(shown?.weekly == false && shown?.percent == 42 && shown?.level == .normal)
-    let urgent = UsageDisplay.menuBar(both, sessionThresholds: [80], weeklyThresholds: [80], mode: .always, now: t(2))
-    #expect(urgent?.weekly == true && urgent?.percent == 85 && urgent?.level == .warning)
+// MARK: pace (user request 2026-12-04): how much of the window has passed, and the use against it
+
+private let now = t(100_000)
+/// A session with 3 of its 5 hours left (pace 40%), a week with half of it left (pace 50%).
+private func session(_ used: Double) -> UsageWindow { UsageWindow(usedPercentage: used, resetsAt: t(100_000 + 3 * 3600)) }
+private func week(_ used: Double) -> UsageWindow { UsageWindow(usedPercentage: used, resetsAt: t(100_000 + 3.5 * 86400)) }
+
+@Test func paceIsTheShareOfTheWindowThatHasPassed() throws {
+    let pace = try #require(UsagePace.of(session(10), kind: .session, now: now))
+    #expect(abs(pace.allowance - 40) < 1e-9 && abs(pace.elapsed - 0.4) < 1e-9)
+    #expect(abs(try #require(UsagePace.of(week(10), kind: .weekly, now: now)).allowance - 50) < 1e-9)
+    #expect(UsagePace.of(UsageWindow(usedPercentage: 10, resetsAt: t(99_000)), kind: .session, now: now) == nil)   // already reset
+}
+
+@Test func greenUnderSeventyPercentOfPaceYellowFromSeventyRedFromPace() {
+    #expect(UsagePace.of(session(27), kind: .session, now: now)?.status == .comfortable)
+    #expect(UsagePace.of(session(28), kind: .session, now: now)?.status == .near)
+    #expect(UsagePace.of(session(39.9), kind: .session, now: now)?.status == .near)
+    #expect(UsagePace.of(session(40), kind: .session, now: now)?.status == .over)   // exactly at pace is red (user's pick)
+    #expect(UsagePace.of(week(50), kind: .weekly, now: now)?.status == .over)
+}
+
+@Test func earlyInAWindowPaceCountsAsFifteenPercent() throws {
+    // 15 minutes into a session (5%): up to 15% is still allowed, so a few messages don't turn it red.
+    let early = UsageWindow(usedPercentage: 10, resetsAt: t(100_000 + 4.75 * 3600))
+    let pace = try #require(UsagePace.of(early, kind: .session, now: now))
+    #expect(abs(pace.allowance - 15) < 1e-9 && abs(pace.elapsed - 0.05) < 1e-9)
+    #expect(pace.status == .comfortable)
+    #expect(UsagePace.of(UsageWindow(usedPercentage: 15, resetsAt: early.resetsAt), kind: .session, now: now)?.status == .over)
+}
+
+@Test func theMenuBarShowsTheWindowFurtherAlongItsPace() {
+    let calm = UsageReading(session: session(20), weekly: week(18), observedAt: now)
+    let shown = UsageDisplay.menuBar(calm, mode: .always, now: now)
+    #expect(shown?.weekly == false && shown?.percent == 20 && shown?.pace == .comfortable)
+    let hotWeek = UsageReading(session: session(20), weekly: week(60), observedAt: now)
+    let urgent = UsageDisplay.menuBar(hotWeek, mode: .always, now: now)
+    #expect(urgent?.weekly == true && urgent?.percent == 60 && urgent?.pace == .over)
+    let tie = UsageReading(session: session(30), weekly: week(40), observedAt: now)   // both yellow: the session
+    #expect(UsageDisplay.menuBar(tie, mode: .always, now: now)?.weekly == false)
 }
 
 @Test func theMenuBarFallsBackToTheWeekAndHonoursItsMode() {
-    let weekOnly = UsageReading(session: UsageWindow(usedPercentage: 99, resetsAt: t(10)),
-                                weekly: UsageWindow(usedPercentage: 30, resetsAt: t(9000)), observedAt: t(1))
-    #expect(UsageDisplay.menuBar(weekOnly, sessionThresholds: [80], weeklyThresholds: [80], mode: .always, now: t(20))?.weekly == true)
-    #expect(UsageDisplay.menuBar(weekOnly, sessionThresholds: [80], weeklyThresholds: [80], mode: .whenWarning, now: t(20)) == nil)
-    #expect(UsageDisplay.menuBar(weekOnly, sessionThresholds: [80], weeklyThresholds: [80], mode: .whenWarning, now: t(5))?.percent == 99)
-    #expect(UsageDisplay.menuBar(weekOnly, sessionThresholds: [80], weeklyThresholds: [80], mode: .off, now: t(5)) == nil)
-    #expect(UsageDisplay.menuBar(nil, sessionThresholds: [80], weeklyThresholds: [80], mode: .always, now: t(5)) == nil)
+    let weekOnly = UsageReading(session: UsageWindow(usedPercentage: 99, resetsAt: t(99_000)), weekly: week(30), observedAt: now)
+    #expect(UsageDisplay.menuBar(weekOnly, mode: .always, now: now)?.weekly == true)
+    #expect(UsageDisplay.menuBar(weekOnly, mode: .whenWarning, now: now) == nil)              // green: hidden
+    #expect(UsageDisplay.menuBar(UsageReading(session: session(30), weekly: nil, observedAt: now), mode: .whenWarning, now: now)?.pace == .near)
+    #expect(UsageDisplay.menuBar(weekOnly, mode: .off, now: now) == nil)
+    #expect(UsageDisplay.menuBar(nil, mode: .always, now: now) == nil)
 }
 
 @Test func thresholdsAreWholePercentagesFromOneToAHundred() {

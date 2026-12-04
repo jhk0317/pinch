@@ -152,6 +152,42 @@ public sealed record UsageReading(UsageWindow? Session, UsageWindow? Weekly, Dat
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageWindowKind>))]
 public enum UsageWindowKind { Session, Weekly }
 
+public static class UsageWindowKinds
+{
+    /// <summary>How long the window lasts: five hours, seven days.</summary>
+    public static TimeSpan Duration(this UsageWindowKind kind) => kind == UsageWindowKind.Session ? TimeSpan.FromHours(5) : TimeSpan.FromDays(7);
+}
+
+/// <summary>
+/// How a window's use compares with its pace (user request 2026-12-04, after Claude-Usage-Tracker): green below
+/// 70% of the pace, yellow from 70%, red from the pace itself (the user's pick).
+/// </summary>
+public enum UsagePaceStatus { Comfortable, Near, Over }
+
+/// <summary>
+/// What a window allows by now: the share of it that has passed. Early in a window the numbers jump, so for its
+/// first 15% the pace counts as 15%. Port of <c>UsagePace</c> in Usage.swift.
+/// </summary>
+/// <param name="Allowance">How much may be used by now, 0–100 (where the menu's marker sits).</param>
+/// <param name="Elapsed">The share of the window that has passed, 0–1.</param>
+public sealed record UsagePace(double Allowance, double Elapsed, UsagePaceStatus Status)
+{
+    public const double NearRatio = 0.70;
+    public const double Earliest = 0.15;
+
+    /// <summary>null once the window has reset.</summary>
+    public static UsagePace? Of(UsageWindow window, UsageWindowKind kind, DateTimeOffset now)
+    {
+        var remaining = (window.ResetsAt - now).TotalSeconds;
+        if (remaining <= 0) return null;
+        var elapsed = Math.Min(Math.Max(1 - remaining / kind.Duration().TotalSeconds, 0), 1);
+        var allowance = Math.Max(elapsed, Earliest) * 100;
+        var ratio = window.UsedPercentage / allowance;
+        var status = ratio >= 1 ? UsagePaceStatus.Over : ratio >= NearRatio ? UsagePaceStatus.Near : UsagePaceStatus.Comfortable;
+        return new UsagePace(allowance, elapsed, status);
+    }
+}
+
 /// <summary>How close a window is to its limit: orange from the lowest threshold the user set, red from 95%.</summary>
 public enum UsageLevel { Normal, Warning, Critical }
 
@@ -167,28 +203,27 @@ public static class UsageLevels
     }
 }
 
-/// <summary>When the number shows next to Clawd.</summary>
+/// <summary>When the number shows next to Clawd. <c>WhenWarning</c>: only while the shown window is yellow or red for its pace.</summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageMenuBarMode>))]
 public enum UsageMenuBarMode { Always, WhenWarning, Off }
 
 public static class UsageDisplay
 {
     /// <summary>
-    /// The session percentage, or the week's ("W 85%") when the week is more urgent or the session window
-    /// is missing. null when there's nothing to show in this mode.
+    /// The session percentage, or the week's ("W 85%") when the week is further along its pace or the session window
+    /// is missing, with the pace's color. null when there's nothing to show in this mode.
     /// </summary>
-    public static (bool Weekly, int Percent, UsageLevel Level)? MenuBar(UsageReading? reading, IReadOnlyCollection<int> sessionThresholds,
-        IReadOnlyCollection<int> weeklyThresholds, UsageMenuBarMode mode, DateTimeOffset now)
+    public static (bool Weekly, int Percent, UsagePaceStatus Pace)? MenuBar(UsageReading? reading, UsageMenuBarMode mode, DateTimeOffset now)
     {
         if (mode == UsageMenuBarMode.Off || reading is null) return null;
         var current = reading.Current(now);
-        (bool Weekly, double Pct, UsageLevel Level)? session = current.Session is { } s
-            ? (false, s.UsedPercentage, UsageLevels.Level(s.UsedPercentage, sessionThresholds)) : null;
-        (bool Weekly, double Pct, UsageLevel Level)? weekly = current.Weekly is { } w
-            ? (true, w.UsedPercentage, UsageLevels.Level(w.UsedPercentage, weeklyThresholds)) : null;
-        var shown = session is { } a && weekly is { } b ? (b.Level > a.Level ? b : a) : session ?? weekly;
-        if (shown is not { } pick || (mode != UsageMenuBarMode.Always && pick.Level < UsageLevel.Warning)) return null;
-        return (pick.Weekly, (int)Math.Floor(pick.Pct), pick.Level);
+        (bool Weekly, double Pct, UsagePaceStatus Pace)? Entry(UsageWindow? window, UsageWindowKind kind) =>
+            window is not null && UsagePace.Of(window, kind, now) is { } pace ? (kind == UsageWindowKind.Weekly, window.UsedPercentage, pace.Status) : null;
+        var session = Entry(current.Session, UsageWindowKind.Session);
+        var weekly = Entry(current.Weekly, UsageWindowKind.Weekly);
+        var shown = session is { } a && weekly is { } b ? (b.Pace > a.Pace ? b : a) : session ?? weekly;
+        if (shown is not { } pick || (mode != UsageMenuBarMode.Always && pick.Pace < UsagePaceStatus.Near)) return null;
+        return (pick.Weekly, (int)Math.Floor(pick.Pct), pick.Pace);
     }
 }
 

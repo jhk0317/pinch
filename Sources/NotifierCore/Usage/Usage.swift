@@ -125,6 +125,41 @@ public struct UsageReading: Codable, Equatable, Sendable {
 
 public enum UsageWindowKind: String, Codable, Sendable, CaseIterable {
     case session, weekly
+
+    /// How long the window lasts: five hours, seven days.
+    public var duration: TimeInterval { self == .session ? 5 * 3600 : 7 * 86400 }
+}
+
+/// How a window's use compares with its pace (user request 2026-12-04, after Claude-Usage-Tracker):
+/// green below 70% of the pace, yellow from 70%, red from the pace itself (the user's pick).
+public enum UsagePaceStatus: Int, Comparable, Sendable, CaseIterable {
+    case comfortable, near, over
+
+    public static func < (lhs: UsagePaceStatus, rhs: UsagePaceStatus) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+/// What a window allows by now: the share of it that has passed. Early in a window the numbers
+/// jump, so for its first 15% the pace counts as 15%.
+public struct UsagePace: Equatable, Sendable {
+    public static let nearRatio = 0.70
+    public static let earliest = 0.15
+
+    /// How much may be used by now, 0–100 (where the menu's marker sits).
+    public var allowance: Double
+    /// The share of the window that has passed, 0–1.
+    public var elapsed: Double
+    public var status: UsagePaceStatus
+
+    /// nil once the window has reset.
+    public static func of(_ window: UsageWindow, kind: UsageWindowKind, now: Date) -> UsagePace? {
+        let remaining = window.resetsAt.timeIntervalSince(now)
+        guard remaining > 0 else { return nil }
+        let elapsed = min(max(1 - remaining / kind.duration, 0), 1)
+        let allowance = max(elapsed, earliest) * 100
+        let ratio = window.usedPercentage / allowance
+        let status: UsagePaceStatus = ratio >= 1 ? .over : ratio >= nearRatio ? .near : .comfortable
+        return UsagePace(allowance: allowance, elapsed: elapsed, status: status)
+    }
 }
 
 /// How close a window is to its limit: orange from the lowest threshold the user set, red from 95%.
@@ -142,23 +177,27 @@ public enum UsageLevel: Int, Comparable, Sendable {
     public static func < (lhs: UsageLevel, rhs: UsageLevel) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-/// What the menu bar shows next to Clawd (user's pick: always, the mockup's B).
+/// What the menu bar shows next to Clawd (user's pick: always, the mockup's B). `whenWarning`:
+/// only while the shown window is yellow or red for its pace.
 public enum UsageMenuBarMode: String, Codable, Sendable, CaseIterable {
     case always, whenWarning, off
 }
 
 public enum UsageDisplay {
-    /// The session percentage, or the week's ("W 85%") when the week is more urgent or the session
-    /// window is missing. nil when there's nothing to show in this mode.
-    public static func menuBar(_ reading: UsageReading?, sessionThresholds: [Int], weeklyThresholds: [Int],
-                               mode: UsageMenuBarMode, now: Date) -> (weekly: Bool, percent: Int, level: UsageLevel)? {
+    /// The session percentage, or the week's ("W 85%") when the week is further along its pace or the
+    /// session window is missing, with the pace's color. nil when there's nothing to show in this mode.
+    public static func menuBar(_ reading: UsageReading?, mode: UsageMenuBarMode, now: Date)
+        -> (weekly: Bool, percent: Int, pace: UsagePaceStatus)? {
         guard mode != .off, let reading = reading?.current(now: now) else { return nil }
-        let session = reading.session.map { (weekly: false, pct: $0.usedPercentage, level: UsageLevel.level($0.usedPercentage, thresholds: sessionThresholds)) }
-        let weekly = reading.weekly.map { (weekly: true, pct: $0.usedPercentage, level: UsageLevel.level($0.usedPercentage, thresholds: weeklyThresholds)) }
-        let shown: (weekly: Bool, pct: Double, level: UsageLevel)?
-        if let session, let weekly { shown = weekly.level > session.level ? weekly : session } else { shown = session ?? weekly }
-        guard let shown, mode == .always || shown.level >= .warning else { return nil }
-        return (shown.weekly, Int(shown.pct.rounded(.down)), shown.level)
+        func entry(_ window: UsageWindow?, _ kind: UsageWindowKind) -> (weekly: Bool, pct: Double, pace: UsagePaceStatus)? {
+            guard let window, let pace = UsagePace.of(window, kind: kind, now: now) else { return nil }
+            return (kind == .weekly, window.usedPercentage, pace.status)
+        }
+        let session = entry(reading.session, .session), weekly = entry(reading.weekly, .weekly)
+        let shown: (weekly: Bool, pct: Double, pace: UsagePaceStatus)?
+        if let session, let weekly { shown = weekly.pace > session.pace ? weekly : session } else { shown = session ?? weekly }
+        guard let shown, mode == .always || shown.pace >= .near else { return nil }
+        return (shown.weekly, Int(shown.pct.rounded(.down)), shown.pace)
     }
 }
 

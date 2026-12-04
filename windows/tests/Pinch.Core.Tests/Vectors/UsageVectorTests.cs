@@ -49,9 +49,15 @@ public class UsageVectorTests
         "claudeState" => Json(UsageReading.ParseClaudeState(System.Text.Encoding.UTF8.GetBytes(Str(input["text"]) ?? ""))),
         "current" => Json(Reading(input["reading"])!.Current(Time(input["now"]))),
         "level" => Camel(UsageLevels.Level(input["percent"]!.GetValue<double>(), Ints(input["thresholds"]))),
-        "menuBar" => UsageDisplay.MenuBar(Reading(input["reading"]), Ints(input["session"]), Ints(input["weekly"]),
-                Enum.Parse<UsageMenuBarMode>(Str(input["mode"])!, ignoreCase: true), Time(input["now"])) is { } shown
-            ? new JsonObject { ["weekly"] = shown.Weekly, ["percent"] = shown.Percent, ["level"] = Camel(shown.Level) }
+        "menuBar" => UsageDisplay.MenuBar(Reading(input["reading"]), Enum.Parse<UsageMenuBarMode>(Str(input["mode"])!, ignoreCase: true),
+                Time(input["now"])) is { } shown
+            ? new JsonObject { ["weekly"] = shown.Weekly, ["percent"] = shown.Percent, ["pace"] = Camel(shown.Pace) }
+            : null,
+        // Rounded here, not in Pinch: the two languages print doubles differently.
+        "pace" => UsagePace.Of(Reading(new JsonObject { ["session"] = input["window"]!.DeepClone(), ["weekly"] = null, ["observedAt"] = 0.0 })!.Session!,
+                Enum.Parse<UsageWindowKind>(Str(input["kind"])!, ignoreCase: true), Time(input["now"])) is { } pace
+            ? new JsonObject { ["allowance"] = Math.Round(pace.Allowance * 1000, MidpointRounding.AwayFromZero) / 1000,
+                ["elapsed"] = Math.Round(pace.Elapsed * 1000, MidpointRounding.AwayFromZero) / 1000, ["status"] = Camel(pace.Status) }
             : null,
         "normalized" => new JsonArray(UsageThresholds.Normalized(Ints(input["values"])).Select(v => (JsonNode)v).ToArray()),
         var op => throw new InvalidOperationException("unknown op " + op),

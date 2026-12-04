@@ -60,9 +60,16 @@ import Testing
             return "\(UsageLevel.level(percent, thresholds: try V.ints(input["thresholds"])))"
         case "menuBar":
             guard let mode = UsageMenuBarMode(rawValue: input["mode"] as? String ?? "") else { throw VectorError.badInput("mode") }
-            let shown = UsageDisplay.menuBar(try V.reading(input["reading"]), sessionThresholds: try V.ints(input["session"]),
-                                             weeklyThresholds: try V.ints(input["weekly"]), mode: mode, now: try V.date(input["now"]))
-            return shown.map { ["weekly": $0.weekly, "percent": $0.percent, "level": "\($0.level)"] }
+            let shown = UsageDisplay.menuBar(try V.reading(input["reading"]), mode: mode, now: try V.date(input["now"]))
+            return shown.map { ["weekly": $0.weekly, "percent": $0.percent, "pace": "\($0.pace)"] }
+        case "pace":
+            guard let kind = UsageWindowKind(rawValue: input["kind"] as? String ?? "") else { throw VectorError.badInput("kind") }
+            let window = try V.reading(["session": input["window"] ?? NSNull(), "weekly": NSNull(), "observedAt": 0])?.session
+            guard let window else { throw VectorError.badInput("window") }
+            // Rounded here, not in Pinch: the two languages print doubles differently.
+            return UsagePace.of(window, kind: kind, now: try V.date(input["now"])).map {
+                ["allowance": ($0.allowance * 1000).rounded() / 1000, "elapsed": ($0.elapsed * 1000).rounded() / 1000, "status": "\($0.status)"] as [String: Any]
+            }
         case "normalized":
             return UsageThresholds.normalized(try V.ints(input["values"]))
         case let op:
