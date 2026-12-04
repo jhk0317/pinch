@@ -6,11 +6,16 @@ import NotifierCore
 enum UsageFormat {
     /// "1h 20m" until a reset (at least a minute).
     static func duration(until date: Date, now: Date) -> String {
+        duration(date.timeIntervalSince(now))
+    }
+
+    /// "2d 4h", "1h 20m" (at least a minute).
+    static func duration(_ seconds: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.day, .hour, .minute]
         formatter.unitsStyle = .abbreviated
         formatter.maximumUnitCount = 2
-        return formatter.string(from: max(60, date.timeIntervalSince(now))) ?? ""
+        return formatter.string(from: max(60, seconds)) ?? ""
     }
 
     /// "Mon 09:00" for the weekly reset.

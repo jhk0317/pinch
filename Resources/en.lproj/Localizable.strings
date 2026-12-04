@@ -189,6 +189,11 @@
 "usage.problem.notFound.help" = "Pinch couldn't find the claude command. The numbers still update after each reply.";
 "usage.problem.stopped" = "· auto-refresh paused";
 "usage.problem.stopped.help" = "/usage printed something that isn't usage, so Pinch stopped running it on its own. Refresh by hand to try again.";
+"usage.pace.help" = "Pace now: %d%% · %@ in";
+"usage.pace.a11y" = "pace %d%%, %@";
+"usage.pace.comfortable" = "within pace";
+"usage.pace.near" = "near pace";
+"usage.pace.over" = "over pace";
 "menu.usageTurnOn" = "Turn on usage…";
 "menu.usageWaiting" = "Usage shows after Claude Code's next reply or a refresh (Pro, Max and Ultra plans)";
 "menu.usageDetails" = "Usage details on claude.ai…";
@@ -202,7 +207,7 @@
 "settings.usage.display" = "Display";
 "settings.usage.menuBar" = "Next to Clawd";
 "settings.usage.menuBar.always" = "Always";
-"settings.usage.menuBar.whenWarning" = "Past a threshold";
+"settings.usage.menuBar.whenWarning" = "When yellow or red";
 "settings.usage.menuBar.off" = "Off";
 "settings.usage.terminal" = "Show in Claude Code's status line";
 "settings.usage.alerts" = "Alerts";

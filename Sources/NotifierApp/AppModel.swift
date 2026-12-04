@@ -380,9 +380,7 @@ final class AppModel {
         statusItem?.update(working: working, badge: attention.badgeCount,
                            sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
                            warning: preferences.onboardingDone && !health.isHealthy)
-        statusItem?.setUsage(UsageDisplay.menuBar(
-            usageInstalled ? usage : nil, sessionThresholds: preferences.sessionThresholds,
-            weeklyThresholds: preferences.weeklyThresholds, mode: preferences.usageMenuBar, now: Date()))
+        statusItem?.setUsage(UsageDisplay.menuBar(usageInstalled ? usage : nil, mode: preferences.usageMenuBar, now: Date()))
         let label = attention.badgeCount > 0
             ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
             : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName)
@@ -522,8 +520,6 @@ final class AppModel {
         usageMenu.reading = usageInstalled ? usage : nil
         usageMenu.refreshing = usageRefresh.running
         usageMenu.problem = usageProblem
-        usageMenu.sessionThresholds = preferences.sessionThresholds
-        usageMenu.weeklyThresholds = preferences.weeklyThresholds
     }
 
     private func updateStatusLineConfig() {

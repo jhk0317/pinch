@@ -189,6 +189,11 @@
 "usage.problem.notFound.help" = "claude 명령을 찾지 못했어요. 답이 올 때마다 갱신되는 건 그대로예요.";
 "usage.problem.stopped" = "· 자동 새로고침 멈춤";
 "usage.problem.stopped.help" = "/usage가 사용량이 아닌 걸 출력해서 자동 실행을 멈췄어요. 직접 새로고침하면 다시 시도해요.";
+"usage.pace.help" = "지금 페이스 %d%% · %@ 지남";
+"usage.pace.a11y" = "페이스 %d%%, %@";
+"usage.pace.comfortable" = "여유";
+"usage.pace.near" = "페이스에 가까움";
+"usage.pace.over" = "페이스 넘음";
 "menu.usageTurnOn" = "사용량 보기 켜기…";
 "menu.usageWaiting" = "Claude Code가 다음에 답하거나 새로고침하면 사용량이 보여요 (Pro, Max, Ultra 요금제)";
 "menu.usageDetails" = "claude.ai에서 자세히 보기…";
@@ -202,7 +207,7 @@
 "settings.usage.display" = "표시";
 "settings.usage.menuBar" = "Clawd 옆";
 "settings.usage.menuBar.always" = "항상";
-"settings.usage.menuBar.whenWarning" = "기준치를 넘을 때만";
+"settings.usage.menuBar.whenWarning" = "노랑이나 빨강일 때만";
 "settings.usage.menuBar.off" = "끄기";
 "settings.usage.terminal" = "Claude Code status line에 표시";
 "settings.usage.alerts" = "알림";

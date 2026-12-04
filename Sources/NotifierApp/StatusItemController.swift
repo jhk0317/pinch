@@ -16,7 +16,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var hidden = false
     private var screensAsleep = false
     /// Usage beside Clawd (spec §5.11): "42%", or "W 85%" for the week, colored by level.
-    private var usage: (weekly: Bool, percent: Int, level: UsageLevel)?
+    private var usage: (weekly: Bool, percent: Int, pace: UsagePaceStatus)?
     /// What the sequencer is playing, so an unchanged state never restarts it.
     private var playing: String?
     private lazy var sequencer = FrameSequencer.on(spriteLayer) { [weak self] in self?.spriteFrames[$0] }
@@ -59,8 +59,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if newlyBroken { shake() }
     }
 
-    func setUsage(_ usage: (weekly: Bool, percent: Int, level: UsageLevel)?) {
-        let same = usage?.weekly == self.usage?.weekly && usage?.percent == self.usage?.percent && usage?.level == self.usage?.level
+    func setUsage(_ usage: (weekly: Bool, percent: Int, pace: UsagePaceStatus)?) {
+        let same = usage?.weekly == self.usage?.weekly && usage?.percent == self.usage?.percent && usage?.pace == self.usage?.pace
         guard !same else { return }
         self.usage = usage
         redraw()
@@ -77,15 +77,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
             }
             return
         }
-        let levelColor: NSColor = switch usage.level {
-        case .normal: .labelColor
-        case .warning: .systemOrange
-        case .critical: .systemRed
-        }
-        let color = hidden ? NSColor.clear : levelColor
+        let color = hidden ? NSColor.clear : UsageMenuView.textNSColor(usage.pace)
         let text = usage.weekly ? L10n.f("usage.menuBar.weekly", usage.percent) : L10n.f("usage.menuBar.session", usage.percent)
         button.attributedTitle = NSAttributedString(string: text, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: usage.level == .normal ? .regular : .semibold),
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold),
             .foregroundColor: color,
         ])
         button.imagePosition = .imageLeft
@@ -94,7 +89,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// The usage beside Clawd in words, for VoiceOver (the button's label would hide its title).
     var usageDescription: String? {
         guard let usage else { return nil }
-        return usage.weekly ? L10n.f("a11y.usageWeekly", usage.percent) : L10n.f("a11y.usageSession", usage.percent)
+        let amount = usage.weekly ? L10n.f("a11y.usageWeekly", usage.percent) : L10n.f("a11y.usageSession", usage.percent)
+        return amount + ", " + L10n.t(UsageMenuView.key(usage.pace))
     }
 
     func setAccessibilityLabel(_ label: String) {
