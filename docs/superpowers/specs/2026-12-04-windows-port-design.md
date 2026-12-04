@@ -150,6 +150,9 @@ Mac용 Pinch가 해결하는 문제(어느 Claude Code 세션이 끝났는지 �
 
 - 데이터는 Mac과 같다. Claude Code가 status line 명령에 넘겨주는 `rate_limits`만 쓰고, 로그인 정보는 읽지 않는다.
 - 도우미의 `statusline` 모드, 읽은 값 합치기, 기준치 점프, 리셋 알림 모두 Mac 문서 §5.11 그대로다.
+- `/usage` 새로고침(2026-12-04 추가)도 Mac 문서 §5.11 그대로다. 규칙, 명령 인자, 결과 판정, 상태 파일 위치는 Pinch.Core에 이미 있고 공유 벡터로 Mac과 맞춘다. 메뉴와 설정, 잠금과 입력 없음 감지는 Plan 4에서 붙인다.
+  - Windows에서 claude 찾기: 기본 설치(`%USERPROFILE%\.local\bin\claude.exe`), npm(`%APPDATA%\npm\claude.cmd`), PATH 순서다. Plan 4가 프로브 결과로 확정한다.
+  - `claude.cmd`(npm 설치)는 cmd가 인자의 따옴표를 다시 해석하므로, `--settings` JSON은 파일로 넘긴다(실행기의 `settingsFile`).
 - **Windows에서 다른 점:** Claude Code는 status line 명령을 Git Bash가 있으면 Git Bash로, 없으면 PowerShell로 실행한다. 그래서 우리 명령은 두 셸 모두에서 돌아가야 한다.
   - 경로는 슬래시로 쓴다.
   - 사용자 이름에 공백이나 한글이 있어도 돼야 한다.
