@@ -56,6 +56,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var usageLimitBack = true
     /// "Not now" on the menu's "Turn on usage…": stop offering it there (Settings still can).
     public var usageOfferDismissed = false
+    /// How often Pinch runs `claude -p /usage` when the numbers are older than this (seconds; 0 = never).
+    public var usageRefreshInterval: TimeInterval = UsageRefreshPolicy.defaultInterval
 
     public init() {}
 
@@ -85,6 +87,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         weeklyThresholds = try c.decodeIfPresent([Int].self, forKey: .weeklyThresholds) ?? d.weeklyThresholds
         usageLimitBack = try c.decodeIfPresent(Bool.self, forKey: .usageLimitBack) ?? d.usageLimitBack
         usageOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .usageOfferDismissed) ?? d.usageOfferDismissed
+        usageRefreshInterval = try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval
     }
 
     public func isSnoozed(at now: Date) -> Bool {

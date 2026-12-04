@@ -13,6 +13,33 @@ import Testing
         case "merge":
             guard let fresh = try V.reading(input["fresh"]) else { throw VectorError.badInput("fresh") }
             return V.json(fresh.merged(into: try V.reading(input["saved"]), now: try V.date(input["now"])))
+        case "refresh":
+            var policy = UsageRefreshPolicy()
+            var results: [Any] = []
+            for case let step as [String: Any] in input["steps"] as? [Any] ?? [] {
+                var result: [String: Any] = [:]
+                if let due = step["due"] as? [String: Any] {
+                    result["due"] = policy.isDue(now: try V.date(due["now"]), newest: due["newest"] is NSNull || due["newest"] == nil ? nil : try V.date(due["newest"]),
+                                                 interval: (due["interval"] as? NSNumber)?.doubleValue ?? 0, userIdle: (due["idle"] as? NSNumber)?.doubleValue ?? 0,
+                                                 locked: due["locked"] as? Bool ?? false)
+                } else if step["begin"] != nil {
+                    result["began"] = policy.begin(now: try V.date(step["begin"]))
+                } else if let outcome = UsageRefreshOutcome(rawValue: step["finish"] as? String ?? "") {
+                    policy.finish(outcome, now: try V.date(step["now"]))
+                } else {
+                    throw VectorError.badInput("refresh step \(step.keys.sorted())")
+                }
+                result["running"] = policy.running
+                result["failures"] = policy.failures
+                result["stopped"] = policy.stopped
+                results.append(result)
+            }
+            return results
+        case "refreshOutcome":
+            return UsageCommand.outcome(exitCode: Int32((input["exitCode"] as? NSNumber)?.intValue ?? 0), output: input["output"] as? String ?? "",
+                                        saved: try V.reading(input["saved"]), startedAt: try V.date(input["startedAt"])).rawValue
+        case "statePath":
+            return ClaudeConfig.statePath(settingsPath: input["settingsPath"] as? String ?? "", home: input["home"] as? String ?? "")
         case "newest":
             return V.json(UsageReading.newest(try V.reading(input["a"]), try V.reading(input["b"])))
         case "claudeState":

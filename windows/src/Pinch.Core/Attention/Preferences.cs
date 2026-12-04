@@ -53,6 +53,8 @@ public sealed class AppPreferences
     public int[] WeeklyThresholds { get; set; } = [.. UsageThresholds.Defaults];
     public bool UsageLimitBack { get; set; } = true;
     public bool UsageOfferDismissed { get; set; }
+    /// <summary>How often Pinch runs <c>claude -p /usage</c> when the numbers are older than this (seconds; 0 = never).</summary>
+    public double UsageRefreshInterval { get; set; } = UsageRefreshPolicy.DefaultInterval;
 
     public static AppPreferences FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, PinchJsonContext.Default.AppPreferences) ?? new AppPreferences();

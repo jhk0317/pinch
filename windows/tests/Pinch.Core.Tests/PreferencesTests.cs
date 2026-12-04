@@ -133,3 +133,13 @@ public class QuietInstallTests
         Assert.False(QuietInstall.IsRelaunchAfterUpdate(now.AddSeconds(60), now));
     }
 }
+
+public class UsageRefreshPreferenceTests
+{
+    [Fact]
+    public void UsageRefreshDefaultsToEveryMinuteAndReadsTheMacKey()
+    {
+        Assert.Equal(60, AppPreferences.FromJson("""{"soundID":"pen"}"""u8).UsageRefreshInterval);
+        Assert.Equal(0, AppPreferences.FromJson("""{"usageRefreshInterval":0}"""u8).UsageRefreshInterval);
+    }
+}

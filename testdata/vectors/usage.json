@@ -958,6 +958,651 @@
         "text" : "not json"
       },
       "name" : "claudeState: not JSON"
+    },
+    {
+      "expected" : [
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        }
+      ],
+      "input" : {
+        "fn" : "refresh",
+        "steps" : [
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : 900,
+              "now" : 1000
+            }
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : 950,
+              "now" : 1000
+            }
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1000
+            }
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 0,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1000
+            }
+          }
+        ]
+      },
+      "name" : "refresh: due only when the numbers are older than the interval, and never when off"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        }
+      ],
+      "input" : {
+        "fn" : "refresh",
+        "steps" : [
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : true,
+              "newest" : 0,
+              "now" : 1000
+            }
+          },
+          {
+            "due" : {
+              "idle" : 300,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : 0,
+              "now" : 1000
+            }
+          },
+          {
+            "due" : {
+              "idle" : 299,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : 0,
+              "now" : 1000
+            }
+          }
+        ]
+      },
+      "name" : "refresh: waits while the Mac is locked or nobody has touched it for 5 minutes"
+    },
+    {
+      "expected" : [
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "began" : false,
+          "failures" : 0,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 1,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 1,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 1,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 1,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 2,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : false,
+          "failures" : 2,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 2,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 2,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 3,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 3,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 4,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 4,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 5,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 5,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 6,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 6,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 7,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 7,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 8,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 8,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 9,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 9,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 10,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 10,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 11,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 11,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 12,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 12,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "began" : true,
+          "failures" : 12,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        }
+      ],
+      "input" : {
+        "fn" : "refresh",
+        "steps" : [
+          {
+            "begin" : 1000
+          },
+          {
+            "begin" : 1001
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 2000
+            }
+          },
+          {
+            "finish" : "failed",
+            "now" : 1003
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1100
+            }
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1123
+            }
+          },
+          {
+            "begin" : 1123
+          },
+          {
+            "finish" : "failed",
+            "now" : 1124
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1350
+            }
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 1364
+            }
+          },
+          {
+            "begin" : 2000
+          },
+          {
+            "finish" : "failed",
+            "now" : 2000
+          },
+          {
+            "begin" : 2001
+          },
+          {
+            "finish" : "failed",
+            "now" : 2001
+          },
+          {
+            "begin" : 2002
+          },
+          {
+            "finish" : "failed",
+            "now" : 2002
+          },
+          {
+            "begin" : 2003
+          },
+          {
+            "finish" : "failed",
+            "now" : 2003
+          },
+          {
+            "begin" : 2004
+          },
+          {
+            "finish" : "failed",
+            "now" : 2004
+          },
+          {
+            "begin" : 2005
+          },
+          {
+            "finish" : "failed",
+            "now" : 2005
+          },
+          {
+            "begin" : 2006
+          },
+          {
+            "finish" : "failed",
+            "now" : 2006
+          },
+          {
+            "begin" : 2007
+          },
+          {
+            "finish" : "failed",
+            "now" : 2007
+          },
+          {
+            "begin" : 2008
+          },
+          {
+            "finish" : "failed",
+            "now" : 2008
+          },
+          {
+            "begin" : 2009
+          },
+          {
+            "finish" : "failed",
+            "now" : 2009
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 3809
+            }
+          },
+          {
+            "begin" : 5000
+          },
+          {
+            "finish" : "refreshed",
+            "now" : 5003
+          }
+        ]
+      },
+      "name" : "refresh: one run at a time; failures double the wait up to 30 minutes"
+    },
+    {
+      "expected" : [
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true,
+          "stopped" : false
+        },
+        {
+          "failures" : 1,
+          "running" : false,
+          "stopped" : true
+        },
+        {
+          "due" : false,
+          "failures" : 1,
+          "running" : false,
+          "stopped" : true
+        },
+        {
+          "began" : true,
+          "failures" : 1,
+          "running" : true,
+          "stopped" : true
+        },
+        {
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false,
+          "stopped" : false
+        }
+      ],
+      "input" : {
+        "fn" : "refresh",
+        "steps" : [
+          {
+            "begin" : 1000
+          },
+          {
+            "finish" : "unrecognized",
+            "now" : 1003
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : null,
+              "now" : 9000
+            }
+          },
+          {
+            "begin" : 9000
+          },
+          {
+            "finish" : "refreshed",
+            "now" : 9003
+          },
+          {
+            "due" : {
+              "idle" : 0,
+              "interval" : 60,
+              "locked" : false,
+              "newest" : 9003,
+              "now" : 9100
+            }
+          }
+        ]
+      },
+      "name" : "refresh: output that isn't usage stops automatic runs until a manual one works"
+    },
+    {
+      "expected" : "refreshed",
+      "input" : {
+        "exitCode" : 0,
+        "fn" : "refreshOutcome",
+        "output" : "Current session: 8% used · resets Dec 4 at 2:20pm (Asia/Seoul)\n",
+        "saved" : {
+          "observedAt" : 1001,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 15
+          }
+        },
+        "startedAt" : 1000
+      },
+      "name" : "refreshOutcome: printed usage and Claude saved new numbers"
+    },
+    {
+      "expected" : "failed",
+      "input" : {
+        "exitCode" : 0,
+        "fn" : "refreshOutcome",
+        "output" : "Current session: 8% used · resets Dec 4 at 2:20pm (Asia/Seoul)\n",
+        "saved" : {
+          "observedAt" : 1001,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 15
+          }
+        },
+        "startedAt" : 1010
+      },
+      "name" : "refreshOutcome: the saved numbers are older than the run"
+    },
+    {
+      "expected" : "failed",
+      "input" : {
+        "exitCode" : 0,
+        "fn" : "refreshOutcome",
+        "output" : "Current session: 8% used · resets Dec 4 at 2:20pm (Asia/Seoul)\n",
+        "saved" : null,
+        "startedAt" : 1000
+      },
+      "name" : "refreshOutcome: nothing saved"
+    },
+    {
+      "expected" : "failed",
+      "input" : {
+        "exitCode" : 1,
+        "fn" : "refreshOutcome",
+        "output" : "Not logged in",
+        "saved" : {
+          "observedAt" : 1001,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 15
+          }
+        },
+        "startedAt" : 1000
+      },
+      "name" : "refreshOutcome: exited with an error (not logged in, offline)"
+    },
+    {
+      "expected" : "unrecognized",
+      "input" : {
+        "exitCode" : 0,
+        "fn" : "refreshOutcome",
+        "output" : "Sure! Here's your usage…",
+        "saved" : {
+          "observedAt" : 1001,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 15
+          }
+        },
+        "startedAt" : 1000
+      },
+      "name" : "refreshOutcome: printed something that isn't usage"
+    },
+    {
+      "expected" : "/Users/j/.claude.json",
+      "input" : {
+        "fn" : "statePath",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/.claude/settings.json"
+      },
+      "name" : "statePath: the default config folder keeps it in the home folder"
+    },
+    {
+      "expected" : "/Users/j/work-claude/.claude.json",
+      "input" : {
+        "fn" : "statePath",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/work-claude/settings.json"
+      },
+      "name" : "statePath: a CLAUDE_CONFIG_DIR keeps it inside that folder"
     }
   ]
 }

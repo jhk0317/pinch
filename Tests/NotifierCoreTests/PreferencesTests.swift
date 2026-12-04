@@ -68,3 +68,10 @@ import Testing
     p.usageUnderOwnLine = true
     #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(p)) == p)
 }
+
+@Test func usageRefreshDefaultsToEveryMinuteAndRoundTrips() throws {
+    let old = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"soundID":"pen"}"#.utf8))
+    #expect(old.usageRefreshInterval == 60)
+    let off = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"usageRefreshInterval":0}"#.utf8))
+    #expect(off.usageRefreshInterval == 0)
+}

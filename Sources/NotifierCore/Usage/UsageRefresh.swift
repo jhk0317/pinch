@@ -1,0 +1,216 @@
+import Foundation
+
+/// What one `/usage` run came to.
+public enum UsageRefreshOutcome: String, Codable, Equatable, Sendable {
+    /// It printed usage and Claude Code saved new numbers.
+    case refreshed
+    /// Not logged in, offline, timed out, or no new numbers: try again later, waiting longer each time.
+    case failed
+    /// It printed something that isn't usage (a model's answer, an API-key account's cost view):
+    /// automatic runs stop until a manual refresh works, so Pinch can never use the plan on its own.
+    case unrecognized
+}
+
+/// When Pinch runs `claude -p /usage` on its own. Claude Code's status line already confirms the
+/// numbers after every response, so a run is due only when they're older than the interval, while
+/// someone is at the Mac (usage elsewhere shows up within a minute of coming back).
+public struct UsageRefreshPolicy: Equatable, Sendable {
+    /// No automatic runs after this long without keyboard or mouse input.
+    public static let idlePause: TimeInterval = 300
+    /// The longest wait after failures (the interval doubles per failure up to this).
+    public static let maxBackoff: TimeInterval = 1800
+    public static let intervals: [TimeInterval] = [60, 300, 600]
+    public static let defaultInterval: TimeInterval = 60
+
+    public private(set) var running = false
+    public private(set) var lastAttempt: Date?
+    public private(set) var failures = 0
+    public private(set) var stopped = false
+
+    public init() {}
+
+    /// `newest`: when the shown numbers were last confirmed. `interval` 0 means off.
+    public func isDue(now: Date, newest: Date?, interval: TimeInterval, userIdle: TimeInterval, locked: Bool) -> Bool {
+        guard interval > 0, !running, !stopped, !locked, userIdle < Self.idlePause else { return false }
+        if let newest, now.timeIntervalSince(newest) < interval { return false }
+        guard let lastAttempt else { return true }
+        let wait = failures == 0 ? interval : min(interval * pow(2, Double(failures)), Self.maxBackoff)
+        return now.timeIntervalSince(lastAttempt) >= wait
+    }
+
+    /// Starts a run (automatic or the refresh button); false while one is running.
+    public mutating func begin(now: Date) -> Bool {
+        guard !running else { return false }
+        running = true
+        lastAttempt = now
+        return true
+    }
+
+    public mutating func finish(_ outcome: UsageRefreshOutcome, now: Date) {
+        running = false
+        lastAttempt = now
+        switch outcome {
+        case .refreshed: failures = 0; stopped = false
+        case .failed: failures += 1
+        case .unrecognized: failures += 1; stopped = true
+        }
+    }
+}
+
+/// `claude -p /usage`, run the way Pinch runs it: the user's own Claude Code, no hooks, MCP servers,
+/// saved session or prompt history, and a model name that doesn't exist, so the run can only ever
+/// answer locally. `/usage` is answered by Claude Code itself and saves what it fetched in its state
+/// file, which `UsageReading.parse(claudeState:)` reads.
+public enum UsageCommand {
+    public static let guardModel = "pinch-usage-only"
+    public static let settings = #"{"disableAllHooks":true}"#
+    public static let arguments = ["-p", "/usage", "--model", guardModel, "--no-session-persistence",
+                                   "--strict-mcp-config", "--settings", settings]
+    public static let environment = ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"]
+    public static let timeout: TimeInterval = 30
+    /// What every plan line of `/usage` prints ("Current session: 8% used · resets …").
+    public static let usageMarker = "% used"
+
+    /// `saved`: Claude Code's state file read after the run; it must hold numbers fetched by this run.
+    public static func outcome(exitCode: Int32, output: String, saved: UsageReading?, startedAt: Date) -> UsageRefreshOutcome {
+        guard exitCode == 0 else { return .failed }
+        guard output.contains(usageMarker) else { return .unrecognized }
+        guard let saved, saved.observedAt.timeIntervalSince(startedAt) >= -1 else { return .failed }
+        return .refreshed
+    }
+}
+
+extension ClaudeConfig {
+    /// Claude Code's state file (`.claude.json`): in the home folder by default, inside
+    /// `CLAUDE_CONFIG_DIR` when that is set.
+    public static func statePath(settingsPath: String, home: String) -> String {
+        let dir = (settingsPath as NSString).deletingLastPathComponent
+        return dir == home + "/.claude" ? home + "/.claude.json" : dir + "/.claude.json"
+    }
+}
+
+/// Where `claude` is and the `PATH` it needs (an npm install runs on `node`). A menu-bar app has
+/// neither, so Pinch asks the user's login shell once.
+public enum ClaudeLocator {
+    public static let marker = "__PINCH_CLAUDE__="
+
+    public struct Found: Equatable, Sendable {
+        public var executable: String
+        public var path: String
+        public init(executable: String, path: String) {
+            self.executable = executable
+            self.path = path
+        }
+    }
+
+    /// Prints `<marker><claude>` then `<marker><PATH>`, after anything the rc files print.
+    public static let probeScript = "printf '\\n\(marker)%s\\n\(marker)%s\\n' \"$(command -v claude)\" \"$PATH\""
+
+    public static func parseProbe(_ output: String) -> Found? {
+        let values = output.components(separatedBy: "\n").filter { $0.hasPrefix(marker) }.map { String($0.dropFirst(marker.count)) }
+        guard values.count >= 2, let executable = values[values.count - 2].nilIfEmpty, executable.hasPrefix("/") else { return nil }
+        return Found(executable: executable, path: values[values.count - 1])
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Runs a program in its own process group with a time limit, and returns what it printed.
+public enum UsageCommandRunner {
+    public struct Result: Equatable, Sendable {
+        public var exitCode: Int32
+        public var output: String
+    }
+
+    public static func run(executable: URL, path: String, directory: URL, timeout: TimeInterval) async -> Result {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: runBlocking(executable: executable, path: path, directory: directory, timeout: timeout))
+            }
+        }
+    }
+
+    static func runBlocking(executable: URL, path: String, directory: URL, timeout: TimeInterval) -> Result {
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = path
+        environment.merge(UsageCommand.environment) { _, new in new }
+        var fileActions: posix_spawn_file_actions_t? = nil
+        var attributes: posix_spawnattr_t? = nil
+        posix_spawn_file_actions_init(&fileActions)
+        posix_spawnattr_init(&attributes)
+        defer {
+            posix_spawn_file_actions_destroy(&fileActions)
+            posix_spawnattr_destroy(&attributes)
+        }
+        var pipe: [Int32] = [0, 0]
+        guard Darwin.pipe(&pipe) == 0 else { return Result(exitCode: -1, output: "") }
+        posix_spawn_file_actions_addopen(&fileActions, 0, "/dev/null", O_RDONLY, 0)
+        posix_spawn_file_actions_adddup2(&fileActions, pipe[1], 1)
+        posix_spawn_file_actions_adddup2(&fileActions, pipe[1], 2)
+        posix_spawn_file_actions_addclose(&fileActions, pipe[0])
+        posix_spawn_file_actions_addchdir_np(&fileActions, directory.path)
+        // Its own process group, so a timeout stops everything it started.
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))
+        posix_spawnattr_setpgroup(&attributes, 0)
+
+        let argv: [UnsafeMutablePointer<CChar>?] = ([executable.path] + UsageCommand.arguments).map { strdup($0) } + [nil]
+        let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        defer { (argv + envp).forEach { free($0) } }
+        var pid: pid_t = 0
+        let spawned = posix_spawn(&pid, executable.path, &fileActions, &attributes, argv, envp)
+        close(pipe[1])
+        guard spawned == 0 else {
+            close(pipe[0])
+            return Result(exitCode: -1, output: "")
+        }
+
+        let reader = PipeReader(descriptor: pipe[0])
+        let deadline = Date().addingTimeInterval(timeout)
+        var status: Int32 = 0
+        var exited = false
+        while Date() < deadline {
+            if waitpid(pid, &status, WNOHANG) == pid { exited = true; break }
+            usleep(50_000)
+        }
+        if !exited {
+            kill(-pid, SIGTERM)
+            usleep(300_000)
+            kill(-pid, SIGKILL)
+            waitpid(pid, &status, 0)
+        }
+        let output = reader.finish(waitingUpTo: exited ? 2 : 0.2)
+        let code: Int32 = exited && (status & 0x7f) == 0 ? (status >> 8) & 0xff : -1
+        return Result(exitCode: code, output: output)
+    }
+}
+
+/// Drains a pipe on its own thread so a chatty program can't block on a full pipe.
+private final class PipeReader: @unchecked Sendable {
+    private let descriptor: Int32
+    private let lock = NSLock()
+    private var data = Data()
+    private let done = DispatchSemaphore(value: 0)
+
+    init(descriptor: Int32) {
+        self.descriptor = descriptor
+        Thread.detachNewThread { [self] in
+            var buffer = [UInt8](repeating: 0, count: 16_384)
+            while true {
+                let count = read(descriptor, &buffer, buffer.count)
+                if count <= 0 { break }
+                lock.lock(); data.append(contentsOf: buffer[0..<count]); lock.unlock()
+            }
+            close(descriptor)
+            done.signal()
+        }
+    }
+
+    /// What was read; waits a little for the end (a killed group's pipe closes once all are gone).
+    func finish(waitingUpTo seconds: TimeInterval) -> String {
+        _ = done.wait(timeout: .now() + seconds)
+        lock.lock(); defer { lock.unlock() }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
