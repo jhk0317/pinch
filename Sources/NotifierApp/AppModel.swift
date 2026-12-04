@@ -302,7 +302,7 @@ final class AppModel {
         alert.informativeText = L10n.f("uninstall.body", files.map(Self.tilde).joined(separator: "\n"))
         alert.addButton(withTitle: L10n.t("uninstall.confirm")).hasDestructiveAction = true
         alert.addButton(withTitle: L10n.t("uninstall.cancel"))
-        NSApp.activate()
+        NSApp.bringPinchForward()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         uninstall(settingsFiles: files)
     }
@@ -561,7 +561,7 @@ final class AppModel {
         alert.informativeText = L10n.f("usage.offer.body", (statusLine.settingsURL.path as NSString).abbreviatingWithTildeInPath)
         alert.addButton(withTitle: L10n.t("usage.offer.turnOn"))
         alert.addButton(withTitle: L10n.t("usage.offer.notNow"))
-        NSApp.activate()
+        NSApp.bringPinchForward()
         if alert.runModal() == .alertFirstButtonReturn {
             if let message = turnOnUsage() {
                 let failed = NSAlert()

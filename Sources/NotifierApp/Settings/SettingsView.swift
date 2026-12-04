@@ -389,16 +389,22 @@ struct AboutSettings: View {
     }
 }
 
-/// Opens SwiftUI content in a normal window for this menu-bar-only app.
+/// Opens SwiftUI content in a normal window for this menu-bar-only app. While one is open Pinch is a
+/// regular app (a Dock icon, ⌘Tab, its menus with ⌘W and ⌘Q), as the user's earlier usage app does:
+/// macOS then brings the window forward, where a menu-bar-only app's activation can be refused and
+/// leave it behind. Back to menu-bar-only when the last one closes.
 @MainActor
 final class WindowPresenter {
     private var windows: [String: NSWindow] = [:]
+    private var closeObservers: [String: NSObjectProtocol] = [:]
 
     func show<Content: View>(_ key: String, title: String, @ViewBuilder content: () -> Content) {
         showController(key, title: title) { NSHostingController(rootView: content()) }
     }
 
     func showController(_ key: String, title: String, make: () -> NSViewController) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.bringPinchForward()   // first: a window ordered front while Pinch is inactive stays behind
         if let window = windows[key] {
             window.makeKeyAndOrderFront(nil)
         } else {
@@ -411,9 +417,18 @@ final class WindowPresenter {
             if controller is NSTabViewController { window.toolbarStyle = .preference }
             window.center()
             windows[key] = window
+            closeObservers[key] = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.windowClosing(key) }
+            }
             window.makeKeyAndOrderFront(nil)
         }
-        NSApp.activate()
+    }
+
+    /// The last of Pinch's windows is closing: back to the menu bar only.
+    private func windowClosing(_ key: String) {
+        let othersOpen = windows.contains { $0.key != key && $0.value.isVisible }
+        if !othersOpen { NSApp.setActivationPolicy(.accessory) }
     }
 
     func controller(_ key: String) -> NSViewController? { windows[key]?.contentViewController }

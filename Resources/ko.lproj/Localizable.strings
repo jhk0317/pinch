@@ -227,3 +227,15 @@
 "settings.usage.refresh.60" = "1분마다";
 "settings.usage.refresh.300" = "5분마다";
 "settings.usage.refresh.600" = "10분마다";
+
+"mainMenu.edit" = "편집";
+"mainMenu.undo" = "실행 취소";
+"mainMenu.redo" = "실행 복귀";
+"mainMenu.cut" = "오려두기";
+"mainMenu.copy" = "복사하기";
+"mainMenu.paste" = "붙여넣기";
+"mainMenu.selectAll" = "전체 선택";
+"mainMenu.window" = "윈도우";
+"mainMenu.close" = "닫기";
+"mainMenu.hide" = "%@ 가리기";
+"mainMenu.quit" = "%@ 종료";

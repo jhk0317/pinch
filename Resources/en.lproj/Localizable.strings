@@ -227,3 +227,15 @@
 "settings.usage.refresh.60" = "Every minute";
 "settings.usage.refresh.300" = "Every 5 minutes";
 "settings.usage.refresh.600" = "Every 10 minutes";
+
+"mainMenu.edit" = "Edit";
+"mainMenu.undo" = "Undo";
+"mainMenu.redo" = "Redo";
+"mainMenu.cut" = "Cut";
+"mainMenu.copy" = "Copy";
+"mainMenu.paste" = "Paste";
+"mainMenu.selectAll" = "Select All";
+"mainMenu.window" = "Window";
+"mainMenu.close" = "Close";
+"mainMenu.hide" = "Hide %@";
+"mainMenu.quit" = "Quit %@";

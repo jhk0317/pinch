@@ -52,7 +52,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, @preconcurrency SPUStandardUs
 
     /// "Check for Updates…": a menu-bar app has to come forward for Sparkle's window to show in front.
     func checkForUpdates() {
-        NSApp.activate()
+        NSApp.bringPinchForward()
         controller.checkForUpdates(nil)
     }
 

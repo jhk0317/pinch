@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.lock = lock
         self.model = model
+        NSApp.mainMenu = MainMenu.make(appName: model.appName)
         model.start()
     }
 
