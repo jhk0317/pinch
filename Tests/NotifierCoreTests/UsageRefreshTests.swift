@@ -56,7 +56,9 @@ private func t(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds)
     let printed = "Current session: 8% used · resets Dec 4 at 2:20pm (Asia/Seoul)\n"
     let fresh = UsageReading(session: nil, weekly: UsageWindow(usedPercentage: 15, resetsAt: t(9000)), observedAt: t(1001))
     #expect(UsageCommand.outcome(exitCode: 0, output: printed, saved: fresh, startedAt: t(1000)) == .refreshed)
-    #expect(UsageCommand.outcome(exitCode: 0, output: printed, saved: fresh, startedAt: t(1010)) == .failed)   // old numbers
+    // Claude Code saves /usage numbers at most once a minute: younger ones stay, and are as fresh as it gets.
+    #expect(UsageCommand.outcome(exitCode: 0, output: printed, saved: fresh, startedAt: t(1010)) == .refreshed)
+    #expect(UsageCommand.outcome(exitCode: 0, output: printed, saved: fresh, startedAt: t(1001 + UsageCommand.claudeSaveInterval)) == .failed)   // old numbers
     #expect(UsageCommand.outcome(exitCode: 0, output: printed, saved: nil, startedAt: t(1000)) == .failed)
     #expect(UsageCommand.outcome(exitCode: 1, output: "Not logged in", saved: fresh, startedAt: t(1000)) == .failed)
     // Anything else (an answer from a model, an API-key account's cost view): never run it on its own again.

@@ -1334,7 +1334,7 @@
       "name" : "refreshOutcome: printed usage and Claude saved new numbers"
     },
     {
-      "expected" : "failed",
+      "expected" : "refreshed",
       "input" : {
         "exitCode" : 0,
         "fn" : "refreshOutcome",
@@ -1349,7 +1349,7 @@
         },
         "startedAt" : 1010
       },
-      "name" : "refreshOutcome: the saved numbers are older than the run"
+      "name" : "refreshOutcome: numbers saved under a minute before the run count (Claude Code keeps them)"
     },
     {
       "expected" : "failed",
@@ -1848,6 +1848,24 @@
         }
       },
       "name" : "pace: a window that already reset has none"
+    },
+    {
+      "expected" : "failed",
+      "input" : {
+        "exitCode" : 0,
+        "fn" : "refreshOutcome",
+        "output" : "Current session: 8% used · resets Dec 4 at 2:20pm (Asia/Seoul)\n",
+        "saved" : {
+          "observedAt" : 1001,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 15
+          }
+        },
+        "startedAt" : 1061
+      },
+      "name" : "refreshOutcome: numbers saved a minute or more before the run, and not again"
     }
   ]
 }

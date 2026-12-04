@@ -82,6 +82,8 @@ public static class UsageCommand
     public const string Settings = """{"disableAllHooks":true,"autoMemoryEnabled":false}""";
     public const double Timeout = 30;
     public const string UsageMarker = "% used";
+    /// <summary>Claude Code saves what <c>/usage</c> fetched at most this often: younger saved numbers stay as they are.</summary>
+    public const double ClaudeSaveInterval = 60;
     /// <summary>No prompt history; Claude Code's background calls to its small model hit the guard too; no update starts inside a run.</summary>
     public static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
     {
@@ -106,12 +108,15 @@ public static class UsageCommand
     public static IReadOnlyList<string> Arguments(string settings = Settings) =>
         ["-p", "/usage", "--model", GuardModel, "--no-session-persistence", "--strict-mcp-config", "--settings", settings];
 
-    /// <summary><paramref name="saved"/>: Claude Code's state file read after the run; it must hold numbers fetched by this run.</summary>
+    /// <summary>
+    /// <paramref name="saved"/>: Claude Code's state file read after the run. It must hold numbers this run fetched, or numbers
+    /// under a minute old when it started, which Claude Code keeps (<see cref="ClaudeSaveInterval"/>).
+    /// </summary>
     public static UsageRefreshOutcome Outcome(int exitCode, string output, UsageReading? saved, DateTimeOffset startedAt)
     {
         if (exitCode != 0) return UsageRefreshOutcome.Failed;
         if (!output.Contains(UsageMarker, StringComparison.Ordinal)) return UsageRefreshOutcome.Unrecognized;
-        return saved is not null && (saved.ObservedAt - startedAt).TotalSeconds >= -1 ? UsageRefreshOutcome.Refreshed : UsageRefreshOutcome.Failed;
+        return saved is not null && (startedAt - saved.ObservedAt).TotalSeconds < ClaudeSaveInterval ? UsageRefreshOutcome.Refreshed : UsageRefreshOutcome.Failed;
     }
 }
 

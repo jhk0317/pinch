@@ -91,12 +91,15 @@ public enum UsageCommand {
     public static let timeout: TimeInterval = 30
     /// What every plan line of `/usage` prints ("Current session: 8% used · resets …").
     public static let usageMarker = "% used"
+    /// Claude Code saves what `/usage` fetched at most this often: younger saved numbers stay as they are.
+    public static let claudeSaveInterval: TimeInterval = 60
 
-    /// `saved`: Claude Code's state file read after the run; it must hold numbers fetched by this run.
+    /// `saved`: Claude Code's state file read after the run. It must hold numbers this run fetched, or
+    /// numbers under a minute old when it started, which Claude Code keeps (`claudeSaveInterval`).
     public static func outcome(exitCode: Int32, output: String, saved: UsageReading?, startedAt: Date) -> UsageRefreshOutcome {
         guard exitCode == 0 else { return .failed }
         guard output.contains(usageMarker) else { return .unrecognized }
-        guard let saved, saved.observedAt.timeIntervalSince(startedAt) >= -1 else { return .failed }
+        guard let saved, startedAt.timeIntervalSince(saved.observedAt) < claudeSaveInterval else { return .failed }
         return .refreshed
     }
 }
