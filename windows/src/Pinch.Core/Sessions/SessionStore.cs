@@ -41,12 +41,14 @@ public sealed class SessionStore
             var type = e.NotificationType ?? "";
             if (type != "permission_prompt" && !InputNotifications.Contains(type)) return [];
         }
+        // The session's folder is where it started; Cwd alone would follow Claude's cd (an older helper sends only that).
+        var folder = e.ProjectDir ?? e.Cwd;
         if (!Sessions.TryGetValue(id, out var session))
-            session = new Session { Id = id, Cwd = e.Cwd ?? "", State = SessionState.Idle, StateSince = at, LastEventAt = at, Origin = e.Origin };
+            session = new Session { Id = id, Cwd = folder ?? "", State = SessionState.Idle, StateSince = at, LastEventAt = at, Origin = e.Origin };
         session.LastEventAt = at;
         session.Origin = e.Origin;
         if (e.Event != "SessionStart") session.HasActivity = true;
-        if (e.Cwd is { } cwd) session.Cwd = cwd;
+        if (folder is not null) session.Cwd = folder;
         if (e.TranscriptPath is { } transcript) session.TranscriptPath = transcript;
 
         var effects = new List<StoreEffect>();

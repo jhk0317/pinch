@@ -17063,6 +17063,262 @@
         "tail" : "{\"type\":\"assistant\",\"message\":{\"content\":\"1\\n2\\n3\"}}\r\n{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"[Request interrupted by user]\"}]}}"
       },
       "name" : "transcript: windows line ends"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1,
+              "name" : "j",
+              "prompt" : "ship?",
+              "since" : 1,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 2,
+              "name" : "j",
+              "prompt" : "ship?",
+              "since" : 1,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+            {
+              "jumpOut" : {
+                "lines" : [
+                  {
+                    "kind" : "done",
+                    "raisedAt" : 3,
+                    "session" : "s1"
+                  }
+                ],
+                "overflow" : 0,
+                "sound" : "done"
+              }
+            }
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 3,
+                "kind" : "done",
+                "session" : "s1"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 3,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 3,
+              "name" : "j",
+              "prompt" : "ship?",
+              "since" : 3,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s2"
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 3,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1",
+            "s2"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 3,
+              "name" : "j",
+              "prompt" : "ship?",
+              "since" : 3,
+              "state" : "done",
+              "transcript" : null
+            },
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/eeg-pipeline/src",
+              "detail" : null,
+              "id" : "s2",
+              "lastEventAt" : 4,
+              "name" : "src",
+              "prompt" : "go",
+              "since" : 4,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/j",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "project_dir" : "/Users/j",
+              "prompt" : "ship?",
+              "session_id" : "s1",
+              "ts" : 1,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/.claude",
+              "event" : "PostToolUse",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "project_dir" : "/Users/j",
+              "session_id" : "s1",
+              "tool_name" : "Bash",
+              "ts" : 2,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 0,
+              "cwd" : "/Users/j/.claude",
+              "event" : "Stop",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "project_dir" : "/Users/j",
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 3,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/eeg-pipeline/src",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s2",
+              "ts" : 4,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "sessions: named by the folder they started in, not where Claude cd'ed; an older helper's cwd still works"
     }
   ]
 }

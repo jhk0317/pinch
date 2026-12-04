@@ -33,12 +33,14 @@ public struct SessionStore: Codable, Equatable, Sendable {
             guard type == "permission_prompt" || Self.inputNotifications.contains(type) else { return [] }
         }
 
+        // The session's folder is where it started; `cwd` alone would follow Claude's `cd` (an older helper sends only that).
+        let folder = e.projectDir ?? e.cwd
         var session = sessions[id] ?? Session(
-            id: id, cwd: e.cwd ?? "", state: .idle, stateSince: at, lastEventAt: at, origin: e.origin)
+            id: id, cwd: folder ?? "", state: .idle, stateSince: at, lastEventAt: at, origin: e.origin)
         session.lastEventAt = at
         session.origin = e.origin
         if e.event != "SessionStart" { session.hasActivity = true }
-        if let cwd = e.cwd { session.cwd = cwd }
+        if let folder { session.cwd = folder }
         if let transcript = e.transcriptPath { session.transcriptPath = transcript }
 
         var effects: [StoreEffect] = []

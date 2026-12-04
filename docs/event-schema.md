@@ -21,7 +21,8 @@ reuses it unchanged; only the helper and the app shell change per OS.
 | `ts` | double | Unix seconds when the hook ran |
 | `event` | string | `hook_event_name` |
 | `session_id` | string | `session_id` (required) |
-| `cwd` | string? | `cwd` |
+| `cwd` | string? | `cwd` (follows Claude's `cd`) |
+| `project_dir` | string? | env `CLAUDE_PROJECT_DIR`: the folder the session started in. Pinch names the session by it, falling back to `cwd` |
 | `transcript_path` | string? | `transcript_path` |
 | `prompt` | string? | `UserPromptSubmit.prompt`, ≤ 200 characters + `…` |
 | `notification_type` | string? | `Notification.notification_type` |

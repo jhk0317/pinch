@@ -329,3 +329,19 @@ func markInterruptedLeavesOtherStates(from: SessionState) {
     var plain = store(in: .working)
     #expect(plain.apply(ev("Stop", ts: 3, bg: 0, cron: 0), waitingGrace: grace) == [.raise(sessionID: "s1", kind: .done, at: date(3))])
 }
+
+@Test func aSessionKeepsItsNameWhenClaudeChangesFolder() {
+    // Claude ran `cd ~/.claude` in a session started in ~: the alert must still say "j", not ".claude".
+    var s = SessionStore()
+    var start = ev("SessionStart", ts: 1, cwd: "/Users/j")
+    start.projectDir = "/Users/j"
+    _ = s.apply(start, waitingGrace: grace)
+    var stop = ev("Stop", ts: 2, cwd: "/Users/j/.claude", bg: 0, cron: 0)
+    stop.projectDir = "/Users/j"
+    _ = s.apply(stop, waitingGrace: grace)
+    #expect(s.sessions["s1"]?.cwd == "/Users/j")
+    #expect(s.displayName(for: "s1") == "j")
+    // An event from an older helper (no project folder) still names the session by cwd.
+    _ = s.apply(ev("UserPromptSubmit", "s2", ts: 3, cwd: "/Users/j/Desktop/eeg-pipeline", prompt: "go"), waitingGrace: grace)
+    #expect(s.sessions["s2"]?.cwd == "/Users/j/Desktop/eeg-pipeline")
+}

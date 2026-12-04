@@ -40,6 +40,7 @@ public enum HookPayload {
             event: event,
             sessionID: sessionID,
             cwd: fields["cwd"] as? String,
+            projectDir: environment["CLAUDE_PROJECT_DIR"].flatMap { $0.isEmpty ? nil : $0 },
             transcriptPath: fields["transcript_path"] as? String,
             prompt: truncated(fields["prompt"] as? String),
             notificationType: fields["notification_type"] as? String,

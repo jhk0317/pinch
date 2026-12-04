@@ -51,6 +51,7 @@ public static class HookPayload
                 Event = hookEvent,
                 SessionId = sessionId,
                 Cwd = Str(f, "cwd"),
+                ProjectDir = Env("CLAUDE_PROJECT_DIR") is { Length: > 0 } project ? project : null,
                 TranscriptPath = Str(f, "transcript_path"),
                 Prompt = Truncated(Str(f, "prompt")),
                 NotificationType = Str(f, "notification_type"),

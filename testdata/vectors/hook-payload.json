@@ -943,6 +943,77 @@
         }
       },
       "name" : "interactive: sdk-py attended"
+    },
+    {
+      "expected" : {
+        "background_task_count" : 2,
+        "cwd" : "/Users/j/Desktop/eeg-pipeline/.claude",
+        "event" : "Stop",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "project_dir" : "/Users/j/Desktop/eeg-pipeline",
+        "session_cron_count" : 0,
+        "session_id" : "09c7f111-aaaa",
+        "stop_hook_active" : false,
+        "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "CLAUDE_PROJECT_DIR" : "/Users/j/Desktop/eeg-pipeline",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "background_tasks" : [
+            {
+              "command" : "sleep 15",
+              "description" : "Sleep",
+              "id" : "bmam5cp17",
+              "status" : "running",
+              "type" : "shell"
+            },
+            {
+              "command" : "make",
+              "description" : "Build",
+              "id" : "x2",
+              "status" : "running",
+              "type" : "shell"
+            }
+          ],
+          "cwd" : "/Users/j/Desktop/eeg-pipeline/.claude",
+          "effort" : "high",
+          "hook_event_name" : "Stop",
+          "last_assistant_message" : "done",
+          "permission_mode" : "default",
+          "prompt_id" : "p1",
+          "session_crons" : [
+
+          ],
+          "session_id" : "09c7f111-aaaa",
+          "stop_hook_active" : false,
+          "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: CLAUDE_PROJECT_DIR (where the session started) rides along; cwd follows Claude's cd"
     }
   ]
 }

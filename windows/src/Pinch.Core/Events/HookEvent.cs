@@ -38,7 +38,10 @@ public sealed record HookEvent
     [JsonPropertyName("ts"), JsonRequired] public double Ts { get; init; }
     [JsonPropertyName("event"), JsonRequired] public required string Event { get; init; }
     [JsonPropertyName("session_id"), JsonRequired] public required string SessionId { get; init; }
+    /// <summary>The working directory now: follows Claude's <c>cd</c>.</summary>
     [JsonPropertyName("cwd")] public string? Cwd { get; init; }
+    /// <summary><c>CLAUDE_PROJECT_DIR</c>: the folder the session started in. Stays put when Claude runs <c>cd</c>.</summary>
+    [JsonPropertyName("project_dir")] public string? ProjectDir { get; init; }
     [JsonPropertyName("transcript_path")] public string? TranscriptPath { get; init; }
     [JsonPropertyName("prompt")] public string? Prompt { get; init; }
     [JsonPropertyName("notification_type")] public string? NotificationType { get; init; }

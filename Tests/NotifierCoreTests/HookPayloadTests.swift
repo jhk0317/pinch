@@ -110,3 +110,13 @@ func attendedParsing(raw: String, expected: Bool?) throws {
     #expect(try make(json(object)).stopHookActive == true)
     #expect(try make(json(base)).stopHookActive == nil)
 }
+
+@Test func keepsTheFolderTheSessionStartedIn() throws {
+    // `cwd` follows Claude's `cd`; CLAUDE_PROJECT_DIR stays where the session started (hooks docs).
+    var env = iTermEnv
+    env["CLAUDE_PROJECT_DIR"] = "/Users/j"
+    let e = try make(json(["session_id": "s", "hook_event_name": "Stop", "cwd": "/Users/j/.claude"]), env: env)
+    #expect(e.cwd == "/Users/j/.claude")
+    #expect(e.projectDir == "/Users/j")
+    #expect(try make(json(["session_id": "s", "hook_event_name": "Stop"])).projectDir == nil)
+}

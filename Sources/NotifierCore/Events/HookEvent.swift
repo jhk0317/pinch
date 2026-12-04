@@ -62,7 +62,10 @@ public struct HookEvent: Codable, Equatable, Sendable {
     /// `hook_event_name`, verbatim.
     public var event: String
     public var sessionID: String
+    /// The working directory now: follows Claude's `cd`.
     public var cwd: String?
+    /// `CLAUDE_PROJECT_DIR`: the folder the session started in. Stays put when Claude runs `cd`.
+    public var projectDir: String?
     public var transcriptPath: String?
     public var prompt: String?
     public var notificationType: String?
@@ -78,7 +81,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
 
     public init(
         v: Int = HookEvent.schemaVersion, ts: Double, event: String, sessionID: String,
-        cwd: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
+        cwd: String? = nil, projectDir: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
         notificationType: String? = nil, message: String? = nil, toolName: String? = nil,
         source: String? = nil, reason: String? = nil, backgroundTaskCount: Int? = nil,
         sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, origin: Origin = Origin()
@@ -88,6 +91,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         self.event = event
         self.sessionID = sessionID
         self.cwd = cwd
+        self.projectDir = projectDir
         self.transcriptPath = transcriptPath
         self.prompt = prompt
         self.notificationType = notificationType
@@ -105,6 +109,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         case v, ts, event
         case sessionID = "session_id"
         case cwd
+        case projectDir = "project_dir"
         case transcriptPath = "transcript_path"
         case prompt
         case notificationType = "notification_type"
