@@ -73,17 +73,44 @@ private func t(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds)
     // Claude Code otherwise makes a project folder (for auto-memory) for the folder it runs in.
     #expect(UsageCommand.settings.contains(#""autoMemoryEnabled":false"#))
     #expect(UsageCommand.environment["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] == "1")
+    // Background calls to the small model hit the guard too; no update starts inside a 3-second run.
+    #expect(UsageCommand.environment["ANTHROPIC_DEFAULT_HAIKU_MODEL"] == UsageCommand.guardModel)
+    #expect(UsageCommand.environment["ANTHROPIC_SMALL_FAST_MODEL"] == UsageCommand.guardModel)
+    #expect(UsageCommand.environment["DISABLE_AUTOUPDATER"] == "1")
+}
+
+@Test func oddIntervalsSnapToTheChoicesInSettings() {
+    #expect(UsageRefreshPolicy.normalizedInterval(0) == 0)
+    #expect(UsageRefreshPolicy.normalizedInterval(-5) == 0)
+    #expect(UsageRefreshPolicy.normalizedInterval(1) == 60)
+    #expect(UsageRefreshPolicy.normalizedInterval(200) == 300)
+    #expect(UsageRefreshPolicy.normalizedInterval(99_999) == 600)
+    let decoded = try? JSONDecoder().decode(AppPreferences.self, from: Data(#"{"usageRefreshInterval":5}"#.utf8))
+    #expect(decoded?.usageRefreshInterval == 60)
 }
 
 @Test func claudeStateLivesNextToTheConfigDirectory() {
-    #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j") == "/Users/j/.claude.json")
-    #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j") == "/Users/j/work-claude/.claude.json")
+    let custom: (String) -> Bool = { $0 == "/Users/j/work-claude/.claude.json" }
+    #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j", fileExists: custom) == "/Users/j/.claude.json")
+    #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j", fileExists: custom) == "/Users/j/work-claude/.claude.json")
+}
+
+@Test func aSettingsFileOutsideAConfigFolderUsesTheDefaultAccount() {
+    // A project's .claude/settings.json, or ~/.claude reached through a symlink: no state file there.
+    let none: (String) -> Bool = { _ in false }
+    #expect(ClaudeConfig.customConfigDir(settingsPath: "/Users/j/code/app/.claude/settings.json", home: "/Users/j", fileExists: none) == nil)
+    #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/dotfiles/claude/settings.json", home: "/Users/j", fileExists: none) == "/Users/j/.claude.json")
+    #expect(UsageCommand.environment(settingsPath: "/Users/j/dotfiles/claude/settings.json", home: "/Users/j", fileExists: none)["CLAUDE_CONFIG_DIR"] == nil)
+    // CLAUDE_CONFIG_DIR set to ~/.claude itself keeps its state inside.
+    let inside: (String) -> Bool = { $0 == "/Users/j/.claude/.claude.json" }
+    #expect(ClaudeConfig.customConfigDir(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j", fileExists: inside) == "/Users/j/.claude")
 }
 
 @Test func aCustomConfigFolderIsPassedToTheRun() {
-    #expect(UsageCommand.environment(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j") == ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"])
-    #expect(UsageCommand.environment(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j")
-        == ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1", "CLAUDE_CONFIG_DIR": "/Users/j/work-claude"])
+    let custom: (String) -> Bool = { $0 == "/Users/j/work-claude/.claude.json" }
+    #expect(UsageCommand.environment(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j", fileExists: custom) == UsageCommand.environment)
+    #expect(UsageCommand.environment(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j", fileExists: custom)
+        == UsageCommand.environment.merging(["CLAUDE_CONFIG_DIR": "/Users/j/work-claude"]) { a, _ in a })
 }
 
 @Test func loginShellProbeGivesClaudeAndPath() {
@@ -91,6 +118,15 @@ private func t(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds)
     #expect(ClaudeLocator.parseProbe(output) == ClaudeLocator.Found(executable: "/Users/j/.local/bin/claude", path: "/usr/bin:/opt/homebrew/bin"))
     #expect(ClaudeLocator.parseProbe("\(ClaudeLocator.marker)\n\(ClaudeLocator.marker)/usr/bin\n") == nil)   // not installed
     #expect(ClaudeLocator.parseProbe("no markers") == nil)
+}
+
+@Test func anAliasedClaudeStillGivesThePath() {
+    // `alias claude=~/.claude/local/claude` (the old local installer): no file found, but the PATH (nvm's node) is kept.
+    let output = "\(ClaudeLocator.marker)alias claude=~/.claude/local/claude\n\(ClaudeLocator.marker)/Users/j/.nvm/versions/node/v22/bin:/usr/bin\n"
+    #expect(ClaudeLocator.parseProbe(output) == nil)
+    #expect(ClaudeLocator.probedPath(output) == "/Users/j/.nvm/versions/node/v22/bin:/usr/bin")
+    #expect(ClaudeLocator.probedPath("no markers") == nil)
+    #expect(ClaudeLocator.probeScript.contains("whence -p claude"))   // zsh: the file, not the alias
 }
 
 // MARK: running it
@@ -120,6 +156,15 @@ private func script(_ body: String) throws -> URL {
     #expect(ContinuousClock.now - clock < .seconds(5))
 }
 
+@Test func theRunGetsNoneOfPinchsOpenFiles() async throws {
+    // Like the instance lock: if claude inherited it, a run still going when Pinch quits would block the next launch.
+    let held = open("/dev/null", O_RDONLY)
+    defer { close(held) }
+    let fake = try script("if [ -e /dev/fd/\(held) ]; then echo leaked; else echo clean; fi")
+    let result = await UsageCommandRunner.run(executable: fake, path: "/usr/bin:/bin", directory: fake.deletingLastPathComponent(), timeout: 10)
+    #expect(result.output.contains("clean"))
+}
+
 @Test func theRunnerReportsAMissingProgram() async {
     let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: "/nonexistent/claude"), path: "/usr/bin",
                                               directory: FileManager.default.temporaryDirectory, timeout: 1)
@@ -145,8 +190,8 @@ func liveUsageRefreshAgainstTheRealClaude() async throws {
     let started = Date()
     let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: found.executable), path: found.path,
                                               directory: FileManager.default.temporaryDirectory, timeout: UsageCommand.timeout,
-                                              extra: UsageCommand.environment(settingsPath: settings, home: home))
-    let state = URL(fileURLWithPath: ClaudeConfig.statePath(settingsPath: settings, home: home))
+                                              extra: UsageCommand.environment(settingsPath: settings, home: home, fileExists: FileManager.default.fileExists(atPath:)))
+    let state = URL(fileURLWithPath: ClaudeConfig.statePath(settingsPath: settings, home: home, fileExists: FileManager.default.fileExists(atPath:)))
     let saved = (try? Data(contentsOf: state)).flatMap(UsageReading.parse(claudeState:))
     #expect(UsageCommand.outcome(exitCode: result.exitCode, output: result.output, saved: saved, startedAt: started) == .refreshed)
 }

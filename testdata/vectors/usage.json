@@ -1589,43 +1589,168 @@
     {
       "expected" : "/Users/j/.claude.json",
       "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
         "fn" : "statePath",
         "home" : "/Users/j",
         "settingsPath" : "/Users/j/.claude/settings.json"
       },
-      "name" : "statePath: the default config folder keeps it in the home folder"
+      "name" : "statePath: the default config folder"
     },
     {
       "expected" : "/Users/j/work-claude/.claude.json",
       "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
         "fn" : "statePath",
         "home" : "/Users/j",
         "settingsPath" : "/Users/j/work-claude/settings.json"
       },
-      "name" : "statePath: a CLAUDE_CONFIG_DIR keeps it inside that folder"
+      "name" : "statePath: a CLAUDE_CONFIG_DIR folder (it holds Claude Code's state file)"
+    },
+    {
+      "expected" : "/Users/j/.claude.json",
+      "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
+        "fn" : "statePath",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/code/app/.claude/settings.json"
+      },
+      "name" : "statePath: a project's .claude folder (no state file there) uses the default"
+    },
+    {
+      "expected" : "/Users/j/.claude/.claude.json",
+      "input" : {
+        "existing" : [
+          "/Users/j/.claude/.claude.json"
+        ],
+        "fn" : "statePath",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/.claude/settings.json"
+      },
+      "name" : "statePath: CLAUDE_CONFIG_DIR set to ~/.claude itself"
     },
     {
       "expected" : {
-        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1"
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL" : "pinch-usage-only",
+        "ANTHROPIC_SMALL_FAST_MODEL" : "pinch-usage-only",
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+        "DISABLE_AUTOUPDATER" : "1"
       },
       "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
         "fn" : "refreshEnvironment",
         "home" : "/Users/j",
         "settingsPath" : "/Users/j/.claude/settings.json"
       },
-      "name" : "refreshEnvironment: the default config folder adds nothing"
+      "name" : "refreshEnvironment: the default config folder"
     },
     {
       "expected" : {
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL" : "pinch-usage-only",
+        "ANTHROPIC_SMALL_FAST_MODEL" : "pinch-usage-only",
         "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
-        "CLAUDE_CONFIG_DIR" : "/Users/j/work-claude"
+        "CLAUDE_CONFIG_DIR" : "/Users/j/work-claude",
+        "DISABLE_AUTOUPDATER" : "1"
       },
       "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
         "fn" : "refreshEnvironment",
         "home" : "/Users/j",
         "settingsPath" : "/Users/j/work-claude/settings.json"
       },
-      "name" : "refreshEnvironment: a custom config folder goes to the run as CLAUDE_CONFIG_DIR"
+      "name" : "refreshEnvironment: a CLAUDE_CONFIG_DIR folder (it holds Claude Code's state file)"
+    },
+    {
+      "expected" : {
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL" : "pinch-usage-only",
+        "ANTHROPIC_SMALL_FAST_MODEL" : "pinch-usage-only",
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+        "DISABLE_AUTOUPDATER" : "1"
+      },
+      "input" : {
+        "existing" : [
+          "/Users/j/work-claude/.claude.json"
+        ],
+        "fn" : "refreshEnvironment",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/code/app/.claude/settings.json"
+      },
+      "name" : "refreshEnvironment: a project's .claude folder (no state file there) uses the default"
+    },
+    {
+      "expected" : {
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL" : "pinch-usage-only",
+        "ANTHROPIC_SMALL_FAST_MODEL" : "pinch-usage-only",
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+        "CLAUDE_CONFIG_DIR" : "/Users/j/.claude",
+        "DISABLE_AUTOUPDATER" : "1"
+      },
+      "input" : {
+        "existing" : [
+          "/Users/j/.claude/.claude.json"
+        ],
+        "fn" : "refreshEnvironment",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/.claude/settings.json"
+      },
+      "name" : "refreshEnvironment: CLAUDE_CONFIG_DIR set to ~/.claude itself"
+    },
+    {
+      "expected" : 0,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : 0
+      },
+      "name" : "refreshInterval: 0 s"
+    },
+    {
+      "expected" : 0,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : -5
+      },
+      "name" : "refreshInterval: -5 s"
+    },
+    {
+      "expected" : 60,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : 1
+      },
+      "name" : "refreshInterval: 1 s"
+    },
+    {
+      "expected" : 300,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : 200
+      },
+      "name" : "refreshInterval: 200 s"
+    },
+    {
+      "expected" : 300,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : 300
+      },
+      "name" : "refreshInterval: 300 s"
+    },
+    {
+      "expected" : 600,
+      "input" : {
+        "fn" : "refreshInterval",
+        "seconds" : 99999
+      },
+      "name" : "refreshInterval: 99999 s"
     }
   ]
 }

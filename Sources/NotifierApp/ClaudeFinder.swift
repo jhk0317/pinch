@@ -7,12 +7,14 @@ enum ClaudeFinder {
     static func find() -> ClaudeLocator.Found? {
         let files = FileManager.default
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        if let output = ClaudeConfigLocator.run(shell, ["-l", "-i", "-c", ClaudeLocator.probeScript], timeout: 5),
-           let found = ClaudeLocator.parseProbe(output), files.isExecutableFile(atPath: found.executable) {
+        let output = ClaudeConfigLocator.run(shell, ["-l", "-i", "-c", ClaudeLocator.probeScript], timeout: 5)
+        if let output, let found = ClaudeLocator.parseProbe(output), files.isExecutableFile(atPath: found.executable) {
             return found
         }
+        // Not found by name (an alias, say): the installers' places, still with the shell's PATH for `node`.
         let home = files.homeDirectoryForCurrentUser.path
-        let path = ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
+        let path = output.flatMap(ClaudeLocator.probedPath)
+            ?? ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
         let candidates = ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
         return candidates.first { files.isExecutableFile(atPath: $0) }.map { ClaudeLocator.Found(executable: $0, path: path) }
     }

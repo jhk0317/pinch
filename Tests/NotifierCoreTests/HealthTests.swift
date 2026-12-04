@@ -48,3 +48,11 @@ private let cmd = HookInstaller.command(for: URL(fileURLWithPath: "/Users/me/Lib
     #expect(again != nil)
     again?.release()
 }
+
+@Test func theInstanceLockIsNotInheritedByChildProcesses() throws {
+    // A child still running when Pinch quits would otherwise hold the lock, and the next launch would say "already running".
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("pinch-lock-\(UUID().uuidString)/.lock")
+    let lock = try #require(InstanceLock.acquire(at: url))
+    defer { lock.release() }
+    #expect(lock.closesOnExec)
+}

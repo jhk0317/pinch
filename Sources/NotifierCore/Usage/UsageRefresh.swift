@@ -22,6 +22,12 @@ public struct UsageRefreshPolicy: Equatable, Sendable {
     public static let intervals: [TimeInterval] = [60, 300, 600]
     public static let defaultInterval: TimeInterval = 60
 
+    /// A saved interval as one of the choices in Settings (0 or less: off).
+    public static func normalizedInterval(_ seconds: TimeInterval) -> TimeInterval {
+        guard seconds > 0 else { return 0 }
+        return intervals.min { abs($0 - seconds) < abs($1 - seconds) } ?? defaultInterval
+    }
+
     public private(set) var running = false
     public private(set) var lastAttempt: Date?
     public private(set) var failures = 0
@@ -66,14 +72,20 @@ public enum UsageCommand {
     public static let settings = #"{"disableAllHooks":true,"autoMemoryEnabled":false}"#
     public static let arguments = ["-p", "/usage", "--model", guardModel, "--no-session-persistence",
                                    "--strict-mcp-config", "--settings", settings]
-    public static let environment = ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"]
+    /// No prompt history; Claude Code's background calls to its small model hit the guard too; no
+    /// update starts inside a 3-second run.
+    public static let environment = [
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": guardModel,
+        "ANTHROPIC_SMALL_FAST_MODEL": guardModel,
+        "DISABLE_AUTOUPDATER": "1",
+    ]
 
     /// The environment for a run: Claude Code's config folder too when it isn't the default, so the
     /// run uses the same account and saves into the state file Pinch reads (`ClaudeConfig.statePath`).
-    public static func environment(settingsPath: String, home: String) -> [String: String] {
+    public static func environment(settingsPath: String, home: String, fileExists: (String) -> Bool) -> [String: String] {
         var result = environment
-        let dir = (settingsPath as NSString).deletingLastPathComponent
-        if dir != home + "/.claude" { result["CLAUDE_CONFIG_DIR"] = dir }
+        result["CLAUDE_CONFIG_DIR"] = ClaudeConfig.customConfigDir(settingsPath: settingsPath, home: home, fileExists: fileExists)
         return result
     }
     public static let timeout: TimeInterval = 30
@@ -90,11 +102,18 @@ public enum UsageCommand {
 }
 
 extension ClaudeConfig {
-    /// Claude Code's state file (`.claude.json`): in the home folder by default, inside
-    /// `CLAUDE_CONFIG_DIR` when that is set.
-    public static func statePath(settingsPath: String, home: String) -> String {
+    /// The folder Claude Code was given as `CLAUDE_CONFIG_DIR`, or nil for the default. The settings
+    /// file's folder counts only when it holds Claude Code's state file (`.claude.json`), which Claude
+    /// Code keeps there in that case: a project's `.claude` folder or the target of a symlinked
+    /// `~/.claude` doesn't, and must not get another account or a new state file.
+    public static func customConfigDir(settingsPath: String, home: String, fileExists: (String) -> Bool) -> String? {
         let dir = (settingsPath as NSString).deletingLastPathComponent
-        return dir == home + "/.claude" ? home + "/.claude.json" : dir + "/.claude.json"
+        return fileExists(dir + "/.claude.json") ? dir : nil
+    }
+
+    /// Claude Code's state file: `~/.claude.json` by default, inside `CLAUDE_CONFIG_DIR` when that is set.
+    public static func statePath(settingsPath: String, home: String, fileExists: (String) -> Bool) -> String {
+        (customConfigDir(settingsPath: settingsPath, home: home, fileExists: fileExists) ?? home) + "/.claude.json"
     }
 }
 
@@ -112,13 +131,23 @@ public enum ClaudeLocator {
         }
     }
 
-    /// Prints `<marker><claude>` then `<marker><PATH>`, after anything the rc files print.
-    public static let probeScript = "printf '\\n\(marker)%s\\n\(marker)%s\\n' \"$(command -v claude)\" \"$PATH\""
+    /// Prints `<marker><claude>` then `<marker><PATH>`, after anything the rc files print. The file,
+    /// not an alias: zsh `whence -p`, bash `type -P`, else `command -v`.
+    public static let probeScript = "printf '\\n\(marker)%s\\n\(marker)%s\\n' "
+        + "\"$(whence -p claude 2>/dev/null || type -P claude 2>/dev/null || command -v claude)\" \"$PATH\""
 
     public static func parseProbe(_ output: String) -> Found? {
         let values = output.components(separatedBy: "\n").filter { $0.hasPrefix(marker) }.map { String($0.dropFirst(marker.count)) }
         guard values.count >= 2, let executable = values[values.count - 2].nilIfEmpty, executable.hasPrefix("/") else { return nil }
         return Found(executable: executable, path: values[values.count - 1])
+    }
+
+    /// The login shell's `PATH`, also when `claude` itself wasn't found (an alias), so a fallback
+    /// location still runs with the user's `node`.
+    public static func probedPath(_ output: String) -> String? {
+        let values = output.components(separatedBy: "\n").filter { $0.hasPrefix(marker) }.map { String($0.dropFirst(marker.count)) }
+        guard values.count >= 2 else { return nil }
+        return values[values.count - 1].nilIfEmpty
     }
 }
 
@@ -164,7 +193,8 @@ public enum UsageCommandRunner {
         posix_spawn_file_actions_addclose(&fileActions, pipe[0])
         posix_spawn_file_actions_addchdir_np(&fileActions, directory.path)
         // Its own process group, so a timeout stops everything it started.
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP))
+        // Nothing but stdin, stdout and stderr: not the instance lock, not other runs' pipes.
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
 
         let argv: [UnsafeMutablePointer<CChar>?] = ([executable.path] + UsageCommand.arguments).map { strdup($0) } + [nil]

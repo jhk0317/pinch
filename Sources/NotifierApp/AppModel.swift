@@ -73,6 +73,8 @@ final class AppModel {
     static let claudeStateCheckInterval: TimeInterval = 2
     private var usageRefresh = UsageRefreshPolicy()
     private var usageProblem: UsageRefreshProblem?
+    /// When the last refresh failed; newer numbers from a reply clear a failure note.
+    private var usageProblemAt: Date?
     private var claudeLocation: ClaudeLocator.Found?
     /// What the menu's usage section shows; it follows along while the menu is open.
     let usageMenu = UsageMenuState()
@@ -422,12 +424,16 @@ final class AppModel {
             statusLineUsage = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
             changed = true
         }
-        if now.timeIntervalSince(lastClaudeStateCheck) >= Self.claudeStateCheckInterval {
+        if usageInstalled, now.timeIntervalSince(lastClaudeStateCheck) >= Self.claudeStateCheckInterval {
             lastClaudeStateCheck = now
             changed = readClaudeState() || changed
         }
         if changed {
             usage = UsageReading.newest(statusLineUsage, commandUsage)
+            if usageProblem != .stopped, let at = usageProblemAt, let usage, usage.observedAt > at {
+                usageProblem = nil
+                usageProblemAt = nil
+            }
             if usageInstalled, let usage {
                 notices += usageMonitor.observe(usage.current(now: now), session: preferences.sessionThresholds,
                                                 weekly: preferences.weeklyThresholds)
@@ -455,7 +461,8 @@ final class AppModel {
 
     private var claudeStateURL: URL {
         URL(fileURLWithPath: ClaudeConfig.statePath(settingsPath: statusLine.settingsURL.path,
-                                                    home: FileManager.default.homeDirectoryForCurrentUser.path))
+                                                    home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                                    fileExists: FileManager.default.fileExists(atPath:)))
     }
 
     private static func modificationDate(_ url: URL) -> Date? {
@@ -474,15 +481,20 @@ final class AppModel {
         updateUsageMenu()
         let known = claudeLocation, statePath = claudeStateURL, directory = paths.root
         let environment = UsageCommand.environment(settingsPath: statusLine.settingsURL.path,
-                                                   home: FileManager.default.homeDirectoryForCurrentUser.path)
+                                                   home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                                   fileExists: FileManager.default.fileExists(atPath:))
         Task.detached(priority: .utility) { [weak self] in
-            let found = known ?? ClaudeFinder.find()
+            let found = known.flatMap { FileManager.default.isExecutableFile(atPath: $0.executable) ? $0 : nil } ?? ClaudeFinder.find()
             var outcome = UsageRefreshOutcome.failed
             if let found {
                 let started = Date()
                 let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: found.executable), path: found.path,
                                                           directory: directory, timeout: UsageCommand.timeout, extra: environment)
-                let saved = (try? Data(contentsOf: statePath)).flatMap(UsageReading.parse(claudeState:))
+                var saved = (try? Data(contentsOf: statePath)).flatMap(UsageReading.parse(claudeState:))
+                if saved == nil {   // caught mid-write: once more
+                    try? await Task.sleep(for: .milliseconds(300))
+                    saved = (try? Data(contentsOf: statePath)).flatMap(UsageReading.parse(claudeState:))
+                }
                 outcome = UsageCommand.outcome(exitCode: result.exitCode, output: result.output, saved: saved, startedAt: started)
                 if outcome != .refreshed {
                     debugLog.info("usage refresh \(outcome.rawValue, privacy: .public): exit \(result.exitCode) \(String(result.output.prefix(200)), privacy: .private)")
@@ -494,7 +506,8 @@ final class AppModel {
 
     private func finishUsageRefresh(_ outcome: UsageRefreshOutcome, found: ClaudeLocator.Found?) {
         usageRefresh.finish(outcome, now: Date())
-        claudeLocation = outcome == .refreshed ? found : nil   // look again next time
+        claudeLocation = found   // kept while the file is there (asking the login shell again runs the user's rc files)
+        usageProblemAt = outcome == .refreshed ? nil : Date()
         usageProblem = switch outcome {
         case .refreshed: nil
         case .unrecognized: .stopped

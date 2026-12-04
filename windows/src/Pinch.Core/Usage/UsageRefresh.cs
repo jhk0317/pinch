@@ -31,6 +31,10 @@ public sealed class UsageRefreshPolicy
     public const double DefaultInterval = 60;
     public static readonly IReadOnlyList<double> Intervals = [60, 300, 600];
 
+    /// <summary>A saved interval as one of the choices in Settings (0 or less: off).</summary>
+    public static double NormalizedInterval(double seconds) =>
+        seconds <= 0 ? 0 : Intervals.MinBy(choice => Math.Abs(choice - seconds));
+
     public bool Running { get; private set; }
     public DateTimeOffset? LastAttempt { get; private set; }
     public int Failures { get; private set; }
@@ -78,19 +82,23 @@ public static class UsageCommand
     public const string Settings = """{"disableAllHooks":true,"autoMemoryEnabled":false}""";
     public const double Timeout = 30;
     public const string UsageMarker = "% used";
-    public static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string> { ["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] = "1" };
+    /// <summary>No prompt history; Claude Code's background calls to its small model hit the guard too; no update starts inside a run.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
+    {
+        ["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] = "1",
+        ["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = GuardModel,
+        ["ANTHROPIC_SMALL_FAST_MODEL"] = GuardModel,
+        ["DISABLE_AUTOUPDATER"] = "1",
+    };
 
     /// <summary>
     /// The environment for a run: Claude Code's config folder too when it isn't the default, so the run uses the
     /// same account and saves into the state file Pinch reads (<see cref="ClaudeConfig.StatePath"/>).
     /// </summary>
-    public static IReadOnlyDictionary<string, string> EnvironmentFor(string settingsPath, string home)
+    public static IReadOnlyDictionary<string, string> EnvironmentFor(string settingsPath, string home, Func<string, bool> fileExists)
     {
         var result = new Dictionary<string, string>(Environment);
-        var cut = settingsPath.LastIndexOfAny(['/', '\\']);
-        var dir = cut < 0 ? "" : settingsPath[..cut];
-        var separator = cut < 0 ? '/' : settingsPath[cut];
-        if (dir != home + separator + ".claude") result["CLAUDE_CONFIG_DIR"] = dir;
+        if (ClaudeConfig.CustomConfigDir(settingsPath, home, fileExists) is { } dir) result["CLAUDE_CONFIG_DIR"] = dir;
         return result;
     }
 
@@ -110,15 +118,24 @@ public static class UsageCommand
 public static class ClaudeConfig
 {
     /// <summary>
-    /// Claude Code's state file (<c>.claude.json</c>): in the home folder by default, inside
-    /// <c>CLAUDE_CONFIG_DIR</c> when that is set. Either separator, kept as given.
+    /// The folder Claude Code was given as <c>CLAUDE_CONFIG_DIR</c>, or null for the default. The settings file's folder
+    /// counts only when it holds Claude Code's state file (<c>.claude.json</c>), which Claude Code keeps there in that
+    /// case: a project's <c>.claude</c> folder doesn't, and must not get another account or a new state file.
     /// </summary>
-    public static string StatePath(string settingsPath, string home)
+    public static string? CustomConfigDir(string settingsPath, string home, Func<string, bool> fileExists)
     {
-        var cut = settingsPath.LastIndexOfAny(['/', '\\']);
-        var dir = cut < 0 ? "" : settingsPath[..cut];
-        var separator = cut < 0 ? '/' : settingsPath[cut];
-        return dir == home + separator + ".claude" ? home + separator + ".claude.json" : dir + separator + ".claude.json";
+        var (dir, separator) = Folder(settingsPath);
+        return fileExists(dir + separator + ".claude.json") ? dir : null;
+    }
+
+    /// <summary>Claude Code's state file: <c>~/.claude.json</c> by default, inside <c>CLAUDE_CONFIG_DIR</c> when that is set. Either separator, kept as given.</summary>
+    public static string StatePath(string settingsPath, string home, Func<string, bool> fileExists) =>
+        (CustomConfigDir(settingsPath, home, fileExists) ?? home) + Folder(settingsPath).Separator + ".claude.json";
+
+    static (string Dir, char Separator) Folder(string path)
+    {
+        var cut = path.LastIndexOfAny(['/', '\\']);
+        return cut < 0 ? ("", '/') : (path[..cut], path[cut]);
     }
 }
 

@@ -49,7 +49,7 @@ public final class InstanceLock: @unchecked Sendable {
     /// nil when another process (or another holder in this process) has the lock.
     public static func acquire(at url: URL) -> InstanceLock? {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let fd = open(url.path, O_CREAT | O_RDWR, 0o644)
+        let fd = open(url.path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
         guard fd >= 0 else { return nil }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
             close(fd)
@@ -57,6 +57,9 @@ public final class InstanceLock: @unchecked Sendable {
         }
         return InstanceLock(descriptor: fd)
     }
+
+    /// Programs Pinch starts don't get the lock (tests).
+    var closesOnExec: Bool { fcntl(descriptor, F_GETFD) & FD_CLOEXEC != 0 }
 
     public func release() {
         flock(descriptor, LOCK_UN)

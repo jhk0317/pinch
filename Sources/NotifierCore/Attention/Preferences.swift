@@ -87,7 +87,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         weeklyThresholds = try c.decodeIfPresent([Int].self, forKey: .weeklyThresholds) ?? d.weeklyThresholds
         usageLimitBack = try c.decodeIfPresent(Bool.self, forKey: .usageLimitBack) ?? d.usageLimitBack
         usageOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .usageOfferDismissed) ?? d.usageOfferDismissed
-        usageRefreshInterval = try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval
+        usageRefreshInterval = UsageRefreshPolicy.normalizedInterval(
+            try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval)
     }
 
     public func isSnoozed(at now: Date) -> Bool {

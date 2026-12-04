@@ -10,6 +10,9 @@ public class UsageVectorTests
     public static TheoryData<string> MonitorCases => VectorFile.Names("usage-monitor.json");
     public static TheoryData<string> StatusLineCases => VectorFile.Names("statusline.json");
 
+    static HashSet<string> Existing(JsonNode input) =>
+        input["existing"] is JsonArray paths ? paths.Select(p => p!.GetValue<string>()).ToHashSet() : [];
+
     static JsonNode Refresh(JsonArray steps)
     {
         var policy = new UsageRefreshPolicy();
@@ -39,8 +42,9 @@ public class UsageVectorTests
         "refresh" => Refresh(input["steps"]!.AsArray()),
         "refreshOutcome" => JsonValue.Create(UsageCommand.Outcome(input["exitCode"]!.GetValue<int>(), Str(input["output"]) ?? "",
             Reading(input["saved"]), Time(input["startedAt"])).ToString().ToLowerInvariant()),
-        "refreshEnvironment" => JsonSerializer.SerializeToNode(UsageCommand.EnvironmentFor(Str(input["settingsPath"])!, Str(input["home"])!)),
-        "statePath" => JsonValue.Create(ClaudeConfig.StatePath(Str(input["settingsPath"])!, Str(input["home"])!)),
+        "refreshEnvironment" => JsonSerializer.SerializeToNode(UsageCommand.EnvironmentFor(Str(input["settingsPath"])!, Str(input["home"])!, Existing(input).Contains)),
+        "statePath" => JsonValue.Create(ClaudeConfig.StatePath(Str(input["settingsPath"])!, Str(input["home"])!, Existing(input).Contains)),
+        "refreshInterval" => JsonValue.Create(UsageRefreshPolicy.NormalizedInterval(input["seconds"]!.GetValue<double>())),
         "newest" => Json(UsageReading.Newest(Reading(input["a"]), Reading(input["b"]))),
         "claudeState" => Json(UsageReading.ParseClaudeState(System.Text.Encoding.UTF8.GetBytes(Str(input["text"]) ?? ""))),
         "current" => Json(Reading(input["reading"])!.Current(Time(input["now"]))),

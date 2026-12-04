@@ -193,6 +193,9 @@
 "menu.usageWaiting" = "Usage shows after Claude Code's next reply or a refresh (Pro, Max and Ultra plans)";
 "menu.usageDetails" = "Usage details on claude.ai…";
 "menu.usageRefresh" = "Refresh Usage";
+"menu.usage.problem.failed" = "Couldn't refresh usage";
+"menu.usage.problem.notFound" = "Couldn't find Claude Code";
+"menu.usage.problem.stopped" = "Auto-refresh is paused";
 "settings.usage" = "Usage";
 "settings.usage.show" = "Show Claude usage";
 "settings.usage.showNote" = "Adds a status line to Claude Code (%@): that is where Claude Code shares your session and weekly usage. It updates with each reply. Model limits like Fable and extra usage are only on claude.ai.";

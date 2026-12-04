@@ -40,6 +40,26 @@ public sealed class UsageRefreshRunnerTests : IDisposable
     }
 
     [Fact]
+    public void AWindowsConfigFolderCountsOnlyWithClaudeCodesStateFileInIt()
+    {
+        const string home = @"C:\Users\홍 길동";
+        var custom = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"D:\claude-work\.claude.json" };
+        Assert.Equal(@"D:\claude-work", ClaudeConfig.CustomConfigDir(@"D:\claude-work\settings.json", home, custom.Contains));
+        Assert.Equal(@"D:\claude-work\.claude.json", ClaudeConfig.StatePath(@"D:\claude-work\settings.json", home, custom.Contains));
+        Assert.Null(ClaudeConfig.CustomConfigDir(@"C:\code\app\.claude\settings.json", home, custom.Contains));   // a project's folder
+        Assert.Equal(@"C:\Users\홍 길동\.claude.json", ClaudeConfig.StatePath(@"c:\users\홍 길동\.claude\settings.json", home, custom.Contains));
+        Assert.False(UsageCommand.EnvironmentFor(@"C:\code\app\.claude\settings.json", home, custom.Contains).ContainsKey("CLAUDE_CONFIG_DIR"));
+    }
+
+    [Fact]
+    public void TheRunGuardsTheSmallModelAndSkipsUpdates()
+    {
+        Assert.Equal(UsageCommand.GuardModel, UsageCommand.Environment["ANTHROPIC_DEFAULT_HAIKU_MODEL"]);
+        Assert.Equal(UsageCommand.GuardModel, UsageCommand.Environment["ANTHROPIC_SMALL_FAST_MODEL"]);
+        Assert.Equal("1", UsageCommand.Environment["DISABLE_AUTOUPDATER"]);
+    }
+
+    [Fact]
     public void TheRunTurnsOffHooksAndAutoMemory()
     {
         Assert.Contains("\"disableAllHooks\":true", UsageCommand.Settings);

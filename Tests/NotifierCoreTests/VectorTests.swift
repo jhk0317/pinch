@@ -39,9 +39,15 @@ import Testing
             return UsageCommand.outcome(exitCode: Int32((input["exitCode"] as? NSNumber)?.intValue ?? 0), output: input["output"] as? String ?? "",
                                         saved: try V.reading(input["saved"]), startedAt: try V.date(input["startedAt"])).rawValue
         case "refreshEnvironment":
-            return UsageCommand.environment(settingsPath: input["settingsPath"] as? String ?? "", home: input["home"] as? String ?? "")
+            let existing = Set(input["existing"] as? [String] ?? [])
+            return UsageCommand.environment(settingsPath: input["settingsPath"] as? String ?? "", home: input["home"] as? String ?? "",
+                                            fileExists: existing.contains)
         case "statePath":
-            return ClaudeConfig.statePath(settingsPath: input["settingsPath"] as? String ?? "", home: input["home"] as? String ?? "")
+            let existing = Set(input["existing"] as? [String] ?? [])
+            return ClaudeConfig.statePath(settingsPath: input["settingsPath"] as? String ?? "", home: input["home"] as? String ?? "",
+                                          fileExists: existing.contains)
+        case "refreshInterval":
+            return UsageRefreshPolicy.normalizedInterval((input["seconds"] as? NSNumber)?.doubleValue ?? 0)
         case "newest":
             return V.json(UsageReading.newest(try V.reading(input["a"]), try V.reading(input["b"])))
         case "claudeState":

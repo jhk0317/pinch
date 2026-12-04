@@ -116,7 +116,21 @@ final class MenuBuilder: NSObject {
         guard model.usage != nil else {
             let waiting = NSMenuItem(title: L10n.t("menu.usageWaiting"), action: nil, keyEquivalent: "")
             waiting.isEnabled = false
-            return [waiting, action(L10n.t("menu.usageRefresh"), #selector(refreshUsage)), action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+            var items = [waiting]
+            if model.usageMenu.refreshing {
+                let running = NSMenuItem(title: L10n.t("usage.refreshing"), action: nil, keyEquivalent: "")
+                running.isEnabled = false
+                items.append(running)
+            } else {
+                if let problem = model.usageMenu.problem {
+                    let note = NSMenuItem(title: L10n.t("menu." + UsageMenuView.key(problem)), action: nil, keyEquivalent: "")
+                    note.toolTip = L10n.t(UsageMenuView.key(problem) + ".help")
+                    note.isEnabled = false
+                    items.append(note)
+                }
+                items.append(action(L10n.t("menu.usageRefresh"), #selector(refreshUsage)))
+            }
+            return items + [action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
         }
         let view = NSHostingView(rootView: UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() }))
         view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))

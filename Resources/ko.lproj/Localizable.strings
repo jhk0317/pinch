@@ -193,6 +193,9 @@
 "menu.usageWaiting" = "Claude Code가 다음에 답하거나 새로고침하면 사용량이 보여요 (Pro, Max, Ultra 요금제)";
 "menu.usageDetails" = "claude.ai에서 자세히 보기…";
 "menu.usageRefresh" = "사용량 새로고침";
+"menu.usage.problem.failed" = "사용량을 새로고침하지 못했어요";
+"menu.usage.problem.notFound" = "Claude Code를 찾지 못했어요";
+"menu.usage.problem.stopped" = "자동 새로고침을 멈췄어요";
 "settings.usage" = "사용량";
 "settings.usage.show" = "Claude 사용량 보기";
 "settings.usage.showNote" = "Claude Code에 status line을 추가해요(%@). Claude Code는 거기로 세션과 주간 사용량을 알려 줘요. 답이 올 때마다 갱신돼요. Fable 같은 모델별 한도와 추가 사용량은 claude.ai에서만 볼 수 있어요.";

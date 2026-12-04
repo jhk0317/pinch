@@ -87,7 +87,10 @@ enum ClaudeConfigLocator {
         guard (try? process.run()) != nil else { return nil }
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning && Date() < deadline { usleep(50_000) }
-        if process.isRunning { process.terminate(); return nil }
+        if process.isRunning {   // an interactive shell ignores SIGTERM
+            kill(process.processIdentifier, SIGKILL)
+            return nil
+        }
         return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     }
 }

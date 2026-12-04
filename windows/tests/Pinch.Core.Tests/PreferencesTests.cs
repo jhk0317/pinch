@@ -141,5 +141,6 @@ public class UsageRefreshPreferenceTests
     {
         Assert.Equal(60, AppPreferences.FromJson("""{"soundID":"pen"}"""u8).UsageRefreshInterval);
         Assert.Equal(0, AppPreferences.FromJson("""{"usageRefreshInterval":0}"""u8).UsageRefreshInterval);
+        Assert.Equal(60, AppPreferences.FromJson("""{"usageRefreshInterval":5}"""u8).UsageRefreshInterval);   // snapped to a choice in Settings
     }
 }
