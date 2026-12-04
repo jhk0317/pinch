@@ -177,6 +177,9 @@ private func line(_ any: Any) throws -> AttentionLine {
                 } else if let id = step["interrupt"] as? String {
                     effects = store.markInterrupted(id, now: try V.date(step["now"]))
                     handle(try V.date(step["now"]))
+                } else if let id = step["continued"] as? String {
+                    effects = store.markContinued(id)
+                    handle(try V.date(step["now"]))
                 } else if step["take"] != nil {
                     taken = center.takeAcknowledged()
                 } else if step["restore"] != nil {
@@ -197,6 +200,8 @@ private func line(_ any: Any) throws -> AttentionLine {
             return results
         case "transcript":
             return TranscriptProbe.wasInterrupted(tail: input["tail"] as? String ?? "")
+        case "continuedIn":
+            return TranscriptProbe.continuedIn(tail: input["tail"] as? String ?? "") ?? NSNull()
         case let op:
             throw VectorError.unknownOp(op ?? "nil")
         }

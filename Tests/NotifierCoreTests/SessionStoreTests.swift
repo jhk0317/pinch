@@ -345,3 +345,25 @@ func markInterruptedLeavesOtherStates(from: SessionState) {
     _ = s.apply(ev("UserPromptSubmit", "s2", ts: 3, cwd: "/Users/j/Desktop/eeg-pipeline", prompt: "go"), waitingGrace: grace)
     #expect(s.sessions["s2"]?.cwd == "/Users/j/Desktop/eeg-pipeline")
 }
+
+// MARK: a session Claude Code moved into another one (parked into a background job, forked on resume)
+
+@Test func transcriptProbeFindsTheSessionItContinuedIn() {
+    let moved = """
+    {"type":"assistant","message":{"content":"ok"}}
+    {"type":"system","subtype":"turn_duration"}
+    {"type":"continued-in","timestamp":"2026-12-04T04:56:39.191Z","sessionId":"old","continuedInSessionId":"new-id"}
+    """
+    #expect(TranscriptProbe.continuedIn(tail: moved) == "new-id")
+    // Resumed again afterwards: the conversation is back in this session.
+    #expect(TranscriptProbe.continuedIn(tail: moved + "\n{\"type\":\"user\",\"message\":{\"content\":\"hi\"}}") == nil)
+    #expect(TranscriptProbe.continuedIn(tail: "{\"type\":\"assistant\"}\nnot json\n") == nil)
+    #expect(TranscriptProbe.continuedIn(tail: "{\"type\":\"continued-in\"}") == nil)   // no target named
+}
+
+@Test func aContinuedSessionLeavesTheMenu() {
+    var s = store(in: .backgroundWait)
+    #expect(s.markContinued("s1") == [.retract(sessionID: "s1")])
+    #expect(s.sessions["s1"] == nil)
+    #expect(s.markContinued("s1") == [])
+}

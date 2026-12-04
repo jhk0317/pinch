@@ -17319,6 +17319,227 @@
         ]
       },
       "name" : "sessions: named by the folder they started in, not where Claude cd'ed; an older helper's cwd still works"
+    },
+    {
+      "expected" : "new-id",
+      "input" : {
+        "fn" : "continuedIn",
+        "tail" : "{\"type\":\"assistant\",\"message\":{\"content\":\"ok\"}}\n{\"type\":\"continued-in\",\"timestamp\":\"2026-12-04T04:56:39.191Z\",\"sessionId\":\"old\",\"continuedInSessionId\":\"new-id\"}\n"
+      },
+      "name" : "continuedIn: the last record moves the conversation to another session"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "continuedIn",
+        "tail" : "{\"type\":\"assistant\",\"message\":{\"content\":\"ok\"}}\n{\"type\":\"continued-in\",\"timestamp\":\"2026-12-04T04:56:39.191Z\",\"sessionId\":\"old\",\"continuedInSessionId\":\"new-id\"}\n{\"type\":\"user\",\"message\":{\"content\":\"hi\"}}\n"
+      },
+      "name" : "continuedIn: a message after it means the session was resumed again"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "continuedIn",
+        "tail" : "{\"type\":\"assistant\"}\nnot json\n{\"type\":\"continued-in\"}\n"
+      },
+      "name" : "continuedIn: no record, or one that names no session"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 1,
+          "commands" : [
+            {
+              "jumpOut" : {
+                "lines" : [
+                  {
+                    "kind" : "done",
+                    "raisedAt" : 1,
+                    "session" : "old"
+                  }
+                ],
+                "overflow" : 0,
+                "sound" : "done"
+              }
+            }
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 1,
+                "kind" : "done",
+                "session" : "old"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1,
+              "session" : "old"
+            }
+          ],
+          "menu" : [
+            "old"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/a",
+              "detail" : null,
+              "id" : "old",
+              "lastEventAt" : 1,
+              "name" : "a",
+              "prompt" : null,
+              "since" : 1,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "old"
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "new"
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1,
+              "session" : "old"
+            }
+          ],
+          "menu" : [
+            "old",
+            "new"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/a",
+              "detail" : null,
+              "id" : "new",
+              "lastEventAt" : 2,
+              "name" : "a · go",
+              "prompt" : "go",
+              "since" : 2,
+              "state" : "working",
+              "transcript" : null
+            },
+            {
+              "activity" : true,
+              "cwd" : "/a",
+              "detail" : null,
+              "id" : "old",
+              "lastEventAt" : 1,
+              "name" : "a",
+              "prompt" : null,
+              "since" : 1,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "old"
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+            {
+              "returnToMenuBar" : "acknowledged"
+            }
+          ],
+          "effects" : [
+            {
+              "retract" : "old"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "new"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/a",
+              "detail" : null,
+              "id" : "new",
+              "lastEventAt" : 2,
+              "name" : "a",
+              "prompt" : "go",
+              "since" : 2,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "background_task_count" : 0,
+              "cwd" : "/a",
+              "event" : "Stop",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "old",
+              "ts" : 1,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/a",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "new",
+              "ts" : 2,
+              "v" : 1
+            }
+          },
+          {
+            "continued" : "old",
+            "now" : 3
+          }
+        ]
+      },
+      "name" : "sessions: a session continued in another leaves the menu and its alert goes"
     }
   ]
 }

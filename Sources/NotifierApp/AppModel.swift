@@ -175,7 +175,7 @@ final class AppModel {
         let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
         if fullPass {
             lastPrune = now
-            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive) + dropContinued(), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         }
         commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += attention.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
@@ -199,6 +199,18 @@ final class AppModel {
                 || (fullPass && session.state == .working && quietFor >= Self.interruptStaleness)
             guard due, let path = session.transcriptPath, let tail = Self.tail(of: path) else { continue }
             if TranscriptProbe.wasInterrupted(tail: tail) { effects += store.markInterrupted(session.id, now: now) }
+        }
+        return effects
+    }
+
+    /// Sessions whose conversation Claude Code moved into another session (their transcript ends in
+    /// `continued-in`). Their process stays alive to show it, so `prune` keeps them.
+    private func dropContinued() -> [StoreEffect] {
+        var effects: [StoreEffect] = []
+        for session in store.sessions.values {
+            guard let path = session.transcriptPath, let tail = Self.tail(of: path, bytes: 4096),
+                  TranscriptProbe.continuedIn(tail: tail) != nil else { continue }
+            effects += store.markContinued(session.id)
         }
         return effects
     }

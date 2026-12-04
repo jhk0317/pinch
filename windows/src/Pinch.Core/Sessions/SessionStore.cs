@@ -150,6 +150,14 @@ public sealed class SessionStore
         return [new StoreEffect.Retract(id)];
     }
 
+    /// <summary>
+    /// Claude Code moved this session's conversation into another session (it parks an interactive session
+    /// into a background job, which resumes it as a fork with a new id). The old process stays alive to show
+    /// it, so <see cref="Prune"/> alone would keep a second, frozen copy in the menu.
+    /// </summary>
+    public IReadOnlyList<StoreEffect> MarkContinued(string id) =>
+        Sessions.Remove(id) ? [new StoreEffect.Retract(id)] : [];
+
     /// <summary>Folder name, plus the start of the last prompt when another session shares the folder name.</summary>
     public string DisplayName(string id)
     {
@@ -206,5 +214,29 @@ public static class TranscriptProbe
             return type == "user" && line.Contains(InterruptMarker, StringComparison.Ordinal);
         }
         return false;
+    }
+
+    /// <summary>
+    /// The session this transcript's conversation moved to: its last record is
+    /// <c>{"type":"continued-in","continuedInSessionId":…}</c> with no message after it.
+    /// </summary>
+    public static string? ContinuedIn(string tail)
+    {
+        foreach (var line in tail.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var t) || t.ValueKind != JsonValueKind.String) continue;
+                var type = t.GetString();
+                if (type is "user" or "assistant") return null;
+                if (type != "continued-in") continue;
+                return root.TryGetProperty("continuedInSessionId", out var next) && next.ValueKind == JsonValueKind.String
+                    && next.GetString() is { Length: > 0 } id ? id : null;
+            }
+            catch (JsonException) { }
+        }
+        return null;
     }
 }

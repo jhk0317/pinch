@@ -141,6 +141,14 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return [.retract(sessionID: id)]
     }
 
+    /// Claude Code moved this session's conversation into another session (it parks an interactive
+    /// session into a background job, which resumes it as a fork with a new id). The old process stays
+    /// alive to show it, so `prune` alone would keep a second, frozen copy in the menu.
+    public mutating func markContinued(_ id: String) -> [StoreEffect] {
+        guard sessions.removeValue(forKey: id) != nil else { return [] }
+        return [.retract(sessionID: id)]
+    }
+
     /// Folder name, plus the start of the last prompt when another session shares the folder name.
     public func displayName(for id: String) -> String {
         guard let session = sessions[id] else { return id }
@@ -187,5 +195,20 @@ public enum TranscriptProbe {
             return type == "user" && line.contains(interruptMarker)
         }
         return false
+    }
+
+    /// The session this transcript's conversation moved to: its last record is
+    /// `{"type":"continued-in","continuedInSessionId":…}` with no message after it.
+    public static func continuedIn(tail: String) -> String? {
+        for line in tail.split(whereSeparator: \.isNewline).reversed() {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let type = object["type"] as? String else { continue }
+            if type == "user" || type == "assistant" { return nil }
+            if type == "continued-in" {
+                guard let next = object["continuedInSessionId"] as? String, !next.isEmpty else { return nil }
+                return next
+            }
+        }
+        return nil
     }
 }
