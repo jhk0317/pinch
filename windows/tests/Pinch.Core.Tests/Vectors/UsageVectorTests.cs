@@ -39,6 +39,7 @@ public class UsageVectorTests
         "refresh" => Refresh(input["steps"]!.AsArray()),
         "refreshOutcome" => JsonValue.Create(UsageCommand.Outcome(input["exitCode"]!.GetValue<int>(), Str(input["output"]) ?? "",
             Reading(input["saved"]), Time(input["startedAt"])).ToString().ToLowerInvariant()),
+        "refreshEnvironment" => JsonSerializer.SerializeToNode(UsageCommand.EnvironmentFor(Str(input["settingsPath"])!, Str(input["home"])!)),
         "statePath" => JsonValue.Create(ClaudeConfig.StatePath(Str(input["settingsPath"])!, Str(input["home"])!)),
         "newest" => Json(UsageReading.Newest(Reading(input["a"]), Reading(input["b"]))),
         "claudeState" => Json(UsageReading.ParseClaudeState(System.Text.Encoding.UTF8.GetBytes(Str(input["text"]) ?? ""))),

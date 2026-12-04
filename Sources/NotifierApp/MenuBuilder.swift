@@ -113,14 +113,12 @@ final class MenuBuilder: NSObject {
         guard model.usageInstalled else {
             return model.preferences.usageOfferDismissed ? [] : [action(L10n.t("menu.usageTurnOn"), #selector(turnOnUsage))]
         }
-        guard let reading = model.usage else {
+        guard model.usage != nil else {
             let waiting = NSMenuItem(title: L10n.t("menu.usageWaiting"), action: nil, keyEquivalent: "")
             waiting.isEnabled = false
-            return [waiting, action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+            return [waiting, action(L10n.t("menu.usageRefresh"), #selector(refreshUsage)), action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
         }
-        let view = NSHostingView(rootView: UsageMenuView(
-            reading: reading, sessionThresholds: model.preferences.sessionThresholds,
-            weeklyThresholds: model.preferences.weeklyThresholds, now: now))
+        let view = NSHostingView(rootView: UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() }))
         view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
         let bars = NSMenuItem()
         bars.view = view
@@ -201,6 +199,7 @@ final class MenuBuilder: NSObject {
     @objc private func restartToUpdate() { model?.updater?.installNowFromMenu() }
     @objc private func turnOnUsage() { model?.offerUsage() }
     @objc private func openUsagePage() { model?.openUsagePage() }
+    @objc private func refreshUsage() { model?.refreshUsage() }
     @objc private func uninstall() { model?.confirmUninstall() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

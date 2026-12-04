@@ -1603,6 +1603,29 @@
         "settingsPath" : "/Users/j/work-claude/settings.json"
       },
       "name" : "statePath: a CLAUDE_CONFIG_DIR keeps it inside that folder"
+    },
+    {
+      "expected" : {
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1"
+      },
+      "input" : {
+        "fn" : "refreshEnvironment",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/.claude/settings.json"
+      },
+      "name" : "refreshEnvironment: the default config folder adds nothing"
+    },
+    {
+      "expected" : {
+        "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+        "CLAUDE_CONFIG_DIR" : "/Users/j/work-claude"
+      },
+      "input" : {
+        "fn" : "refreshEnvironment",
+        "home" : "/Users/j",
+        "settingsPath" : "/Users/j/work-claude/settings.json"
+      },
+      "name" : "refreshEnvironment: a custom config folder goes to the run as CLAUDE_CONFIG_DIR"
     }
   ]
 }

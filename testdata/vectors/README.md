@@ -31,7 +31,7 @@ The C# suite then fails until the C# port does the same. Windows-only cases (`"p
 
 | File | Ops (`input.fn`) |
 |---|---|
-| `usage.json` | `parse {statusLine, now}`, `merge {fresh, saved, now}`, `current {reading, now}`, `level {percent, thresholds}`, `menuBar {reading, session, weekly, mode, now}`, `normalized {values}` |
+| `usage.json` | `parse {statusLine, now}`, `merge {fresh, saved, now}`, `newest {a, b}`, `claudeState {text}` (Claude Code's `.claude.json`), `current {reading, now}`, `level {percent, thresholds}`, `menuBar {reading, session, weekly, mode, now}`, `normalized {values}`, `refresh {steps: [{due: {now, newest, interval, idle, locked}} or {begin: t} or {finish: "refreshed"\|"failed"\|"unrecognized", now}]}` (each step gives `{due or began, running, failures, stopped}`), `refreshOutcome {exitCode, output, saved, startedAt}`, `refreshEnvironment {settingsPath, home}`, `statePath {settingsPath, home}` |
 | `usage-monitor.json` | `scenario {session, weekly, steps: [{observe: reading} or {tick: {now, limitBack}}]}`, `commands {notices, prefs, now, sharing}` |
 | `statusline.json` | `render {reading, config, now}`, `compose {previous, ours, append}`, `config {json}` |
 

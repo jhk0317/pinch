@@ -75,10 +75,24 @@ public sealed class UsageRefreshPolicy
 public static class UsageCommand
 {
     public const string GuardModel = "pinch-usage-only";
-    public const string Settings = """{"disableAllHooks":true}""";
+    public const string Settings = """{"disableAllHooks":true,"autoMemoryEnabled":false}""";
     public const double Timeout = 30;
     public const string UsageMarker = "% used";
     public static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string> { ["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] = "1" };
+
+    /// <summary>
+    /// The environment for a run: Claude Code's config folder too when it isn't the default, so the run uses the
+    /// same account and saves into the state file Pinch reads (<see cref="ClaudeConfig.StatePath"/>).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> EnvironmentFor(string settingsPath, string home)
+    {
+        var result = new Dictionary<string, string>(Environment);
+        var cut = settingsPath.LastIndexOfAny(['/', '\\']);
+        var dir = cut < 0 ? "" : settingsPath[..cut];
+        var separator = cut < 0 ? '/' : settingsPath[cut];
+        if (dir != home + separator + ".claude") result["CLAUDE_CONFIG_DIR"] = dir;
+        return result;
+    }
 
     /// <summary><paramref name="settings"/>: the settings JSON, or a file holding it (a <c>.cmd</c> shim re-parses quotes).</summary>
     public static IReadOnlyList<string> Arguments(string settings = Settings) =>
@@ -131,7 +145,9 @@ public static class UsageCommandRunner
 {
     public sealed record Result(int ExitCode, string Output);
 
-    public static async Task<Result> RunAsync(string executable, string directory, double timeoutSeconds, string? settingsFile = null)
+    /// <param name="extra">Added to Pinch's own environment (<see cref="UsageCommand.EnvironmentFor"/>); defaults to <see cref="UsageCommand.Environment"/>.</param>
+    public static async Task<Result> RunAsync(string executable, string directory, double timeoutSeconds, string? settingsFile = null,
+        IReadOnlyDictionary<string, string>? extra = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -145,7 +161,8 @@ public static class UsageCommandRunner
             StandardErrorEncoding = Encoding.UTF8,
         };
         foreach (var argument in UsageCommand.Arguments(settingsFile ?? UsageCommand.Settings)) start.ArgumentList.Add(argument);
-        foreach (var (key, value) in UsageCommand.Environment) start.Environment[key] = value;
+        start.Environment.Remove("CLAUDE_CONFIG_DIR");
+        foreach (var (key, value) in extra ?? UsageCommand.Environment) start.Environment[key] = value;
         Process process;
         try { process = Process.Start(start) ?? throw new InvalidOperationException(); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)

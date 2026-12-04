@@ -40,6 +40,13 @@ public sealed class UsageRefreshRunnerTests : IDisposable
     }
 
     [Fact]
+    public void TheRunTurnsOffHooksAndAutoMemory()
+    {
+        Assert.Contains("\"disableAllHooks\":true", UsageCommand.Settings);
+        Assert.Contains("\"autoMemoryEnabled\":false", UsageCommand.Settings);   // else a project folder appears for the run's folder
+    }
+
+    [Fact]
     public async Task TheRunnerStopsACommandThatHangs()
     {
         var fake = Fake("sleep 30", "ping -n 30 127.0.0.1 >nul");

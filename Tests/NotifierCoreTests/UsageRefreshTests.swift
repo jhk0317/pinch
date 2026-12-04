@@ -70,12 +70,20 @@ private func t(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds)
     #expect(args.contains("--model") && args[args.firstIndex(of: "--model")! + 1] == UsageCommand.guardModel)
     #expect(args.contains("--no-session-persistence") && args.contains("--strict-mcp-config"))
     #expect(args.contains(UsageCommand.settings) && UsageCommand.settings.contains(#""disableAllHooks":true"#))
+    // Claude Code otherwise makes a project folder (for auto-memory) for the folder it runs in.
+    #expect(UsageCommand.settings.contains(#""autoMemoryEnabled":false"#))
     #expect(UsageCommand.environment["CLAUDE_CODE_SKIP_PROMPT_HISTORY"] == "1")
 }
 
 @Test func claudeStateLivesNextToTheConfigDirectory() {
     #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j") == "/Users/j/.claude.json")
     #expect(ClaudeConfig.statePath(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j") == "/Users/j/work-claude/.claude.json")
+}
+
+@Test func aCustomConfigFolderIsPassedToTheRun() {
+    #expect(UsageCommand.environment(settingsPath: "/Users/j/.claude/settings.json", home: "/Users/j") == ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"])
+    #expect(UsageCommand.environment(settingsPath: "/Users/j/work-claude/settings.json", home: "/Users/j")
+        == ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1", "CLAUDE_CONFIG_DIR": "/Users/j/work-claude"])
 }
 
 @Test func loginShellProbeGivesClaudeAndPath() {
@@ -116,4 +124,29 @@ private func script(_ body: String) throws -> URL {
     let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: "/nonexistent/claude"), path: "/usr/bin",
                                               directory: FileManager.default.temporaryDirectory, timeout: 1)
     #expect(result.exitCode != 0)
+}
+
+// MARK: against the real Claude Code (PINCH_LIVE_USAGE=1 swift test --filter liveUsageRefresh)
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["PINCH_LIVE_USAGE"] == "1"))
+func liveUsageRefreshAgainstTheRealClaude() async throws {
+    let probe = Process()
+    probe.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
+    probe.arguments = ["-l", "-i", "-c", ClaudeLocator.probeScript]
+    let pipe = Pipe()
+    probe.standardOutput = pipe
+    probe.standardError = FileHandle.nullDevice
+    try probe.run()
+    let probed = pipe.fileHandleForReading.readDataToEndOfFile()
+    probe.waitUntilExit()
+    let found = try #require(ClaudeLocator.parseProbe(String(decoding: probed, as: UTF8.self)))
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let settings = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { $0 + "/settings.json" } ?? home + "/.claude/settings.json"
+    let started = Date()
+    let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: found.executable), path: found.path,
+                                              directory: FileManager.default.temporaryDirectory, timeout: UsageCommand.timeout,
+                                              extra: UsageCommand.environment(settingsPath: settings, home: home))
+    let state = URL(fileURLWithPath: ClaudeConfig.statePath(settingsPath: settings, home: home))
+    let saved = (try? Data(contentsOf: state)).flatMap(UsageReading.parse(claudeState:))
+    #expect(UsageCommand.outcome(exitCode: result.exitCode, output: result.output, saved: saved, startedAt: started) == .refreshed)
 }

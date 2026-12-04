@@ -63,10 +63,19 @@ public struct UsageRefreshPolicy: Equatable, Sendable {
 /// file, which `UsageReading.parse(claudeState:)` reads.
 public enum UsageCommand {
     public static let guardModel = "pinch-usage-only"
-    public static let settings = #"{"disableAllHooks":true}"#
+    public static let settings = #"{"disableAllHooks":true,"autoMemoryEnabled":false}"#
     public static let arguments = ["-p", "/usage", "--model", guardModel, "--no-session-persistence",
                                    "--strict-mcp-config", "--settings", settings]
     public static let environment = ["CLAUDE_CODE_SKIP_PROMPT_HISTORY": "1"]
+
+    /// The environment for a run: Claude Code's config folder too when it isn't the default, so the
+    /// run uses the same account and saves into the state file Pinch reads (`ClaudeConfig.statePath`).
+    public static func environment(settingsPath: String, home: String) -> [String: String] {
+        var result = environment
+        let dir = (settingsPath as NSString).deletingLastPathComponent
+        if dir != home + "/.claude" { result["CLAUDE_CONFIG_DIR"] = dir }
+        return result
+    }
     public static let timeout: TimeInterval = 30
     /// What every plan line of `/usage` prints ("Current session: 8% used · resets …").
     public static let usageMarker = "% used"
@@ -124,18 +133,21 @@ public enum UsageCommandRunner {
         public var output: String
     }
 
-    public static func run(executable: URL, path: String, directory: URL, timeout: TimeInterval) async -> Result {
+    /// `extra`: added to Pinch's own environment (`UsageCommand.environment(settingsPath:home:)`).
+    public static func run(executable: URL, path: String, directory: URL, timeout: TimeInterval,
+                           extra: [String: String] = UsageCommand.environment) async -> Result {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: runBlocking(executable: executable, path: path, directory: directory, timeout: timeout))
+                continuation.resume(returning: runBlocking(executable: executable, path: path, directory: directory, timeout: timeout, extra: extra))
             }
         }
     }
 
-    static func runBlocking(executable: URL, path: String, directory: URL, timeout: TimeInterval) -> Result {
+    static func runBlocking(executable: URL, path: String, directory: URL, timeout: TimeInterval, extra: [String: String]) -> Result {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = path
-        environment.merge(UsageCommand.environment) { _, new in new }
+        environment["CLAUDE_CONFIG_DIR"] = nil
+        environment.merge(extra) { _, new in new }
         var fileActions: posix_spawn_file_actions_t? = nil
         var attributes: posix_spawnattr_t? = nil
         posix_spawn_file_actions_init(&fileActions)

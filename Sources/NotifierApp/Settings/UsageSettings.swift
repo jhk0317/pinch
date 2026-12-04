@@ -19,6 +19,17 @@ struct UsageSettings: View {
                 }
                 Button(L10n.t("menu.usageDetails")) { model.app?.openUsagePage() }
             }
+            Section {
+                Picker(L10n.t("settings.usage.refresh"), selection: model.binding(\.usageRefreshInterval)) {
+                    ForEach(UsageRefreshPolicy.intervals, id: \.self) { seconds in
+                        Text(L10n.t("settings.usage.refresh.\(Int(seconds))")).tag(seconds)
+                    }
+                    Text(L10n.t("settings.usage.refresh.off")).tag(TimeInterval(0))
+                }
+                Text(L10n.t("settings.usage.refreshNote"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t("settings.usage.menuBar"), selection: model.binding(\.usageMenuBar)) {
                     Text(L10n.t("settings.usage.menuBar.always")).tag(UsageMenuBarMode.always)

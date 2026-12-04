@@ -62,9 +62,20 @@ final class AppModel {
     private(set) var screensAsleep = false
     /// Set while "Uninstall" removes the data folder, so nothing writes it back.
     private var isUninstalling = false
-    /// The latest usage the status line saved (spec §5.11), and when that file last changed.
+    /// The usage shown (spec §5.11): the newest of what the status line saved after a reply and
+    /// what `/usage` saved in Claude Code's state file (run by the refresh, or typed by the user).
     private(set) var usage: UsageReading?
+    private var statusLineUsage: UsageReading?
     private var usageFileDate: Date?
+    private var commandUsage: UsageReading?
+    private var claudeStateDate: Date?
+    private var lastClaudeStateCheck = Date.distantPast
+    static let claudeStateCheckInterval: TimeInterval = 2
+    private var usageRefresh = UsageRefreshPolicy()
+    private var usageProblem: UsageRefreshProblem?
+    private var claudeLocation: ClaudeLocator.Found?
+    /// What the menu's usage section shows; it follows along while the menu is open.
+    let usageMenu = UsageMenuState()
     /// Which usage thresholds already alerted; saved with the state.
     private var usageMonitor = UsageMonitor()
     /// Pinch's status line is in Claude Code's settings (checked with the hooks' health).
@@ -374,6 +385,7 @@ final class AppModel {
             ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
             : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName)
         statusItem?.setAccessibilityLabel([label, statusItem?.usageDescription].compactMap { $0 }.joined(separator: ", "))
+        updateUsageMenu()
     }
 
     var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
@@ -403,17 +415,102 @@ final class AppModel {
     /// and notices a reset limit on time.
     private func pollUsage(now: Date) -> [PresentationCommand] {
         var notices: [UsageNotice] = []
-        let modified = (try? FileManager.default.attributesOfItem(atPath: paths.usageFile.path))?[.modificationDate] as? Date
+        var changed = false
+        let modified = Self.modificationDate(paths.usageFile)
         if modified != usageFileDate {
             usageFileDate = modified
-            usage = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
+            statusLineUsage = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
+            changed = true
+        }
+        if now.timeIntervalSince(lastClaudeStateCheck) >= Self.claudeStateCheckInterval {
+            lastClaudeStateCheck = now
+            changed = readClaudeState() || changed
+        }
+        if changed {
+            usage = UsageReading.newest(statusLineUsage, commandUsage)
             if usageInstalled, let usage {
                 notices += usageMonitor.observe(usage.current(now: now), session: preferences.sessionThresholds,
                                                 weekly: preferences.weeklyThresholds)
             }
         }
         if usageInstalled { notices += usageMonitor.tick(now: now, limitBack: preferences.usageLimitBack) }
+        if usageInstalled, usageRefresh.isDue(now: now, newest: usage?.observedAt, interval: preferences.usageRefreshInterval,
+                                              userIdle: focus.userIdleSeconds, locked: screensAsleep), !Self.screenLocked {
+            refreshUsage()
+        }
         return UsageMonitor.commands(for: notices, prefs: preferences, now: now, sharing: sharing)
+    }
+
+    /// What `/usage` last saved, read when Claude Code's state file changes (also after the user types
+    /// `/usage` themselves). True when it holds new numbers.
+    private func readClaudeState() -> Bool {
+        let url = claudeStateURL
+        let modified = Self.modificationDate(url)
+        guard modified != claudeStateDate else { return false }
+        claudeStateDate = modified
+        guard let reading = (try? Data(contentsOf: url)).flatMap(UsageReading.parse(claudeState:)), reading != commandUsage else { return false }
+        commandUsage = reading
+        return true
+    }
+
+    private var claudeStateURL: URL {
+        URL(fileURLWithPath: ClaudeConfig.statePath(settingsPath: statusLine.settingsURL.path,
+                                                    home: FileManager.default.homeDirectoryForCurrentUser.path))
+    }
+
+    private static func modificationDate(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    /// The login window or screen saver is up.
+    private static var screenLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+    }
+
+    /// Runs `claude -p /usage` (the menu's refresh button, or `pollUsage` when the numbers are old).
+    /// It takes a few seconds; the next tick reads what it saved.
+    func refreshUsage() {
+        guard usageInstalled, usageRefresh.begin(now: Date()) else { return }
+        updateUsageMenu()
+        let known = claudeLocation, statePath = claudeStateURL, directory = paths.root
+        let environment = UsageCommand.environment(settingsPath: statusLine.settingsURL.path,
+                                                   home: FileManager.default.homeDirectoryForCurrentUser.path)
+        Task.detached(priority: .utility) { [weak self] in
+            let found = known ?? ClaudeFinder.find()
+            var outcome = UsageRefreshOutcome.failed
+            if let found {
+                let started = Date()
+                let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: found.executable), path: found.path,
+                                                          directory: directory, timeout: UsageCommand.timeout, extra: environment)
+                let saved = (try? Data(contentsOf: statePath)).flatMap(UsageReading.parse(claudeState:))
+                outcome = UsageCommand.outcome(exitCode: result.exitCode, output: result.output, saved: saved, startedAt: started)
+                if outcome != .refreshed {
+                    debugLog.info("usage refresh \(outcome.rawValue, privacy: .public): exit \(result.exitCode) \(String(result.output.prefix(200)), privacy: .private)")
+                }
+            }
+            await self?.finishUsageRefresh(outcome, found: found)
+        }
+    }
+
+    private func finishUsageRefresh(_ outcome: UsageRefreshOutcome, found: ClaudeLocator.Found?) {
+        usageRefresh.finish(outcome, now: Date())
+        claudeLocation = outcome == .refreshed ? found : nil   // look again next time
+        usageProblem = switch outcome {
+        case .refreshed: nil
+        case .unrecognized: .stopped
+        case .failed: found == nil ? .notFound : .failed
+        }
+        claudeStateDate = nil
+        lastClaudeStateCheck = .distantPast
+        present(pollUsage(now: Date()))
+    }
+
+    private func updateUsageMenu() {
+        usageMenu.reading = usageInstalled ? usage : nil
+        usageMenu.refreshing = usageRefresh.running
+        usageMenu.problem = usageProblem
+        usageMenu.sessionThresholds = preferences.sessionThresholds
+        usageMenu.weeklyThresholds = preferences.weeklyThresholds
     }
 
     private func updateStatusLineConfig() {
@@ -439,6 +536,8 @@ final class AppModel {
             try statusLine.uninstall()
             usageInstalled = statusLine.isInstalled
             usage = nil
+            statusLineUsage = nil
+            usageFileDate = nil
             refreshUI()
             return nil
         } catch {
