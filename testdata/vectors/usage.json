@@ -672,6 +672,292 @@
         "saved" : null
       },
       "name" : "merge: nothing saved yet"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 0,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "now" : 110,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: the same numbers within 15 s write nothing"
+    },
+    {
+      "expected" : {
+        "observedAt" : 130,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 60
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 0,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "now" : 130,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: the same numbers after 15 s confirm the reading (observedAt moves)"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "merge",
+        "fresh" : {
+          "observedAt" : 0,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 40
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "now" : 130,
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      },
+      "name" : "merge: an older session's smaller number confirms nothing"
+    },
+    {
+      "expected" : {
+        "observedAt" : 150,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 64
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 21
+        }
+      },
+      "input" : {
+        "a" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "b" : {
+          "observedAt" : 150,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 64
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 21
+          }
+        },
+        "fn" : "newest"
+      },
+      "name" : "newest: the newer reading wins, timed by it"
+    },
+    {
+      "expected" : {
+        "observedAt" : 150,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 70
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "a" : {
+          "observedAt" : 150,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 64
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "b" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 70
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "fn" : "newest"
+      },
+      "name" : "newest: within a window an older higher number stays"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1200,
+        "session" : {
+          "resetsAt" : 19000,
+          "usedPercentage" : 3
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 20
+        }
+      },
+      "input" : {
+        "a" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        },
+        "b" : {
+          "observedAt" : 1200,
+          "session" : {
+            "resetsAt" : 19000,
+            "usedPercentage" : 3
+          },
+          "weekly" : null
+        },
+        "fn" : "newest"
+      },
+      "name" : "newest: a new window takes the newer number; a reset window is gone"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1200,
+        "session" : {
+          "resetsAt" : 19000,
+          "usedPercentage" : 3
+        },
+        "weekly" : null
+      },
+      "input" : {
+        "a" : null,
+        "b" : {
+          "observedAt" : 1200,
+          "session" : {
+            "resetsAt" : 19000,
+            "usedPercentage" : 3
+          },
+          "weekly" : null
+        },
+        "fn" : "newest"
+      },
+      "name" : "newest: one side missing"
+    },
+    {
+      "expected" : {
+        "observedAt" : 1796359324.214,
+        "session" : {
+          "resetsAt" : 1796361600,
+          "usedPercentage" : 4
+        },
+        "weekly" : {
+          "resetsAt" : 1796630400,
+          "usedPercentage" : 15
+        }
+      },
+      "input" : {
+        "fn" : "claudeState",
+        "text" : "{\"numStartups\": 12, \"cachedUsageUtilization\": {\"fetchedAtMs\": 1796359324214, \"accountUuid\": \"a\", \"utilization\": {\"five_hour\": {\"utilization\": 4, \"utilization_precise\": 3.4, \"resets_at\": \"2026-12-04T05:20:00.848836+00:00\", \"limit_dollars\": null}, \"seven_day\": {\"utilization\": 15, \"utilization_precise\": 14.6, \"resets_at\": \"2026-12-07T08:00:00.848859+00:00\"}, \"seven_day_opus\": null}}, \"projects\": {}}"
+      },
+      "name" : "claudeState: /usage's saved numbers (rounded as claude.ai shows them, resets in whole seconds)"
+    },
+    {
+      "expected" : {
+        "observedAt" : 5,
+        "session" : {
+          "resetsAt" : 1796361600,
+          "usedPercentage" : 4
+        },
+        "weekly" : null
+      },
+      "input" : {
+        "fn" : "claudeState",
+        "text" : "{\"cachedUsageUtilization\": {\"fetchedAtMs\": 5000, \"utilization\": {\"five_hour\": {\"utilization\": null, \"utilization_precise\": 3.5, \"resets_at\": \"2026-12-04T05:20:00Z\"}, \"seven_day\": {\"utilization\": 0, \"resets_at\": null}}}}"
+      },
+      "name" : "claudeState: no rounded number rounds the precise one; a window with no reset time is skipped"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "claudeState",
+        "text" : "{\"numStartups\": 3, \"cachedUsageUtilization\": {\"utilization\": {}}}"
+      },
+      "name" : "claudeState: nothing usable"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "claudeState",
+        "text" : "not json"
+      },
+      "name" : "claudeState: not JSON"
     }
   ]
 }

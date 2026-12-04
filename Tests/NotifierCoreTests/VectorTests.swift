@@ -13,6 +13,10 @@ import Testing
         case "merge":
             guard let fresh = try V.reading(input["fresh"]) else { throw VectorError.badInput("fresh") }
             return V.json(fresh.merged(into: try V.reading(input["saved"]), now: try V.date(input["now"])))
+        case "newest":
+            return V.json(UsageReading.newest(try V.reading(input["a"]), try V.reading(input["b"])))
+        case "claudeState":
+            return V.json(UsageReading.parse(claudeState: Data((input["text"] as? String ?? "").utf8)))
         case "current":
             guard let reading = try V.reading(input["reading"]) else { throw VectorError.badInput("reading") }
             return V.json(reading.current(now: try V.date(input["now"])))

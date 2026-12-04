@@ -15,6 +15,8 @@ public class UsageVectorTests
     {
         "parse" => Json(UsageReading.Parse(Bytes(input["statusLine"]!), Time(input["now"]))),
         "merge" => Json(Reading(input["fresh"])!.MergedInto(Reading(input["saved"]), Time(input["now"]))),
+        "newest" => Json(UsageReading.Newest(Reading(input["a"]), Reading(input["b"]))),
+        "claudeState" => Json(UsageReading.ParseClaudeState(System.Text.Encoding.UTF8.GetBytes(Str(input["text"]) ?? ""))),
         "current" => Json(Reading(input["reading"])!.Current(Time(input["now"]))),
         "level" => Camel(UsageLevels.Level(input["percent"]!.GetValue<double>(), Ints(input["thresholds"]))),
         "menuBar" => UsageDisplay.MenuBar(Reading(input["reading"]), Ints(input["session"]), Ints(input["weekly"]),

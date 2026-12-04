@@ -106,3 +106,55 @@ private func reading(_ session: (Double, Double)?, _ weekly: (Double, Double)?, 
         #"{"rate_limits":{"five_hour":{"used_percentage":1e308,"resets_at":1000},"seven_day":{"used_percentage":-4,"resets_at":9000}}}"#.utf8), now: t(1)))
     #expect(wild.session?.usedPercentage == 1000 && wild.weekly?.usedPercentage == 0)
 }
+
+// MARK: when a reading was last confirmed, and Claude Code's /usage numbers
+
+@Test func theSameNumbersConfirmTheReadingAtMostEveryFifteenSeconds() {
+    let saved = reading((60, 1000), (20, 9000), at: 100)
+    let same = reading((60, 1000), (20, 9000), at: 0)
+    #expect(same.merged(into: saved, now: t(110)) == nil)                        // no write every few hundred ms
+    #expect(same.merged(into: saved, now: t(130)) == reading((60, 1000), (20, 9000), at: 130))
+    // An older session's smaller number confirms nothing.
+    #expect(reading((40, 1000), (20, 9000), at: 0).merged(into: saved, now: t(130)) == nil)
+}
+
+@Test func theNewestOfTheStatusLineAndUsageCommandWins() {
+    let statusLine = reading((60, 1000), (20, 9000), at: 100)
+    let usage = reading((64, 1000), (21, 9000), at: 150)
+    #expect(UsageReading.newest(statusLine, usage) == reading((64, 1000), (21, 9000), at: 150))
+    #expect(UsageReading.newest(usage, statusLine) == reading((64, 1000), (21, 9000), at: 150))
+    // Within a window usage only grows, so an older higher number stays; the time is the newest.
+    #expect(UsageReading.newest(reading((70, 1000), (20, 9000), at: 100), reading((64, 1000), (20, 9000), at: 150))
+            == reading((70, 1000), (20, 9000), at: 150))
+    // A new window takes the newer number; a window that reset before the newer reading is gone.
+    #expect(UsageReading.newest(reading((90, 1000), (20, 9000), at: 100), reading((3, 19_000), nil, at: 1200))
+            == reading((3, 19_000), (20, 9000), at: 1200))
+    #expect(UsageReading.newest(nil, usage) == usage)
+    #expect(UsageReading.newest(statusLine, nil) == statusLine)
+    #expect(UsageReading.newest(nil, nil) == nil)
+}
+
+private let claudeState = """
+{"numStartups": 12, "cachedUsageUtilization": {"fetchedAtMs": 1796359324214, "accountUuid": "a",
+ "utilization": {"five_hour": {"utilization": 4, "utilization_precise": 3.4, "resets_at": "2026-12-04T05:20:00.848836+00:00", "limit_dollars": null},
+                 "seven_day": {"utilization": 15, "utilization_precise": 14.6, "resets_at": "2026-12-07T08:00:00.848859+00:00"},
+                 "seven_day_opus": null, "extra_usage": {"is_enabled": false}}}, "projects": {}}
+"""
+
+@Test func readsWhatUsageSavedInClaudeState() {
+    let r = UsageReading.parse(claudeState: Data(claudeState.utf8))
+    // The rounded number is the one claude.ai shows; resets are whole seconds, like the status line's.
+    #expect(r == UsageReading(session: UsageWindow(usedPercentage: 4, resetsAt: t(1_796_361_600)),
+                              weekly: UsageWindow(usedPercentage: 15, resetsAt: t(1_796_630_400)),
+                              observedAt: t(1_796_359_324.214)))
+}
+
+@Test func claudeStateWithoutUsableNumbersReadsAsNothing() {
+    #expect(UsageReading.parse(claudeState: Data("not json".utf8)) == nil)
+    #expect(UsageReading.parse(claudeState: Data(#"{"numStartups": 3}"#.utf8)) == nil)
+    #expect(UsageReading.parse(claudeState: Data(#"{"cachedUsageUtilization": {"utilization": {}}}"#.utf8)) == nil)
+    // No rounded number: round the precise one. A window that hasn't started has no reset time: skipped.
+    let partial = #"{"cachedUsageUtilization": {"fetchedAtMs": 5000, "utilization": {"five_hour": {"utilization": null, "utilization_precise": 3.5, "resets_at": "2026-12-04T05:20:00Z"}, "seven_day": {"utilization": 0, "resets_at": null}}}}"#
+    #expect(UsageReading.parse(claudeState: Data(partial.utf8))
+            == UsageReading(session: UsageWindow(usedPercentage: 4, resetsAt: t(1_796_361_600)), weekly: nil, observedAt: t(5)))
+}

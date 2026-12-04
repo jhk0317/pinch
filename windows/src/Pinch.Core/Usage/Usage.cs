@@ -45,22 +45,92 @@ public sealed record UsageReading(UsageWindow? Session, UsageWindow? Weekly, Dat
     }
 
     /// <summary>
-    /// This reading (from one session's status line) folded into the saved one; null when nothing changed,
-    /// so the file and its time stay. Within one window usage only grows, so a session repeating an older
-    /// number can't lower it; a window this session doesn't report is kept until it resets.
+    /// How often a status line repeating the saved numbers moves <see cref="ObservedAt"/> forward. The status
+    /// line runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
+    /// </summary>
+    public const double ConfirmInterval = 15;
+
+    /// <summary>
+    /// This reading (from one session's status line) folded into the saved one; null when there's nothing to
+    /// write. Within one window usage only grows, so a session repeating an older number can't lower it; a
+    /// window this session doesn't report is kept until it resets. <see cref="ObservedAt"/> is when the
+    /// numbers were last confirmed: the same numbers again move it forward (at most every
+    /// <see cref="ConfirmInterval"/>), a smaller one from an older session doesn't.
     /// </summary>
     public UsageReading? MergedInto(UsageReading? saved, DateTimeOffset now)
     {
-        UsageWindow? Merge(UsageWindow? fresh, UsageWindow? old)
+        UsageWindow? session = Merge(Session, saved?.Session, now), weekly = Merge(Weekly, saved?.Weekly, now);
+        if (saved is not null && session == saved.Session && weekly == saved.Weekly)
         {
-            old = old is not null && old.ResetsAt > now ? old : null;
-            if (fresh is null) return old;
-            if (old is null || Math.Abs((fresh.ResetsAt - old.ResetsAt).TotalSeconds) > UsageMonitor.SamePeriodTolerance) return fresh;
-            return new UsageWindow(Math.Max(fresh.UsedPercentage, old.UsedPercentage), fresh.ResetsAt);
+            var agrees = (Session is null || Session.UsedPercentage == saved.Session?.UsedPercentage)
+                && (Weekly is null || Weekly.UsedPercentage == saved.Weekly?.UsedPercentage);
+            if (!agrees || (Session is null && Weekly is null) || (now - saved.ObservedAt).TotalSeconds < ConfirmInterval) return null;
         }
-        UsageWindow? session = Merge(Session, saved?.Session), weekly = Merge(Weekly, saved?.Weekly);
-        if (saved is not null && session == saved.Session && weekly == saved.Weekly) return null;
         return new UsageReading(session, weekly, now);
+    }
+
+    /// <summary>One window: the fresh number, or the larger in the same period; the old one until it resets.</summary>
+    static UsageWindow? Merge(UsageWindow? fresh, UsageWindow? old, DateTimeOffset now)
+    {
+        old = old is not null && old.ResetsAt > now ? old : null;
+        if (fresh is null) return old;
+        if (old is null || Math.Abs((fresh.ResetsAt - old.ResetsAt).TotalSeconds) > UsageMonitor.SamePeriodTolerance) return fresh;
+        return new UsageWindow(Math.Max(fresh.UsedPercentage, old.UsedPercentage), fresh.ResetsAt);
+    }
+
+    /// <summary>
+    /// The picture from Claude Code's two sources (the status line after each response, <c>/usage</c> on
+    /// demand): the newer one folded over the older, timed by the newer.
+    /// </summary>
+    public static UsageReading? Newest(UsageReading? a, UsageReading? b)
+    {
+        if (a is null || b is null) return a ?? b;
+        var (older, newer) = a.ObservedAt <= b.ObservedAt ? (a, b) : (b, a);
+        var now = newer.ObservedAt;
+        return new UsageReading(Merge(newer.Session, older.Session, now), Merge(newer.Weekly, older.Weekly, now), now);
+    }
+
+    /// <summary>
+    /// What <c>/usage</c> last fetched, from Claude Code's state file (<c>~/.claude.json</c>,
+    /// <c>cachedUsageUtilization</c>). Not a documented format: null when it isn't there or doesn't parse.
+    /// <c>utilization</c> is the rounded number claude.ai shows; reset times are cut to whole seconds.
+    /// </summary>
+    public static UsageReading? ParseClaudeState(ReadOnlySpan<byte> json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json.ToArray());
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("cachedUsageUtilization", out var cached)
+                || cached.ValueKind != JsonValueKind.Object || !Number(cached, "fetchedAtMs", out var fetchedMs)
+                || !cached.TryGetProperty("utilization", out var windows) || windows.ValueKind != JsonValueKind.Object) return null;
+            UsageWindow? session = CachedWindow(windows, "five_hour"), weekly = CachedWindow(windows, "seven_day");
+            return session is null && weekly is null ? null : new UsageReading(session, weekly, UnixTime.FromSeconds(fetchedMs / 1000));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    static UsageWindow? CachedWindow(JsonElement windows, string name)
+    {
+        if (!windows.TryGetProperty(name, out var w) || w.ValueKind != JsonValueKind.Object
+            || !w.TryGetProperty("resets_at", out var r) || r.ValueKind != JsonValueKind.String
+            || WholeSeconds(r.GetString()!) is not { } resets) return null;
+        double used;
+        if (Number(w, "utilization", out var rounded)) used = rounded;
+        else if (Number(w, "utilization_precise", out var precise)) used = Math.Round(precise, MidpointRounding.AwayFromZero);
+        else return null;
+        return new UsageWindow(Math.Clamp(used, 0, 1000), resets);
+    }
+
+    /// <summary><c>2026-12-04T05:20:00.848836+00:00</c> → 05:20:00 (fraction dropped; any number of digits).</summary>
+    static DateTimeOffset? WholeSeconds(string text)
+    {
+        var trimmed = System.Text.RegularExpressions.Regex.Replace(text, @"\.\d+", "");
+        return DateTimeOffset.TryParseExact(trimmed, ["yyyy-MM-dd'T'HH:mm:ssK", "yyyy-MM-dd'T'HH:mm:ss'Z'"],
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var date) ? date : null;
     }
 
     /// <summary>Without the windows that have reset since: their old numbers no longer mean anything.</summary>

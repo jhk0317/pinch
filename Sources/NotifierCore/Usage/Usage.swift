@@ -44,20 +44,71 @@ public struct UsageReading: Codable, Equatable, Sendable {
         return UsageWindow(usedPercentage: min(max(used, 0), 1000), resetsAt: Date(timeIntervalSince1970: resets))
     }
 
-    /// This reading (from one session's status line) folded into the saved one; nil when nothing
-    /// changed, so the file and its time stay. Several sessions report: within one window usage only
-    /// grows, so a session repeating an older number can't lower it; a window this session doesn't
-    /// report is kept until it resets.
+    /// How often a status line repeating the saved numbers moves `observedAt` forward. The status line
+    /// runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
+    public static let confirmInterval: TimeInterval = 15
+
+    /// This reading (from one session's status line) folded into the saved one; nil when there's
+    /// nothing to write. Several sessions report: within one window usage only grows, so a session
+    /// repeating an older number can't lower it; a window this session doesn't report is kept until it
+    /// resets. `observedAt` is when the numbers were last confirmed: the same numbers again move it
+    /// forward (at most every `confirmInterval`), a smaller one from an older session doesn't.
     public func merged(into saved: UsageReading?, now: Date) -> UsageReading? {
-        func merge(_ fresh: UsageWindow?, _ old: UsageWindow?) -> UsageWindow? {
-            let old = old.flatMap { $0.resetsAt > now ? $0 : nil }
-            guard let fresh else { return old }
-            guard let old, abs(fresh.resetsAt.timeIntervalSince(old.resetsAt)) <= UsageMonitor.samePeriodTolerance else { return fresh }
-            return UsageWindow(usedPercentage: max(fresh.usedPercentage, old.usedPercentage), resetsAt: fresh.resetsAt)
+        let session = Self.merge(self.session, saved?.session, now: now), weekly = Self.merge(self.weekly, saved?.weekly, now: now)
+        if let saved, session == saved.session, weekly == saved.weekly {
+            let agrees = [(self.session, saved.session), (self.weekly, saved.weekly)]
+                .allSatisfy { fresh, old in fresh == nil || fresh?.usedPercentage == old?.usedPercentage }
+            guard agrees, self.session != nil || self.weekly != nil,
+                  now.timeIntervalSince(saved.observedAt) >= Self.confirmInterval else { return nil }
         }
-        let session = merge(self.session, saved?.session), weekly = merge(self.weekly, saved?.weekly)
-        if let saved, session == saved.session, weekly == saved.weekly { return nil }
         return UsageReading(session: session, weekly: weekly, observedAt: now)
+    }
+
+    /// One window: the fresh number, or the larger in the same period; the old one until it resets.
+    static func merge(_ fresh: UsageWindow?, _ old: UsageWindow?, now: Date) -> UsageWindow? {
+        let old = old.flatMap { $0.resetsAt > now ? $0 : nil }
+        guard let fresh else { return old }
+        guard let old, abs(fresh.resetsAt.timeIntervalSince(old.resetsAt)) <= UsageMonitor.samePeriodTolerance else { return fresh }
+        return UsageWindow(usedPercentage: max(fresh.usedPercentage, old.usedPercentage), resetsAt: fresh.resetsAt)
+    }
+
+    /// The picture from Claude Code's two sources (the status line after each response, `/usage` on
+    /// demand): the newer one folded over the older, timed by the newer.
+    public static func newest(_ a: UsageReading?, _ b: UsageReading?) -> UsageReading? {
+        guard let a, let b else { return a ?? b }
+        let (older, newer) = a.observedAt <= b.observedAt ? (a, b) : (b, a)
+        let now = newer.observedAt
+        return UsageReading(session: merge(newer.session, older.session, now: now),
+                            weekly: merge(newer.weekly, older.weekly, now: now), observedAt: now)
+    }
+
+    /// What `/usage` last fetched, from Claude Code's state file (`~/.claude.json`,
+    /// `cachedUsageUtilization`). Not a documented format: nil when it isn't there or doesn't parse.
+    /// `utilization` is the rounded number claude.ai shows; reset times are cut to whole seconds.
+    public static func parse(claudeState: Data) -> UsageReading? {
+        guard let root = try? JSONSerialization.jsonObject(with: claudeState) as? [String: Any],
+              let cached = root["cachedUsageUtilization"] as? [String: Any],
+              let fetchedMs = (cached["fetchedAtMs"] as? NSNumber)?.doubleValue, fetchedMs.isFinite,
+              let windows = cached["utilization"] as? [String: Any]
+        else { return nil }
+        let session = cachedWindow(windows["five_hour"]), weekly = cachedWindow(windows["seven_day"])
+        guard session != nil || weekly != nil else { return nil }
+        return UsageReading(session: session, weekly: weekly, observedAt: Date(timeIntervalSince1970: fetchedMs / 1000))
+    }
+
+    private static func cachedWindow(_ value: Any?) -> UsageWindow? {
+        guard let object = value as? [String: Any], let text = object["resets_at"] as? String,
+              let resets = wholeSeconds(iso: text) else { return nil }
+        let rounded = (object["utilization"] as? NSNumber)?.doubleValue
+        let precise = (object["utilization_precise"] as? NSNumber)?.doubleValue.rounded()
+        guard let used = rounded ?? precise, used.isFinite else { return nil }
+        return UsageWindow(usedPercentage: min(max(used, 0), 1000), resetsAt: resets)
+    }
+
+    /// `2026-12-04T05:20:00.848836+00:00` → 05:20:00 (fraction dropped; any number of digits).
+    static func wholeSeconds(iso text: String) -> Date? {
+        let trimmed = text.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        return ISO8601DateFormatter().date(from: trimmed)
     }
 
     /// Without the windows that have reset since: their old numbers no longer mean anything.
