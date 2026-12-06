@@ -12,12 +12,34 @@ public sealed class WindowsPreferences
     public TaskbarStyle TaskbarStyle { get; set; } = TaskbarStyle.Detailed;
     /// <summary>The WSL distros with Pinch's hooks as last looked at (<see cref="WslStatus.RememberHookDistros"/>).</summary>
     public IReadOnlyList<string> WslHookDistros { get; set; } = [];
+    /// <summary>Updates (Settings › About › Updates; the Mac keeps these in Sparkle's defaults): both on by default.</summary>
+    public bool ChecksForUpdates { get; set; } = true;
+    public bool InstallsUpdates { get; set; } = true;
+    /// <summary>The last update check, done or failed (the next automatic one is a day after it).</summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+    /// <summary>Set right before Pinch runs an update's installer (the Mac's <c>updateRelaunchMarkedAt</c>).</summary>
+    public DateTimeOffset? UpdateRelaunchMarkedAt { get; set; }
 
-    public JsonObject ToJson() => new()
+    public JsonObject ToJson()
     {
-        ["taskbarStyle"] = TaskbarStyle == TaskbarStyle.Compact ? "compact" : "detailed",
-        ["wslHookDistros"] = new JsonArray([.. WslHookDistros.Select(d => (JsonNode?)JsonValue.Create(d))]),
-    };
+        var json = new JsonObject
+        {
+            ["taskbarStyle"] = TaskbarStyle == TaskbarStyle.Compact ? "compact" : "detailed",
+            ["wslHookDistros"] = new JsonArray([.. WslHookDistros.Select(d => (JsonNode?)JsonValue.Create(d))]),
+            ["checksForUpdates"] = ChecksForUpdates,
+            ["installsUpdates"] = InstallsUpdates,
+        };
+        if (LastUpdateCheck is { } checkedAt) json["lastUpdateCheck"] = checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        if (UpdateRelaunchMarkedAt is { } mark) json["updateRelaunchMarkedAt"] = mark.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        return json;
+    }
+
+    static bool Flag(JsonNode? node, bool fallback) => node is JsonValue v && v.TryGetValue<bool>(out var b) ? b : fallback;
+
+    static DateTimeOffset? Date(JsonNode? node) =>
+        node is JsonValue v && v.TryGetValue<string>(out var text)
+        && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
+            ? at : null;
 
     public static WindowsPreferences FromJson(JsonNode? node) => new()
     {
@@ -25,6 +47,10 @@ public sealed class WindowsPreferences
         WslHookDistros = node?["wslHookDistros"] is JsonArray distros
             ? [.. distros.Select(d => d is JsonValue v && v.TryGetValue<string>(out var name) ? name : null).OfType<string>()]
             : [],
+        ChecksForUpdates = Flag(node?["checksForUpdates"], true),
+        InstallsUpdates = Flag(node?["installsUpdates"], true),
+        LastUpdateCheck = Date(node?["lastUpdateCheck"]),
+        UpdateRelaunchMarkedAt = Date(node?["updateRelaunchMarkedAt"]),
     };
 }
 

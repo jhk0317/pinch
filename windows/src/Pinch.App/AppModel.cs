@@ -76,6 +76,8 @@ public sealed class AppModel : IDisposable
     /// <summary>Shown in the menu so the quiet isn't a mystery.</summary>
     public bool IsQuietForSharing => Sharing && Prefs.QuietWhileSharing;
     public HelperSelfTest HelperSelfTest { get; } = new();
+    /// <summary>Updates from the Mac's feed (Mac spec §5.10); null for a copy without one (not installed, or the feed or key unusable).</summary>
+    public Updates.Updater? Updater { get; private set; }
     /// <summary>"Open at login" (a development copy uses its own value name).</summary>
     public LoginItem LoginItem { get; }
 
@@ -151,6 +153,8 @@ public sealed class AppModel : IDisposable
         hotKey = new GlobalHotKey();
         hotKey.Pressed += JumpToNewest;
         ApplyHotKey();
+        Updater = Updates.Updater.MakeIfConfigured(environment, AppDirectory, Preferences, Strings, Settings.AboutTab.Version);
+        if (Updater is not null) Updater.Changed += () => StateChanged?.Invoke();
         var hooks = Hooks;
         try { Log.Write("helper: " + hooks.RefreshHelper() switch
         {
@@ -178,7 +182,13 @@ public sealed class AppModel : IDisposable
         Log.Write("sharing " + Sharing.ToString().ToLowerInvariant());
         if (environment.GetValueOrDefault("NOTIFIER_ASSUME_ACTIVE") == "1") Log.Write("dev aid: the user counts as active (NOTIFIER_ASSUME_ACTIVE)");
         CheckHealth();
-        Drain(quiet: true);
+        // Catch up on events from while the app was not running without a jump storm. After the relaunch an update's
+        // installer did, those few seconds' events alert as usual and the alerts the user hadn't checked come back out,
+        // without a sound (Mac spec §5.10).
+        var afterUpdate = Updates.Updater.TakeRelaunchMark(Preferences, DateTimeOffset.Now);
+        if (afterUpdate) Log.Write("relaunched after an update: unchecked alerts come back");
+        Drain(quiet: !afterUpdate);
+        if (afterUpdate) PresentCommands(attention.Resume(Prefs, DateTimeOffset.Now, Sharing));
         watcher = new SpoolWatcher(Paths.Events, dispatcher, () => Drain(quiet: false));
         tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
         tickTimer.Start();
@@ -299,6 +309,11 @@ public sealed class AppModel : IDisposable
         if (Prefs.SnoozeUntil is { } until && now >= until)
             Preferences.Update(p => { p.SnoozeMode = null; p.SnoozeUntil = null; });
         PresentCommands(commands);
+        if (Updater is { } updater)
+        {
+            updater.Tick(now);
+            updater.InstallIfQuiet(UserActivity.IdleSeconds(), attention.HasPendingWork, blocked: uninstalling, now);
+        }
     }
 
     /// <summary>Esc and permission denials send no hook event; the transcript shows them.</summary>
@@ -1293,6 +1308,7 @@ public sealed class AppModel : IDisposable
         tickTimer?.Stop();
         watcher?.Dispose();
         hotKey?.Dispose();
+        Updater?.Dispose();
         SaveNow();
     }
 }

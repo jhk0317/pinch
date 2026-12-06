@@ -280,3 +280,8 @@
 "onboarding.environments.none" = "설치할 곳을 하나 이상 골라 주세요.";
 "onboarding.step3.body.windows" = "버튼을 누르고 작업 표시줄에서 제가 뛰어나오는 걸 봐 주세요. 저나 말풍선을 누르면 알림이 사라져요.";
 "onboarding.trayHint.windows" = "Windows 11은 트레이 아이콘을 숨길 수 있어요. 늘 보이게 하려면 설정 › 개인 설정 › 작업 표시줄 › 기타 시스템 트레이 아이콘에서 Pinch를 켜 주세요.";
+
+/* Windows: updates (the Mac's Sparkle shows its own windows) */
+"update.upToDate.windows" = "%1$@ %2$@이 최신 버전이에요.";
+"update.failed.windows" = "업데이트를 확인하지 못했어요. 나중에 다시 시도해 주세요.";
+"update.install.body.windows" = "Pinch를 닫고 업데이트를 설치한 뒤 다시 열어요. 확인하지 않은 알림은 다시 보여 드려요.";

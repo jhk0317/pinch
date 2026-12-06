@@ -62,6 +62,11 @@ public static partial class SelfTest
                 return model.Health == HookHealth.NotInstalled;
             });
             Check("usage is off without Pinch's status line", () => !model.UsageInstalled && model.Usage is null);
+            Check("the update feed and EdDSA key from Config/app.env are embedded", () =>
+                Updates.Updater.Embedded("FeedUrl") is { } feed && feed.StartsWith("https://", StringComparison.Ordinal) && feed.EndsWith("/appcast.xml", StringComparison.Ordinal)
+                && Updates.Updater.Embedded("SparklePublicKey") is { } key && UpdateFeed.IsPublicKey(key));
+            Check("an Ed25519 signature checks (BouncyCastle loads)", () =>
+                !UpdateFeed.VerifySignature([1, 2, 3], Convert.ToBase64String(new byte[64]), Updates.Updater.Embedded("SparklePublicKey") ?? ""));
             Check("windows and processes can be listed (navigation)", () =>
                 Navigation.ProcessWindows.SelfAndAncestors(System.Environment.ProcessId).Count > 0
                 && Navigation.ProcessWindows.TopLevelWindows() is not null

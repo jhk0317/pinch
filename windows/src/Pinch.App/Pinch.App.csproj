@@ -26,6 +26,11 @@
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Updates (Updates/Updater.cs): the Mac's feed and EdDSA public key from Config/app.env, read with AssemblyMetadata. -->
+    <AssemblyMetadata Include="FeedUrl" Value="$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^FEED_URL=)\S+'))" />
+    <AssemblyMetadata Include="SparklePublicKey" Value="$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^SPARKLE_PUBLIC_KEY=)[A-Za-z0-9+/=]+'))" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- WPF app: Windows Forms is only for NotifyIcon, named in full where used. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

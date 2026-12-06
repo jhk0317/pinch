@@ -1,11 +1,13 @@
 using System.Reflection;
 using System.Windows.Controls;
+using Pinch.Core;
 
 namespace Pinch.App.Settings;
 
 /// <summary>
-/// About (inventory §1.5, §9): the version, the About sentence, the coffee link, and Advanced (a test alert, the
-/// character folder, "Uninstall Pinch…"). Updates come with Plan 5's updater and stay hidden until then.
+/// About (inventory §1.5, §9): the version, the About sentence, the coffee link, Updates (only when the updater runs:
+/// check automatically, download and install automatically, Check Now and when it last checked), and Advanced (a test
+/// alert, the character folder, "Uninstall Pinch…").
 /// </summary>
 public sealed class AboutTab : ISettingsTab
 {
@@ -29,6 +31,18 @@ public sealed class AboutTab : ISettingsTab
             new TextBlock { Text = s.F("settings.version", Version), Foreground = colors.Secondary },
             new TextBlock { Text = AboutSentence, Foreground = colors.Secondary, FontSize = 12, TextWrapping = System.Windows.TextWrapping.Wrap }));
         main.Add(SettingsForm.Buttons(form.Button(() => s.T("settings.support"), model.OpenSupportPage)));
+
+        if (model.Updater is { } updater)
+        {
+            var updates = form.AddSection(s.T("settings.updates"));
+            updates.Add(form.Toggle(s.T("settings.updates.check"), () => updater.ChecksAutomatically, updater.SetChecksAutomatically));
+            updates.Add(form.Toggle(s.T("settings.updates.install"), () => updater.InstallsAutomatically, updater.SetInstallsAutomatically,
+                () => updater.ChecksAutomatically));
+            updates.Add(SettingsForm.Stack(
+                SettingsForm.Buttons(form.Button(() => s.T("settings.updates.checkNow"), updater.CheckNow)),
+                form.Caption(() => updater.LastCheck is { } at ? s.F("settings.updates.lastChecked", UsageText.Ago(at, DateTimeOffset.Now, s)) : null,
+                    () => colors.Secondary)));
+        }
 
         var advanced = form.AddSection(s.T("settings.advanced"));
         advanced.Add(SettingsForm.Buttons(form.Button(() => s.T("settings.test"), () => model.InjectTestAlert(s.T("onboarding.testSession")))));

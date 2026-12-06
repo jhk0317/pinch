@@ -1,0 +1,332 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using Pinch.Core;
+
+namespace Pinch.App.Updates;
+
+/// <summary>
+/// Keeps Pinch for Windows up to date from the Mac's own Sparkle feed (Mac spec §5.10, Windows spec §5.8). Once a day
+/// (Sparkle's default schedule) it reads <c>appcast.xml</c> and takes the item for Windows (<see cref="UpdateFeed"/>).
+/// With automatic installs on, the installer is downloaded to %TEMP% and its EdDSA signature checked with the Mac's
+/// public key; it then installs while the user is away (<see cref="QuietInstall"/>), or when the user picks "Restart to
+/// Update". With them off, the menu offers "Update available". Installing runs the installer silently: it closes Pinch
+/// (Restart Manager), replaces the files and starts Pinch again; the relaunch mark written first makes that Pinch bring
+/// unchecked alerts back (the Mac's <c>takeRelaunchMark</c>).
+/// <para>
+/// A feed that can't be read (the repository is private: 404; no network) means "nothing new": logged once, never a
+/// dialog for an automatic check, and the next try waits for the normal schedule.
+/// </para>
+/// <para>
+/// Only an installed copy (the installer's <c>unins000.exe</c> next to Pinch.exe, not a development copy) checks the real
+/// feed. <c>PINCH_FEED_URL</c> and <c>PINCH_PUBLIC_KEY</c> point any copy at a test feed; a copy that isn't installed,
+/// or <c>PINCH_UPDATE_DRY_RUN=1</c>, logs the installer's command instead of running it.
+/// </para>
+/// </summary>
+public sealed class Updater : IDisposable
+{
+    /// <summary>Logged when the feed URL or key is unusable (the Mac's <c>Updater.startFailure</c>).</summary>
+    public const string StartFailure = "the updater could not start";
+    /// <summary>Sparkle's default <c>SUScheduledCheckInterval</c>: a day.</summary>
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(1);
+    /// <summary>The installer's switches: silent, no reboot, close Pinch and start it again afterwards.</summary>
+    public static readonly string[] InstallerSwitches = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"];
+    const long MaxDownload = 512L * 1024 * 1024;
+
+    readonly PreferencesStore preferences;
+    readonly Strings strings;
+    readonly HttpClient http;
+    readonly UpdateInstallGate gate = new();
+    readonly HashSet<string> loggedProblems = [];
+    string? readyFile;
+    string? readySignature;
+    bool busy;
+
+    public string FeedUrl { get; }
+    public string PublicKey { get; }
+    public string CurrentVersion { get; }
+    /// <summary>Log the installer's command instead of running it (a copy that isn't installed, or <c>PINCH_UPDATE_DRY_RUN=1</c>).</summary>
+    public bool DryRun { get; }
+    /// <summary>A newer version found while automatic installs are off: the menu offers it until the user looks.</summary>
+    public string? WaitingUpdate { get; private set; }
+    /// <summary>The version downloaded, verified and waiting to install ("Restart to Update").</summary>
+    public string? ReadyVersion => gate.ReadyVersion;
+    public bool ChecksAutomatically => preferences.Windows.ChecksForUpdates;
+    /// <summary>The Mac's <c>automaticallyDownloadsUpdates</c>: off while checking is off.</summary>
+    public bool InstallsAutomatically => preferences.Windows.ChecksForUpdates && preferences.Windows.InstallsUpdates;
+    public DateTimeOffset? LastCheck => preferences.Windows.LastUpdateCheck;
+    /// <summary>A check ended or the ready / waiting update changed (the menu and Settings re-read).</summary>
+    public event Action? Changed;
+
+    Updater(PreferencesStore preferences, Strings strings, string feedUrl, string publicKey, string currentVersion, bool dryRun)
+    {
+        this.preferences = preferences;
+        this.strings = strings;
+        FeedUrl = feedUrl;
+        PublicKey = publicKey;
+        CurrentVersion = currentVersion;
+        DryRun = dryRun;
+        http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        {
+            Timeout = TimeSpan.FromMinutes(5),
+        };
+        // Only Pinch's version, like the Mac's Sparkle request (no system profile).
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Pinch/{currentVersion}");
+    }
+
+    /// <summary>The Config/app.env value embedded at build (Pinch.App.csproj's AssemblyMetadata).</summary>
+    public static string? Embedded(string key) =>
+        typeof(Updater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value;
+
+    /// <summary>
+    /// The updater for this copy, or null: a development or unpacked copy without a test feed, or an unusable feed URL or
+    /// key (logged, no dialog: the Mac's start failure; Settings hides Updates and the menu its item).
+    /// </summary>
+    public static Updater? MakeIfConfigured(IReadOnlyDictionary<string, string> environment, string appDirectory, PreferencesStore preferences,
+                                            Strings strings, string currentVersion)
+    {
+        var testFeed = environment.GetValueOrDefault("PINCH_FEED_URL") is { Length: > 0 } feed ? feed : null;
+        var installed = File.Exists(Path.Combine(appDirectory, "unins000.exe"))
+            && string.IsNullOrEmpty(environment.GetValueOrDefault(AppPaths.RootOverrideKey));
+        if (testFeed is null && !installed)
+        {
+            Log.Write("updates: off (not an installed copy; PINCH_FEED_URL gives a test feed)");
+            return null;
+        }
+        var feedUrl = testFeed ?? Embedded("FeedUrl") ?? "";
+        var key = environment.GetValueOrDefault("PINCH_PUBLIC_KEY") is { Length: > 0 } testKey ? testKey : Embedded("SparklePublicKey") ?? "";
+        if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)))
+        {
+            Log.Write($"{StartFailure}: the feed URL \"{feedUrl}\" isn't https");
+            return null;
+        }
+        if (!UpdateFeed.IsPublicKey(key))
+        {
+            Log.Write($"{StartFailure}: the public key isn't a base64 Ed25519 key");
+            return null;
+        }
+        var dryRun = !installed || environment.GetValueOrDefault("PINCH_UPDATE_DRY_RUN") == "1";
+        Log.Write($"updates: feed {feedUrl}{(testFeed is not null ? " (PINCH_FEED_URL)" : "")}, version {currentVersion}{(dryRun ? ", dry run (the installer is not run)" : "")}");
+        return new Updater(preferences, strings, feedUrl, key, currentVersion, dryRun);
+    }
+
+    // MARK: settings
+
+    public void SetChecksAutomatically(bool on) => preferences.UpdateWindows(p => p.ChecksForUpdates = on);
+
+    public void SetInstallsAutomatically(bool on) => preferences.UpdateWindows(p => p.InstallsUpdates = on);
+
+    // MARK: checking
+
+    /// <summary>Called every tick: an automatic check once a day while checking is on, unless an update already waits.</summary>
+    public void Tick(DateTimeOffset now)
+    {
+        if (busy || !ChecksAutomatically || ReadyVersion is not null) return;
+        if (LastCheck is { } last && now - last < CheckInterval && now >= last) return;
+        _ = Check(userInitiated: false);
+    }
+
+    /// <summary>"Check for Updates…", "Check Now", and "Update available": a check that says what it found.</summary>
+    public void CheckNow()
+    {
+        if (busy) return;
+        _ = Check(userInitiated: true);
+    }
+
+    async Task Check(bool userInitiated)
+    {
+        busy = true;
+        try
+        {
+            preferences.UpdateWindows(p => p.LastUpdateCheck = DateTimeOffset.Now);
+            var (found, problem) = await Read();
+            if (problem is not null)
+            {
+                Problem(problem);
+                if (userInitiated) Tell(strings.T("menu.checkForUpdates").TrimEnd('…'), strings.T("update.failed.windows"));
+                return;
+            }
+            if (found is not { } item)
+            {
+                Log.Write($"updates: nothing newer than {CurrentVersion}");
+                if (WaitingUpdate is not null) WaitingUpdate = null;
+                if (userInitiated) Tell(strings.T("menu.checkForUpdates").TrimEnd('…'), strings.F("update.upToDate.windows", AppPaths.AppName, CurrentVersion));
+                return;
+            }
+            Log.Write($"updates: {item.Version} is available");
+            if (userInitiated)
+            {
+                WaitingUpdate = null;
+                var answer = UninstallDialog.Ask(strings.F("menu.updateAvailable", AppPaths.AppName, item.Version).TrimEnd('…'),
+                    strings.T("update.install.body.windows"),
+                    [strings.F("menu.restartToUpdate", AppPaths.AppName, item.Version), strings.T("usage.offer.notNow")], DialogStyle.Informational);
+                if (answer != 0)
+                {
+                    if (!InstallsAutomatically) WaitingUpdate = item.Version;
+                    else await Download(item);
+                    return;
+                }
+                if (await Download(item)) Install(DateTimeOffset.Now);
+                else Tell(strings.T("menu.checkForUpdates").TrimEnd('…'), strings.T("update.failed.windows"));
+                return;
+            }
+            if (InstallsAutomatically) await Download(item);
+            else WaitingUpdate = item.Version;
+        }
+        finally
+        {
+            busy = false;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>The feed's Windows item newer than this copy, or why the feed couldn't be read.</summary>
+    async Task<((string Version, string Url, string EdSignature, long Length)? Item, string? Problem)> Read()
+    {
+        try
+        {
+            using var response = await http.GetAsync(FeedUrl, HttpCompletionOption.ResponseContentRead);
+            // A private repository's release files need credentials: 404 (or 401/403) is "nothing new".
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                LogOnce($"feed {(int)response.StatusCode}", $"updates: the feed answered {(int)response.StatusCode} (a private repository?); nothing new, next check in a day");
+                return (null, null);
+            }
+            if (!response.IsSuccessStatusCode) return (null, $"the feed answered {(int)response.StatusCode}");
+            var xml = await response.Content.ReadAsStringAsync();
+            return (UpdateFeed.PickWindowsItem(xml, CurrentVersion), null);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+        {
+            return (null, "could not read the feed: " + e.Message);
+        }
+    }
+
+    /// <summary>Downloads the installer to %TEMP% and keeps it only if its EdDSA signature is the Mac key's.</summary>
+    async Task<bool> Download((string Version, string Url, string EdSignature, long Length) item)
+    {
+        if (ReadyVersion == item.Version && readyFile is not null && File.Exists(readyFile)) return true;
+        try
+        {
+            if (item.Length > MaxDownload) throw new IOException($"the installer is too large ({item.Length} bytes)");
+            using var response = await http.GetAsync(item.Url, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > MaxDownload) throw new IOException("the installer is too large");
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            if (item.Length > 0 && bytes.LongLength != item.Length)
+            {
+                Problem($"refused the {item.Version} download: {bytes.LongLength} bytes, the feed says {item.Length}");
+                return false;
+            }
+            if (!UpdateFeed.VerifySignature(bytes, item.EdSignature, PublicKey))
+            {
+                Problem($"refused the {item.Version} download: its EdDSA signature doesn't match the public key");
+                return false;
+            }
+            var folder = Path.Combine(Path.GetTempPath(), "pinch-update");
+            Directory.CreateDirectory(folder);
+            foreach (var old in Directory.EnumerateFiles(folder, "Pinch-*-setup.exe"))
+            {
+                try { File.Delete(old); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+            var file = Path.Combine(folder, $"Pinch-{item.Version}-setup.exe");
+            await File.WriteAllBytesAsync(file, bytes);
+            readyFile = file;
+            readySignature = item.EdSignature;
+            gate.Ready(item.Version, DateTimeOffset.Now);
+            WaitingUpdate = null;
+            Log.Write($"updates: {item.Version} downloaded and verified ({bytes.LongLength} bytes); waiting for a quiet moment");
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            Problem($"could not download {item.Version}: {e.Message}");
+            return false;
+        }
+    }
+
+    // MARK: installing
+
+    /// <summary>Called every tick: installs the ready update on its own only while automatic installs are on and the user is away.</summary>
+    public void InstallIfQuiet(double idleSeconds, bool hasPendingWork, bool blocked, DateTimeOffset now)
+    {
+        if (gate.ShouldInstallQuietly(idleSeconds, hasPendingWork, blocked, InstallsAutomatically, now)) Install(now);
+    }
+
+    /// <summary>"Restart to Update".</summary>
+    public void InstallNowFromMenu() => Install(DateTimeOffset.Now);
+
+    void Install(DateTimeOffset now)
+    {
+        if (!gate.MayAttempt(now) || readyFile is not { } file || readySignature is not { } signature) return;
+        gate.Attempted(now);
+        // Checked again right before it runs: the file sat in %TEMP% while it waited.
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Problem($"the downloaded update is gone ({e.Message}); it downloads again");
+            Forget();
+            return;
+        }
+        if (!UpdateFeed.VerifySignature(bytes, signature, PublicKey))
+        {
+            Problem("refused to run the downloaded update: its file changed since it was verified");
+            Forget();
+            return;
+        }
+        var command = $"\"{file}\" {string.Join(' ', InstallerSwitches)}";
+        if (DryRun)
+        {
+            LogOnce("dry run " + command, $"updates: dry run: would mark the relaunch and run {command}");
+            return;
+        }
+        Log.Write($"updates: installing {ReadyVersion} and relaunching: {command}");
+        preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = now);
+        try
+        {
+            var info = new ProcessStartInfo(file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file)! };
+            foreach (var argument in InstallerSwitches) info.ArgumentList.Add(argument);
+            Process.Start(info)?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
+            Problem("could not run the installer: " + e.Message);
+        }
+    }
+
+    void Forget()
+    {
+        gate.Clear();
+        readyFile = null;
+        readySignature = null;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Whether this launch is Pinch coming back from installing an update (the Mac's <c>takeRelaunchMark</c>). Clears the mark.</summary>
+    public static bool TakeRelaunchMark(PreferencesStore preferences, DateTimeOffset now)
+    {
+        var mark = preferences.Windows.UpdateRelaunchMarkedAt;
+        if (mark is null) return false;
+        preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
+        return QuietInstall.IsRelaunchAfterUpdate(mark, now);
+    }
+
+    // MARK: messages
+
+    void Problem(string message) => LogOnce(message, "updates: " + message);
+
+    /// <summary>Each problem once per run: a feed that stays unreadable doesn't fill the log every day.</summary>
+    void LogOnce(string key, string line)
+    {
+        if (loggedProblems.Add(key)) Log.Write(line);
+    }
+
+    void Tell(string title, string body) => UninstallDialog.Ask(title, body, [strings.T("onboarding.done")], DialogStyle.Informational);
+
+    public void Dispose() => http.Dispose();
+}

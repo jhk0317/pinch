@@ -280,3 +280,8 @@
 "onboarding.environments.none" = "Pick at least one place to install.";
 "onboarding.step3.body.windows" = "Press the button and watch me jump out of the taskbar. Click me or the bubble to dismiss the alert.";
 "onboarding.trayHint.windows" = "Windows 11 may hide my tray icon. To keep it in sight, turn on Pinch in Settings › Personalization › Taskbar › Other system tray icons.";
+
+/* Windows: updates (the Mac's Sparkle shows its own windows) */
+"update.upToDate.windows" = "%1$@ %2$@ is the newest version.";
+"update.failed.windows" = "Pinch couldn't check for updates. Try again later.";
+"update.install.body.windows" = "Pinch closes, installs the update and opens again. Alerts you haven't checked come back.";
