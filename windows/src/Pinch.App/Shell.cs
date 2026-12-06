@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows.Threading;
 using Pinch.App.Menu;
+using Pinch.App.Overlay;
 using Pinch.App.Taskbar;
 using Pinch.Core;
 
@@ -15,7 +16,12 @@ public static class Shell
         var skin = Skin.Load(model.SkinPath);
         var widget = new WidgetController(model, skin, dispatcher);
         widget.MenuRequested += (view, trayPoint) => OpenMenu(model, view, trayPoint is not null);
-        if (!start) return [widget];
+        var overlay = new OverlayController(model, skin, widget, dispatcher);
+        overlay.Selected += model.Acknowledge;
+        model.Present += overlay.Perform;
+        model.RestingMoodChanged += overlay.SetRestingMood;
+        model.ScreensAsleepChanged += overlay.SetScreensAsleep;
+        if (!start) return [overlay, widget];
         widget.Start();
         // Dev aid: NOTIFIER_OPEN=menu opens the menu once the widget is up (with PINCH_SNAPSHOT, also a picture of it).
         if (Environment.GetEnvironmentVariable("NOTIFIER_OPEN") == "menu")
@@ -28,7 +34,7 @@ public static class Shell
             };
             timer.Start();
         }
-        return [widget];
+        return [overlay, widget];
     }
 
     static void OpenMenu(AppModel model, WidgetView view, bool atPointer)

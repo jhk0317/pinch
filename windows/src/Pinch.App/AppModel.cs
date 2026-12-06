@@ -89,7 +89,16 @@ public sealed class AppModel : IDisposable
         tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
         tickTimer.Start();
         if (environment.GetValueOrDefault("NOTIFIER_OPEN") == "test-alert")
-            dispatcher.BeginInvoke(DispatcherPriority.Background, () => InjectTestAlert("Pinch test"));
+        {
+            // After the taskbar widget is in place, so Clawd leaps from it.
+            var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(2) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                InjectTestAlert("Pinch test");
+            };
+            timer.Start();
+        }
         PresentCommands([]);
     }
 

@@ -12,10 +12,17 @@ namespace Pinch.App;
 /// </summary>
 public static class Snapshots
 {
-    public static void Every(FrameworkElement element, string folder, string name, Dispatcher dispatcher)
+    public static void Every(FrameworkElement element, string folder, string name, Dispatcher dispatcher, Func<bool>? onlyWhile = null)
     {
         Directory.CreateDirectory(folder);
-        var timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => Save(element, Path.Combine(folder, name + ".png")), dispatcher);
+        var count = 0;
+        var timer = new DispatcherTimer(TimeSpan.FromSeconds(0.5), DispatcherPriority.Background, (_, _) =>
+        {
+            if (onlyWhile is not null && !onlyWhile()) return;
+            // The widget: one file, refreshed. The overlay: a numbered series, to see the motion.
+            var file = onlyWhile is null ? name + ".png" : $"{name}-{count++:000}.png";
+            Save(element, Path.Combine(folder, file));
+        }, dispatcher);
         timer.Start();
     }
 

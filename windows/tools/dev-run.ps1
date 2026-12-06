@@ -15,7 +15,8 @@ param(
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
-  [ValidateSet('menu')][string]$Open
+  [ValidateSet('menu')][string]$Open,
+  [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'
 
@@ -59,6 +60,10 @@ if ($Build -or -not (Test-Path $app) -or -not (Test-Path $hook)) {
   if ($LASTEXITCODE) { throw 'Pinch.exe did not build' }
 }
 
+# -Fresh: forget the development copy's sessions, alerts and usage (only inside %TEMP%\pinch-dev).
+if ($Fresh) {
+  foreach ($name in 'state.json', 'usage.json', 'events') { Remove-Item (Join-Path $root $name) -Recurse -Force -ErrorAction SilentlyContinue }
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'bin') | Out-Null
 $helper = Join-Path $root 'bin\notifier-hook.exe'
 Copy-Item $hook $helper -Force
