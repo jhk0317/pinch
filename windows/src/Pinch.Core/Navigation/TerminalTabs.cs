@@ -9,17 +9,21 @@ public sealed record TabInfo(int Window, int Index, string Title, bool Selected)
 /// </summary>
 public static class TerminalTabs
 {
-    /// <summary>The one tab whose title holds the session's name; null when none or several.</summary>
+    /// <summary>
+    /// The one tab whose title is the session's name (<see cref="IsExactly"/>); null when none or several. A title that
+    /// only contains the name is never taken: Claude Code's titles are task summaries, so a short folder name ("app")
+    /// is often part of another session's title ("◐ Update mapping tests").
+    /// </summary>
     public static TabInfo? PickByName(IReadOnlyList<TabInfo> tabs, string sessionName)
     {
-        if (sessionName.Trim().Length == 0) return null;
-        var named = tabs.Where(t => t.Title.Contains(sessionName, StringComparison.OrdinalIgnoreCase)).ToList();
+        var named = tabs.Where(t => IsExactly(t.Title, sessionName)).ToList();
         return named.Count == 1 ? named[0] : null;
     }
 
+    /// <summary>The tab titled with the session's name, else the only Claude Code tab; null when that isn't certain.</summary>
     public static TabInfo? Pick(IReadOnlyList<TabInfo> tabs, string sessionName)
     {
-        if (sessionName.Trim().Length > 0 && tabs.Count(t => t.Title.Contains(sessionName, StringComparison.OrdinalIgnoreCase)) > 1) return null;
+        if (tabs.Count(t => IsExactly(t.Title, sessionName)) > 1) return null;
         if (PickByName(tabs, sessionName) is { } byName) return byName;
         var claude = tabs.Where(t => IsClaudeTitle(t.Title)).ToList();
         return claude.Count == 1 ? claude[0] : null;

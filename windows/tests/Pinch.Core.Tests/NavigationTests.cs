@@ -20,14 +20,29 @@ public class NavigationTests
     [Fact]
     public void TabMatchSelectsOnlyOnSingleMatch()
     {
-        var tabs = new[] { Tab(0, "PowerShell"), Tab(1, "✳ Claude Code"), Tab(2, "fix login bug") };
+        var tabs = new[] { Tab(0, "PowerShell"), Tab(1, "✳ Claude Code"), Tab(2, "◑ fix login") };
         Assert.Equal(2, TerminalTabs.Pick(tabs, "fix login")!.Index);
-        Assert.Equal(1, TerminalTabs.Pick(tabs, "other")!.Index);          // single Claude-titled tab
+        Assert.Equal(1, TerminalTabs.Pick([Tab(0, "✳ Claude Code"), Tab(1, "fix login")], "Fix Login")!.Index);
+        Assert.Equal(1, TerminalTabs.Pick([Tab(0, "PowerShell"), Tab(1, "✳ Claude Code")], "other")!.Index);   // single Claude-titled tab
         var two = new[] { Tab(0, "✳ Claude Code"), Tab(1, "⠋ Claude Code") };
         Assert.Null(TerminalTabs.Pick(two, "other"));
-        var dup = new[] { Tab(0, "fix login a"), Tab(1, "fix login b") };
+        var dup = new[] { Tab(0, "✳ fix login"), Tab(1, "◑ fix login") };
         Assert.Null(TerminalTabs.Pick(dup, "fix login"));
         Assert.Null(TerminalTabs.Pick([Tab(0, "PowerShell")], "x"));
+    }
+
+    [Fact]
+    public void TabMatchIgnoresANameThatIsOnlyPartOfAnotherSessionsTitle()
+    {
+        // Session A (folder "app") is done in "✳ Claude Code"; session B works in "◐ Update mapping tests" ("m-app-ing").
+        var tabs = new[] { Tab(0, "Windows PowerShell"), Tab(1, "✳ Claude Code"), Tab(2, "◐ Update mapping tests") };
+        Assert.Null(TerminalTabs.Pick(tabs, "app"));
+        Assert.Null(TerminalTabs.Pick([Tab(0, "◐ Update mapping tests"), Tab(1, "✳ Claude Code")], "app"));
+        Assert.Null(TerminalTabs.Pick([Tab(0, "◐ fix app login"), Tab(1, "✳ Claude Code")], "app"));   // a whole word, still not the title
+        // The exact title wins over another title that holds the name.
+        Assert.Equal(1, TerminalTabs.Pick([Tab(0, "◐ Update mapping tests"), Tab(1, "✳ app")], "app")!.Index);
+        // With no exact title, the only Claude tab is still taken (the session's tab may be idle and named generically).
+        Assert.Equal(0, TerminalTabs.Pick([Tab(0, "✳ Claude Code"), Tab(1, "PowerShell")], "app")!.Index);
     }
 
     [Fact]

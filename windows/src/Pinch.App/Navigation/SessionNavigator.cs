@@ -46,7 +46,7 @@ public sealed class SessionNavigator
         _ => "nothing to reveal",
     };
 
-    /// <summary>The session's tab when exactly one Claude Code tab fits (<see cref="TerminalTabs.Pick"/>), else the front Windows Terminal window.</summary>
+    /// <summary>The session's tab when exactly one Claude Code tab fits (<see cref="TerminalTabs.Pick"/>: its title is the name, or it is the only one), else the front Windows Terminal window.</summary>
     static string RevealTerminalTab(string sessionName)
     {
         var windows = WindowsTerminalTabs.Read();
