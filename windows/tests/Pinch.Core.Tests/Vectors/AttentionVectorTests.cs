@@ -93,6 +93,11 @@ public class AttentionVectorTests
                         effects = store.MarkContinued(Str(continued)!);
                         Handle(Time(step["now"]));
                     }
+                    else if (step["settleBackground"] is { } settle)
+                    {
+                        effects = store.SettleBackgroundWaits(Time(settle));
+                        Handle(Time(settle), Bool(step["quiet"]));
+                    }
                     else if (step["take"] is not null) taken = new JsonArray(center.TakeAcknowledged().Select(id => (JsonNode)id).ToArray());
                     else if (step["restore"] is not null) center = AttentionCenter.FromJson(center.ToJson());
                     else if (step["prefs"] is { } next) prefs = AppPreferences.FromJson(Bytes(next));

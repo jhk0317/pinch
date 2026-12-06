@@ -57,7 +57,12 @@ public struct SessionStore: Codable, Equatable, Sendable {
             move(to: .working)
             if effects.isEmpty { effects.append(.retract(sessionID: id)) }
         case "Stop":
-            if (e.backgroundTaskCount ?? 0) > 0 {
+            // Tasks that were already running when the last turn ended (a dev server) are not what
+            // Claude waits for; only a task started in this turn makes the Stop a background wait.
+            let previous = session.backgroundTaskIDs
+            session.backgroundTaskIDs = e.backgroundTaskIDs
+            let carriedOver = Self.onlyCarriedOver(e.backgroundTaskIDs, since: previous)
+            if (e.backgroundTaskCount ?? 0) > 0 && !carriedOver {
                 move(to: .backgroundWait)
             } else if (e.sessionCronCount ?? 0) > 0 {
                 move(to: .looping)
@@ -130,6 +135,27 @@ public struct SessionStore: Codable, Equatable, Sendable {
         }
         return effects
     }
+
+    /// A background wait with no event for `after` seconds is a finished turn: whatever runs in the
+    /// background isn't waking Claude up (spec §3, 2026-12-07). If Claude does move later, the usual
+    /// rule takes the session back to working and the alert line goes away silently.
+    public mutating func settleBackgroundWaits(now: Date, after: TimeInterval = 120) -> [StoreEffect] {
+        var effects: [StoreEffect] = []
+        for (id, session) in sessions.sorted(by: { $0.key < $1.key })
+        where session.state == .backgroundWait && now.timeIntervalSince(session.lastEventAt) >= after {
+            sessions[id]?.state = .done
+            sessions[id]?.stateSince = now
+            effects.append(.raise(sessionID: id, kind: .done, at: now))
+        }
+        return effects
+    }
+
+    /// True when every running task was already running at the last turn end.
+    static func onlyCarriedOver(_ current: [String]?, since previous: [String]?) -> Bool {
+        guard let current, let previous, !current.isEmpty else { return false }
+        return Set(current).isSubset(of: Set(previous))
+    }
+
 
     /// Esc and a permission denial send no hook event; the app detects them from the transcript
     /// and calls this. Only a working or waiting session can be interrupted.

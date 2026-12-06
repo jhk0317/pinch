@@ -34,6 +34,9 @@ public sealed class Session
     public string? TranscriptPath { get; set; }
     /// <summary>A session that only started (a spare, or one never used) stays out of the menu.</summary>
     public bool HasActivity { get; set; }
+    /// <summary>The background tasks still running when this session's last turn ended (<c>Stop</c>). A later
+    /// <c>Stop</c> with only these is a real turn end: Claude isn't waiting for them, e.g. a dev server.</summary>
+    [JsonPropertyName("backgroundTaskIDs")] public IReadOnlyList<string>? BackgroundTaskIds { get; set; }
 
     /// <summary>
     /// The last part of the folder. Windows paths use <c>\</c>, WSL and Mac paths <c>/</c>: both separate here,

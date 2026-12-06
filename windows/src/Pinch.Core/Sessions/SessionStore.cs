@@ -68,7 +68,11 @@ public sealed class SessionStore
                 if (effects.Count == 0) effects.Add(new StoreEffect.Retract(id));
                 break;
             case "Stop":
-                if ((e.BackgroundTaskCount ?? 0) > 0) Move(SessionState.BackgroundWait);
+                // Tasks already running when the last turn ended (a dev server) are not what Claude waits
+                // for; only a task started in this turn makes the Stop a background wait.
+                var previous = session.BackgroundTaskIds;
+                session.BackgroundTaskIds = e.BackgroundTaskIds;
+                if ((e.BackgroundTaskCount ?? 0) > 0 && !OnlyCarriedOver(e.BackgroundTaskIds, previous)) Move(SessionState.BackgroundWait);
                 else if ((e.SessionCronCount ?? 0) > 0) Move(SessionState.Looping);
                 else
                 {
@@ -140,6 +144,27 @@ public sealed class SessionStore
         }
         return effects;
     }
+
+    /// <summary>
+    /// A background wait with no event for <paramref name="after"/> seconds is a finished turn: whatever runs in the
+    /// background isn't waking Claude up (Mac spec §3, 2026-12-07). Mirrors the Mac <c>settleBackgroundWaits</c>.
+    /// </summary>
+    public IReadOnlyList<StoreEffect> SettleBackgroundWaits(DateTimeOffset now, double after = 120)
+    {
+        var effects = new List<StoreEffect>();
+        foreach (var (id, session) in Sessions.OrderBy(p => p.Key, StringComparer.Ordinal).ToList())
+        {
+            if (session.State != SessionState.BackgroundWait || (now - session.LastEventAt).TotalSeconds < after) continue;
+            session.State = SessionState.Done;
+            session.StateSince = now;
+            effects.Add(new StoreEffect.Raise(id, AlertKind.Done, now));
+        }
+        return effects;
+    }
+
+    /// <summary>True when every running task was already running at the last turn end.</summary>
+    static bool OnlyCarriedOver(IReadOnlyList<string>? current, IReadOnlyList<string>? previous) =>
+        current is { Count: > 0 } && previous is not null && current.All(previous.Contains);
 
     /// <summary>Esc and a permission denial send no hook event; the app detects them from the transcript.</summary>
     public IReadOnlyList<StoreEffect> MarkInterrupted(string id, DateTimeOffset now)

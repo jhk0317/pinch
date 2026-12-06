@@ -226,6 +226,10 @@ private func line(_ any: Any) throws -> AttentionLine {
                 } else if let id = step["continued"] as? String {
                     effects = store.markContinued(id)
                     handle(try V.date(step["now"]))
+                } else if step["settleBackground"] != nil {
+                    let now = try V.date(step["settleBackground"])
+                    effects = store.settleBackgroundWaits(now: now)
+                    handle(now, quiet: step["quiet"] as? Bool ?? false)
                 } else if step["take"] != nil {
                     taken = center.takeAcknowledged()
                 } else if step["restore"] != nil {

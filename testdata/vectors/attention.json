@@ -17540,6 +17540,1320 @@
         ]
       },
       "name" : "sessions: a session continued in another leaves the menu and its alert goes"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1000,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1000,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1100,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1100,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+            {
+              "jumpOut" : {
+                "lines" : [
+                  {
+                    "kind" : "done",
+                    "raisedAt" : 1110,
+                    "session" : "s1"
+                  }
+                ],
+                "overflow" : 0,
+                "sound" : "done"
+              }
+            }
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 1110,
+                "kind" : "done",
+                "session" : "s1"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1110,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1110,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1110,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1100,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1110,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "store: Stop with only last turn's background tasks alerts (a dev server)"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1000,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1000,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1100,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1100,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1110,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1110,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1200,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1200,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+            {
+              "jumpOut" : {
+                "lines" : [
+                  {
+                    "kind" : "done",
+                    "raisedAt" : 1210,
+                    "session" : "s1"
+                  }
+                ],
+                "overflow" : 0,
+                "sound" : "done"
+              }
+            }
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 1210,
+                "kind" : "done",
+                "session" : "s1"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1210,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1210,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1210,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1100,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 2,
+              "background_task_ids" : [
+                "S",
+                "T"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1110,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "<task-notification>T done</task-notification>",
+              "session_id" : "s1",
+              "ts" : 1200,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1210,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "store: a background task started this turn still waits"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : null,
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1020,
+              "name" : "profile_web",
+              "prompt" : null,
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1020,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "store: Stop with a task count but no ids waits (older helper)"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1000,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1000,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+            {
+              "jumpOut" : {
+                "lines" : [
+                  {
+                    "kind" : "done",
+                    "raisedAt" : 1130,
+                    "session" : "s1"
+                  }
+                ],
+                "overflow" : 0,
+                "sound" : "done"
+              }
+            }
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 1130,
+                "kind" : "done",
+                "session" : "s1"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1130,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : true,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1130,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+            {
+              "returnToMenuBar" : "acknowledged"
+            }
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1140,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1140,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "T"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "settleBackground" : 1129
+          },
+          {
+            "settleBackground" : 1130
+          },
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "PostToolUse",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_id" : "s1",
+              "tool_name" : "Bash",
+              "ts" : 1140,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "store: a quiet background wait alerts after 2 minutes"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1000,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1000,
+              "state" : "working",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 1,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "raise" : {
+                "at" : 1500,
+                "kind" : "done",
+                "session" : "s1"
+              }
+            }
+          ],
+          "lines" : [
+            {
+              "kind" : "done",
+              "raisedAt" : 1500,
+              "session" : "s1"
+            }
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : true,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : "go",
+              "since" : 1500,
+              "state" : "done",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+            "s1"
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "s1",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "T"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 0,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "quiet" : true,
+            "settleBackground" : 1500
+          }
+        ]
+      },
+      "name" : "store: a background wait settled at launch is quiet"
+    },
+    {
+      "expected" : [
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1010,
+              "name" : "profile_web",
+              "prompt" : null,
+              "since" : 1010,
+              "state" : "backgroundWait",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        },
+        {
+          "badge" : 0,
+          "commands" : [
+
+          ],
+          "effects" : [
+            {
+              "retract" : "s1"
+            }
+          ],
+          "lines" : [
+
+          ],
+          "menu" : [
+            "s1"
+          ],
+          "out" : false,
+          "overflow" : 0,
+          "pending" : false,
+          "sessions" : [
+            {
+              "activity" : true,
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "detail" : null,
+              "id" : "s1",
+              "lastEventAt" : 1020,
+              "name" : "profile_web",
+              "prompt" : null,
+              "since" : 1020,
+              "state" : "looping",
+              "transcript" : null
+            }
+          ],
+          "taken" : null,
+          "visible" : [
+
+          ]
+        }
+      ],
+      "input" : {
+        "fn" : "scenario",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 1,
+              "session_id" : "s1",
+              "ts" : 1010,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "background_task_count" : 1,
+              "background_task_ids" : [
+                "S"
+              ],
+              "cwd" : "/Users/j/Desktop/profile_web",
+              "event" : "Stop",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "session_cron_count" : 1,
+              "session_id" : "s1",
+              "ts" : 1020,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "store: a loop with a carried-over task keeps looping"
     }
   ]
 }
