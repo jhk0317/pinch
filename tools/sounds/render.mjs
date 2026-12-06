@@ -2,6 +2,8 @@
 // the mockups used (compressor -14 dB / 3:1, master 0.8, reverb send 0.25). Each variant uses its own
 // seed, so playback can pick one at random and keep the natural per-play variation.
 //   cd tools/sounds && npm ci && node render.mjs
+// The Windows app plays WAV: `node render.mjs --wav <dir>` writes <dir>/<id>/<kind>-<n>.wav from the same seeds
+// instead (no afconvert, Resources/Sounds untouched). The Windows build runs it; the WAVs are not committed.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +17,10 @@ const SAMPLE_RATE = 48000;
 const SECONDS = 3;
 const VARIANTS = 4;
 const T0 = 0.02;
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'Resources', 'Sounds');
+const wavFlag = process.argv.indexOf('--wav');
+const WAV_OUT = wavFlag >= 0 ? process.argv[wavFlag + 1] : null;
+if (wavFlag >= 0 && !WAV_OUT) throw new Error('--wav needs an output folder');
+const OUT = WAV_OUT ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'Resources', 'Sounds');
 
 function mulberry32(seed) {
   let a = seed;
@@ -70,13 +75,18 @@ function trim(channels) {
   });
 }
 
-rmSync(OUT, { recursive: true, force: true });
+// The WAV folder is only written into (never emptied), so a wrong --wav path cannot delete anything.
+if (!WAV_OUT) rmSync(OUT, { recursive: true, force: true });
 const scratch = mkdtempSync(join(tmpdir(), 'notifier-sounds-'));
 for (const id of SOUND_IDS) {
   mkdirSync(join(OUT, id), { recursive: true });
   for (const kind of ['done', 'wait']) {
     for (let n = 1; n <= VARIANTS; n++) {
       const channels = await render(id, kind, n);
+      if (WAV_OUT) {
+        writeWav(join(OUT, id, `${kind}-${n}.wav`), channels, SAMPLE_RATE);
+        continue;
+      }
       const wav = join(scratch, `${id}-${kind}-${n}.wav`);
       writeWav(wav, channels, SAMPLE_RATE);
       // macOS afconvert: lossless ALAC is ~5x smaller than WAV and plays natively.
