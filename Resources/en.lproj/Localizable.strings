@@ -261,3 +261,9 @@
 "settings.environments" = "Installed environments";
 "settings.environments.windows" = "Windows";
 "settings.environments.installed" = "Installed";
+
+/* Windows: first run */
+"onboarding.environments" = "Install for";
+"onboarding.environments.none" = "Pick at least one place to install.";
+"onboarding.step3.body.windows" = "Press the button and watch me jump out of the taskbar. Click me or the bubble to dismiss the alert.";
+"onboarding.trayHint.windows" = "Windows 11 may hide my tray icon. To keep it in sight, turn on Pinch in Settings › Personalization › Taskbar › Other system tray icons.";

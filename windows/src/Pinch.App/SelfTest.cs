@@ -206,6 +206,23 @@ public static partial class SelfTest
                 window.Close();
                 return ok;
             });
+            Check("onboarding window builds every step", () =>
+            {
+                var window = new Onboarding.OnboardingWindow(model);
+                var ok = AppModel.OnboardingDevAid("onboarding") == 1 && AppModel.OnboardingDevAid("onboarding:4") == 4
+                    && AppModel.OnboardingDevAid("onboarding:5") is null && AppModel.OnboardingDevAid("settings") is null;
+                for (var step = 1; step <= 4; step++)
+                {
+                    window.Go(step);
+                    var view = window.View;
+                    view.Measure(new System.Windows.Size(Onboarding.OnboardingWindow.ContentWidth, double.PositiveInfinity));
+                    view.Arrange(new System.Windows.Rect(view.DesiredSize));
+                    ok &= window.Step == step && view.DesiredSize.Height > 150;
+                }
+                window.Close();
+                // Building it never finishes the first run or touches the login item.
+                return ok && !model.Prefs.OnboardingDone && model.LoginItem.ValueName == LoginItem.DevName;
+            });
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {

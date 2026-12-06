@@ -136,6 +136,14 @@ public sealed class GeneralTab : ISettingsTab
     /// <summary>"Settings file…": a settings file, or a folder (its settings.json is used). Hidden files show.</summary>
     void ChooseSettingsFile()
     {
+        if (PickSettingsFile(model, Window.GetWindow(Form.Root)) is not { } file) return;
+        model.UseClaudeSettingsFile(file);
+        RefreshHookState();
+    }
+
+    /// <summary>The "Settings file…" dialog (Settings and the first-run window): the picked file, or null.</summary>
+    public static string? PickSettingsFile(AppModel model, Window? owner)
+    {
         var current = Path.GetDirectoryName(model.ClaudeSettingsPath);
         var dialog = new OpenFileDialog
         {
@@ -143,11 +151,9 @@ public sealed class GeneralTab : ISettingsTab
             FileName = "settings.json", Filter = "settings.json|*.json|*.*|*.*", ValidateNames = false,
         };
         if (current is not null && Directory.Exists(current)) dialog.InitialDirectory = current;
-        if (dialog.ShowDialog(Window.GetWindow(Form.Root)) != true) return;
+        if (dialog.ShowDialog(owner) != true) return null;
         var picked = dialog.FileName;
-        var file = Directory.Exists(picked) ? Path.Combine(picked, "settings.json") : picked;
-        model.UseClaudeSettingsFile(file);
-        RefreshHookState();
+        return Directory.Exists(picked) ? Path.Combine(picked, "settings.json") : picked;
     }
 
     void UseDefaultSettingsFile()

@@ -90,6 +90,11 @@ public sealed class AppModel : IDisposable
     public string Home { get; }
     public HookHealth Health { get; private set; } = HookHealth.Ok;
     public DateTimeOffset? LastEventAt { get; private set; }
+    /// <summary>
+    /// The last drained event from a real, interactive Claude Code session (not the helper self-test, not an SDK run):
+    /// the first-run window's "Got a signal" (Mac <c>HealthMonitor.lastInteractiveEventAt</c>).
+    /// </summary>
+    public DateTimeOffset? LastInteractiveEventAt { get; private set; }
     public bool ScreensAsleep { get; private set; }
 
     /// <summary>Something the widget or the menu shows changed.</summary>
@@ -166,7 +171,9 @@ public sealed class AppModel : IDisposable
         {
             Log.Write("could not upgrade the hooks: " + e.Message);
         }
-        // Task 5: if (!Prefs.OnboardingDone) show the first-run window.
+        // The first run (Mac order: before the catch-up drain), at every launch until its Done.
+        var onboardingStep = OnboardingDevAid(environment.GetValueOrDefault("NOTIFIER_OPEN"));
+        if (!Prefs.OnboardingDone || onboardingStep is not null) ShowOnboarding(onboardingStep ?? 1);
         Sharing = ScreenShareDetector.IsActive();
         Log.Write("sharing " + Sharing.ToString().ToLowerInvariant());
         if (environment.GetValueOrDefault("NOTIFIER_ASSUME_ACTIVE") == "1") Log.Write("dev aid: the user counts as active (NOTIFIER_ASSUME_ACTIVE)");
@@ -227,6 +234,7 @@ public sealed class AppModel : IDisposable
         }
         if (events.Count == 0) return;
         LastEventAt = DateTimeOffset.Now;
+        if (events.Any(e => e.SessionId != HelperSelfTest.SessionId && Interactivity.IsInteractive(e.Origin))) LastInteractiveEventAt = LastEventAt;
         HelperSelfTest.Record(events);
         // Like the Mac: an event that may alert needs to know, now, whether the user is looking at its session.
         focus.Read(!quiet && (attention.HasPendingWork || events.Any(e => e.Event is "Stop" or "PermissionRequest" or "Notification")), waitForTabs: true);
@@ -632,6 +640,26 @@ public sealed class AppModel : IDisposable
         Log.Write($"open settings (tab {tab?.ToString(CultureInfo.InvariantCulture) ?? "-"})");
         CheckHealth();
         Settings.SettingsWindow.Open(this, tab);
+    }
+
+    /// <summary>
+    /// The first-run window (Mac <c>showOnboarding</c>) on <paramref name="step"/> (1…4), raised when it is open. Dev aid:
+    /// with <c>PINCH_SNAPSHOT</c> each step is also rendered to <c>onboarding-&lt;n&gt;.png</c>.
+    /// </summary>
+    public void ShowOnboarding(int step = 1)
+    {
+        Log.Write($"show onboarding (step {step.ToString(CultureInfo.InvariantCulture)})");
+        var window = Onboarding.OnboardingWindow.Open(this, step);
+        if (environment.GetValueOrDefault("PINCH_SNAPSHOT") is { Length: > 0 } folder && OnboardingDevAid(environment.GetValueOrDefault("NOTIFIER_OPEN")) is not null)
+            window.SnapshotSteps(folder);
+    }
+
+    /// <summary><c>onboarding</c> → 1, <c>onboarding:&lt;n&gt;</c> → n (1…4); anything else null.</summary>
+    public static int? OnboardingDevAid(string? open)
+    {
+        if (open == "onboarding") return 1;
+        if (open is null || !open.StartsWith("onboarding:", StringComparison.Ordinal)) return null;
+        return int.TryParse(open["onboarding:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var step) && step is >= 1 and <= 4 ? step : null;
     }
 
     /// <summary><c>settings</c> → 0, <c>settings:&lt;n&gt;</c> → n (0…4); anything else null.</summary>

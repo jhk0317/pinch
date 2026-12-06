@@ -261,3 +261,9 @@
 "settings.environments" = "설치된 환경";
 "settings.environments.windows" = "Windows";
 "settings.environments.installed" = "설치됨";
+
+/* Windows: first run */
+"onboarding.environments" = "설치할 곳";
+"onboarding.environments.none" = "설치할 곳을 하나 이상 골라 주세요.";
+"onboarding.step3.body.windows" = "버튼을 누르고 작업 표시줄에서 제가 뛰어나오는 걸 봐 주세요. 저나 말풍선을 누르면 알림이 사라져요.";
+"onboarding.trayHint.windows" = "Windows 11은 트레이 아이콘을 숨길 수 있어요. 늘 보이게 하려면 설정 › 개인 설정 › 작업 표시줄 › 기타 시스템 트레이 아이콘에서 Pinch를 켜 주세요.";

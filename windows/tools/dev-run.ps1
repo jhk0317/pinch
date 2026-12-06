@@ -8,17 +8,20 @@
   `claude --settings ...` command to send that copy events. Running the script again replaces the copy it
   started before (found by the PID it saved, and only if that process is this Pinch.exe).
   With PINCH_SNAPSHOT=<folder> set, the copy renders its own windows to PNGs there (with -Open settings, every
-  Settings tab as settings-<n>.png).
+  Settings tab as settings-<n>.png; with -Open onboarding, every first-run step as onboarding-<n>.png).
+  -FirstRun makes it a first run: the copy's preferences are forgotten (so the first-run window shows) and the
+  development settings file starts without Pinch's hooks or status line, for the first-run "Install" to add them.
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|activate:<session id>] [-Fresh] [-Stop]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|onboarding|onboarding:<step 1-4>|activate:<session id>] [-Fresh] [-FirstRun] [-Stop]
 #>
 param(
   [switch]$Build,
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
-  [ValidatePattern('^(menu|settings(:[0-4])?|activate:.+)$')][string]$Open,
-  [switch]$Fresh
+  [ValidatePattern('^(menu|settings(:[0-4])?|onboarding(:[1-4])?|activate:.+)$')][string]$Open,
+  [switch]$Fresh,
+  [switch]$FirstRun
 )
 $ErrorActionPreference = 'Stop'
 
@@ -66,6 +69,12 @@ if ($Build -or -not (Test-Path $app) -or -not (Test-Path $hook)) {
 if ($Fresh) {
   foreach ($name in 'state.json', 'usage.json', 'events') { Remove-Item (Join-Path $root $name) -Recurse -Force -ErrorAction SilentlyContinue }
 }
+# -FirstRun: no preferences (onboardingDone false) and a settings file with only a setting of the "user's" own.
+if ($FirstRun) {
+  Remove-Item (Join-Path $root 'preferences.json'), (Join-Path $root 'statusline.json') -Force -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $dev | Out-Null
+  [IO.File]::WriteAllText($settings, "{`n  `"env`": {`n    `"PINCH_DEV`": `"1`"`n  }`n}`n", (New-Object Text.UTF8Encoding $false))
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'bin') | Out-Null
 $helper = Join-Path $root 'bin\notifier-hook.exe'
 Copy-Item $hook $helper -Force
@@ -78,8 +87,10 @@ if ($Style) {
   [IO.File]::WriteAllText($prefsPath, ($prefs | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
 }
 
-$write = Start-Process $app -ArgumentList @('--write-dev-settings', "`"$settings`"", "`"$helper`"") -Wait -PassThru -NoNewWindow
-if ($write.ExitCode) { throw 'could not write the development settings' }
+if (-not $FirstRun) {
+  $write = Start-Process $app -ArgumentList @('--write-dev-settings', "`"$settings`"", "`"$helper`"") -Wait -PassThru -NoNewWindow
+  if ($write.ExitCode) { throw 'could not write the development settings' }
+}
 
 $saved = @{ NOTIFIER_ROOT = $env:NOTIFIER_ROOT; NOTIFIER_CLAUDE_SETTINGS = $env:NOTIFIER_CLAUDE_SETTINGS; NOTIFIER_OPEN = $env:NOTIFIER_OPEN }
 try {
