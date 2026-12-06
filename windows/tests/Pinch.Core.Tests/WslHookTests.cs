@@ -83,10 +83,42 @@ public class WslStatusTests
         // command -v can miss claude (PATH set only in ~/.bashrc or by nvm); ~/.local/bin/claude or ~/.claude/ still count.
         Assert.True(WslStatus.ParseProbe("home=/home/u\nclaude=\nclaudeHome=yes\ninterop=enabled\n").HasClaude);
         Assert.False(WslStatus.ParseProbe("home=/home/u\nclaude=\nclaudeHome=\ninterop=enabled\n").HasClaude);
-        Assert.Contains("bash -lic", WslStatus.ProbeLauncher);
-        Assert.Contains("sh -lc", WslStatus.ProbeLauncher);
+        Assert.Contains("bash -lic", WslStatus.ProbeScript);
+        Assert.Contains("sh -lc", WslStatus.ProbeScript);
         Assert.Contains(".local/bin/claude", WslStatus.ProbeScript);
         Assert.Contains("$HOME/.claude", WslStatus.ProbeScript);
+        Assert.Contains("command -v claude", WslStatus.ClaudeLookup);
+    }
+
+    [Fact]
+    public void HomeIsReadWithoutTheUsersShellFiles()
+    {
+        // home= comes first from plain sh; only the claude lookup goes through bash -lic (a .bashrc ending in
+        // "exec zsh" replaces that shell, and the home must still be known).
+        var script = WslStatus.ProbeScript;
+        Assert.True(script.IndexOf("home=", StringComparison.Ordinal) < script.IndexOf("bash -lic", StringComparison.Ordinal));
+        Assert.True(script.IndexOf("interop=", StringComparison.Ordinal) < script.IndexOf("bash -lic", StringComparison.Ordinal));
+        Assert.DoesNotContain("home=", WslStatus.ClaudeLookup);
+        // The "exec zsh" case: home, claudeHome and interop came back, the claude line never did.
+        var r = WslStatus.ReadProbe(exitCode: 0, output: "home=/home/u\nclaudeHome=yes\ninterop=enabled\n", timedOut: false);
+        Assert.Equal(WslReach.Answered, r.Reach);
+        Assert.Equal(("/home/u", true, true), (r.Probe.Home, r.Probe.HasClaude, r.Probe.Interop));
+    }
+
+    [Fact]
+    public void ADistroThatCannotRunTheProbeAnsweredAndIsNotInstallable()
+    {
+        // docker-desktop-data has no /bin/sh: wsl.exe fails at once, non-zero, nothing printed.
+        var noShell = WslStatus.ReadProbe(exitCode: 1, output: "", timedOut: false);
+        Assert.Equal(WslReach.CannotRun, noShell.Reach);
+        Assert.Null(noShell.Probe.Home);
+        // Finished with exit 0 but printed no home= line.
+        Assert.Equal(WslReach.CannotRun, WslStatus.ReadProbe(exitCode: 0, output: "some banner\n", timedOut: false).Reach);
+        // No result in time is the only "didn't answer".
+        Assert.Equal(WslReach.NoAnswer, WslStatus.ReadProbe(exitCode: null, output: "", timedOut: true).Reach);
+        // Timed out after printing the home (a slow ~/.bashrc in the claude lookup): the home is known.
+        var slow = WslStatus.ReadProbe(exitCode: null, output: "home=/home/u\nclaudeHome=\ninterop=enabled\n", timedOut: true);
+        Assert.Equal((WslReach.Answered, "/home/u"), (slow.Reach, slow.Probe.Home));
     }
 
     [Fact]
@@ -94,16 +126,33 @@ public class WslStatusTests
     {
         var rows = new[]
         {
-            new WslUninstallRow("Ubuntu", Answered: true, Mentioned: true, SettingsFile: @"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"),
-            new WslUninstallRow("Debian", Answered: true, Mentioned: false, SettingsFile: @"\\wsl.localhost\Debian\home\u\.claude\settings.json"),
+            new WslUninstallRow("Ubuntu", WslReach.Answered, Mentioned: true, SettingsFile: @"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"),
+            new WslUninstallRow("Debian", WslReach.Answered, Mentioned: false, SettingsFile: @"\\wsl.localhost\Debian\home\u\.claude\settings.json"),
         };
         var ok = WslStatus.UninstallFiles(rows);
         Assert.Equal([@"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"], ok.Files);
         Assert.Empty(ok.Unanswered);
-        var stuck = WslStatus.UninstallFiles([.. rows, new WslUninstallRow("Arch", Answered: false, Mentioned: false, SettingsFile: "")]);
+        var stuck = WslStatus.UninstallFiles([.. rows, new WslUninstallRow("Arch", WslReach.NoAnswer, Mentioned: false, SettingsFile: "")]);
         Assert.Equal(["Arch"], stuck.Unanswered);
         Assert.False(stuck.CanProceed);
         Assert.True(ok.CanProceed);
+    }
+
+    [Fact]
+    public void UninstallGoesOnPastADistroThatCannotRunTheProbe()
+    {
+        // docker-desktop-data (no /bin/sh) answers at once and can never run Claude Code: it must not stop uninstall.
+        var rows = new[]
+        {
+            new WslUninstallRow("Ubuntu", WslReach.Answered, Mentioned: true, SettingsFile: @"\wsl.localhost\Ubuntu\home\u\.claude\settings.json"),
+            new WslUninstallRow("docker-desktop-data", WslReach.CannotRun, Mentioned: false, SettingsFile: ""),
+        };
+        var files = WslStatus.UninstallFiles(rows);
+        Assert.True(files.CanProceed);
+        Assert.Empty(files.Unanswered);
+        Assert.Equal([@"\wsl.localhost\Ubuntu\home\u\.claude\settings.json"], files.Files);
+        // A timeout still stops it.
+        Assert.False(WslStatus.UninstallFiles([.. rows, new WslUninstallRow("Arch", WslReach.NoAnswer, false, "")]).CanProceed);
     }
 
     [Fact]

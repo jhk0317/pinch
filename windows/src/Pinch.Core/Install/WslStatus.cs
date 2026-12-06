@@ -3,10 +3,20 @@ namespace Pinch.Core;
 /// <summary>What a WSL distro's probe said (<see cref="WslStatus.ProbeScript"/>).</summary>
 public sealed record WslProbe(string? Home, bool HasClaude, bool Interop);
 
-/// <summary>One distro as uninstall sees it: answered the probe, its settings file mentions this copy's helper.</summary>
-public sealed record WslUninstallRow(string Distro, bool Answered, bool Mentioned, string SettingsFile);
+/// <summary>
+/// How a distro took the probe: <see cref="Answered"/> (its home is known), <see cref="CannotRun"/> (it finished in time
+/// without a home: no <c>/bin/sh</c>, e.g. <c>docker-desktop-data</c>, so Claude Code can't run there either), or
+/// <see cref="NoAnswer"/> (nothing in time: it may be starting, and may hold Pinch's hooks).
+/// </summary>
+public enum WslReach { Answered, CannotRun, NoAnswer }
 
-/// <summary>The WSL files uninstall cleans, and the distros that didn't answer (any of them stops the uninstall).</summary>
+/// <summary>A probe's outcome: how the distro answered, and what it said.</summary>
+public sealed record WslProbeResult(WslReach Reach, WslProbe Probe);
+
+/// <summary>One distro as uninstall sees it: how it answered the probe, its settings file mentions this copy's helper.</summary>
+public sealed record WslUninstallRow(string Distro, WslReach Reach, bool Mentioned, string SettingsFile);
+
+/// <summary>The WSL files uninstall cleans, and the distros that didn't answer in time (any of them stops the uninstall).</summary>
 public sealed record WslUninstallFiles(IReadOnlyList<string> Files, IReadOnlyList<string> Unanswered)
 {
     public bool CanProceed => Unanswered.Count == 0;
@@ -22,32 +32,44 @@ public static class WslStatus
     public const string NoClaudeKey = "settings.environments.wsl.noClaude";
 
     /// <summary>
-    /// The read-only probe (run by <see cref="ProbeLauncher"/>): the home folder, claude's path, whether
-    /// <c>~/.local/bin/claude</c> or <c>~/.claude/</c> is there (claude can be on a PATH the probe's shell doesn't
-    /// see), and whether Windows programs can run there (the WSLInterop binfmt entry; <c>-late</c> on newer WSL).
+    /// The read-only probe, run with plain <c>sh -c</c> (no rc files) and <see cref="ClaudeLookup"/> as <c>$1</c>: the home
+    /// folder, whether <c>~/.local/bin/claude</c> or <c>~/.claude/</c> is there, and whether Windows programs can run there
+    /// (the WSLInterop binfmt entry; <c>-late</c> on newer WSL) come first, so they are known even when the user's shell
+    /// files misbehave (a <c>~/.bashrc</c> ending in <c>exec zsh</c>). Then claude's path through <c>bash -lic</c> when bash
+    /// is there (login and interactive, so ~/.profile and ~/.bashrc set PATH, e.g. nvm's), else <c>sh -lc</c> (Ubuntu's sh
+    /// is dash and reads neither).
     /// </summary>
     public const string ProbeScript =
-        "printf 'home=%s\\n' \"$HOME\"; printf 'claude=%s\\n' \"$(command -v claude)\"; "
+        "printf 'home=%s\n' \"$HOME\"; "
         + "if [ -x \"$HOME/.local/bin/claude\" ] || [ -d \"$HOME/.claude\" ]; then echo claudeHome=yes; else echo claudeHome=; fi; "
-        + "printf 'interop=%s\\n' \"$(cat /proc/sys/fs/binfmt_misc/WSLInterop /proc/sys/fs/binfmt_misc/WSLInterop-late 2>/dev/null | head -n 1)\"";
+        + "printf 'interop=%s\n' \"$(cat /proc/sys/fs/binfmt_misc/WSLInterop /proc/sys/fs/binfmt_misc/WSLInterop-late 2>/dev/null | head -n 1)\"; "
+        + "if command -v bash >/dev/null 2>&1; then bash -lic \"$1\" </dev/null; else sh -lc \"$1\" </dev/null; fi";
+
+    /// <summary>The part of the probe that needs the user's shell setup: where <c>claude</c> is on its PATH.</summary>
+    public const string ClaudeLookup = "printf 'claude=%s\n' \"$(command -v claude)\"";
 
     /// <summary>
-    /// Run with <c>sh -c</c>, the probe as <c>$1</c>: through <c>bash -lic</c> when bash is there (login and interactive,
-    /// so ~/.profile and ~/.bashrc set PATH, e.g. nvm's), else <c>sh -lc</c> (Ubuntu's sh is dash and reads neither).
+    /// Reads a probe run: answered when it printed the home (even if the claude lookup then ran out of time); else
+    /// no answer when it ran out of time; else it finished without a home and can't run the probe at all.
     /// </summary>
-    public const string ProbeLauncher =
-        "if command -v bash >/dev/null 2>&1; then exec bash -lic \"$1\" </dev/null; else exec sh -lc \"$1\"; fi";
+    public static WslProbeResult ReadProbe(int? exitCode, string output, bool timedOut)
+    {
+        var probe = ParseProbe(output);
+        var reach = probe.Home is not null ? WslReach.Answered : timedOut ? WslReach.NoAnswer : WslReach.CannotRun;
+        return new WslProbeResult(reach, probe);
+    }
 
     /// <summary>
     /// Uninstall's WSL files: every answered distro whose file mentions this copy's helper. A distro that didn't answer
-    /// can't be checked, and its hooks would point at the helper uninstall deletes: then uninstall must stop before
-    /// removing anything (<see cref="WslUninstallFiles.Unanswered"/>).
+    /// in time can't be checked, and its hooks would point at the helper uninstall deletes: then uninstall must stop
+    /// before removing anything (<see cref="WslUninstallFiles.Unanswered"/>). A distro that can't run the probe can't run
+    /// Claude Code (or have been given Pinch's hooks) either: it is passed over.
     /// </summary>
     public static WslUninstallFiles UninstallFiles(IEnumerable<WslUninstallRow> rows)
     {
         var list = rows.ToList();
-        return new WslUninstallFiles([.. list.Where(r => r.Answered && r.Mentioned).Select(r => r.SettingsFile)],
-            [.. list.Where(r => !r.Answered).Select(r => r.Distro)]);
+        return new WslUninstallFiles([.. list.Where(r => r.Reach == WslReach.Answered && r.Mentioned).Select(r => r.SettingsFile)],
+            [.. list.Where(r => r.Reach == WslReach.NoAnswer).Select(r => r.Distro)]);
     }
 
     /// <summary>

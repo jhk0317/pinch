@@ -10,11 +10,13 @@ namespace Pinch.App;
 /// One WSL distro as Pinch sees it (Windows spec §6.3): whether Windows programs run there (interop), whether Claude
 /// Code is there, where its settings file is (<c>\\wsl.localhost\&lt;distro&gt;\home\&lt;user&gt;\.claude\settings.json</c>),
 /// and whether Pinch's hooks and status line are in it. <see cref="Answered"/> is false when the distro didn't answer
-/// the probe in time (then nothing else is known and nothing is changed there).
+/// the probe in time or couldn't run it (<see cref="Reach"/>; then nothing else is known and nothing is changed there).
 /// </summary>
-public sealed record WslEnvironment(string Distro, bool Interop, bool HasClaude, string SettingsUncPath, bool Answered = true)
+public sealed record WslEnvironment(string Distro, bool Interop, bool HasClaude, string SettingsUncPath, WslReach Reach = WslReach.Answered)
 {
     public const string UnreachableKey = "settings.environments.wsl.unreachable";
+
+    public bool Answered => Reach == WslReach.Answered;
 
     public bool HooksInstalled { get; init; }
     public bool StatusLineInstalled { get; init; }
@@ -22,13 +24,18 @@ public sealed record WslEnvironment(string Distro, bool Interop, bool HasClaude,
     /// <summary>Pinch can install here; otherwise <see cref="ReasonKey"/> says why (shown, not chosen).</summary>
     public bool Installable => Status.Installable;
     public string? ReasonKey => Status.ReasonKey;
-    (bool Installable, string? ReasonKey) Status => Answered ? WslStatus.Installable(Interop, HasClaude) : (false, UnreachableKey);
+    (bool Installable, string? ReasonKey) Status => Reach switch
+    {
+        WslReach.Answered => WslStatus.Installable(Interop, HasClaude),
+        WslReach.CannotRun => (false, WslStatus.NoClaudeKey),   // no sh (e.g. docker-desktop-data): no Claude Code either
+        _ => (false, UnreachableKey),
+    };
 }
 
 /// <summary>
-/// Finds the WSL distros (<c>wsl.exe -l -q</c>, UTF-16) and asks each, in a login shell, for its home, <c>claude</c>
-/// and the interop state (<see cref="WslStatus.ProbeScript"/> through <see cref="WslStatus.ProbeLauncher"/>, 5 s each, 20 s
-/// for uninstall, in parallel). Read only: nothing is written
+/// Finds the WSL distros (<c>wsl.exe -l -q</c>, UTF-16) and asks each for its home and the interop state (plain
+/// <c>sh</c>) and, in a login shell, for <c>claude</c> (<see cref="WslStatus.ProbeScript"/>, 5 s each, 20 s for
+/// uninstall, in parallel). Read only: nothing is written
 /// inside a distro here. Probing starts a stopped distro, so it runs only when the user looks (first run, Settings,
 /// uninstall), never at every launch.
 /// </summary>
@@ -62,20 +69,28 @@ public static class WslEnvironments
 
     static WslEnvironment Probe(string distro, string? overrideDir, TimeSpan timeout)
     {
-        // sh -c '<launcher>' probe '<script>': bash -lic when bash is there (sees ~/.bashrc's PATH), else sh -lc.
-        var result = Run(["-d", distro, "-e", "sh", "-c", WslStatus.ProbeLauncher, "pinch-probe", WslStatus.ProbeScript], Encoding.UTF8, timeout);
-        var probe = result is null ? null : WslStatus.ParseProbe(result.Output);
-        if (probe?.Home is not { } home)
+        // sh -c '<script>' pinch-probe '<claude lookup>': the home in plain sh, then claude through bash -lic (or sh -lc).
+        var result = Run(["-d", distro, "-e", "sh", "-c", WslStatus.ProbeScript, "pinch-probe", WslStatus.ClaudeLookup], Encoding.UTF8, timeout);
+        // wsl.exe missing altogether reads as no answer (nothing is known, nothing may go on).
+        var read = WslStatus.ReadProbe(result?.ExitCode, result?.Output ?? "", result is null || result.TimedOut);
+        if (read.Probe.Home is not { } home)
         {
-            Log.Write($"wsl: {distro} did not answer the probe" + (result is null ? " in time" : $" (exit {result.ExitCode})"));
-            return new WslEnvironment(distro, false, false, "", Answered: false);
+            Log.Write(read.Reach == WslReach.NoAnswer
+                ? $"wsl: {distro} did not answer the probe in time"
+                : $"wsl: {distro} can't run the probe (exit {result?.ExitCode}); passed over");
+            return new WslEnvironment(distro, false, false, "", read.Reach);
         }
-        return new WslEnvironment(distro, probe.Interop, probe.HasClaude, WslStatus.SettingsUncPath(distro, home, overrideDir));
+        if (result!.TimedOut) Log.Write($"wsl: {distro} gave its home but not claude's path in time");
+        return new WslEnvironment(distro, read.Probe.Interop, read.Probe.HasClaude, WslStatus.SettingsUncPath(distro, home, overrideDir));
     }
 
-    sealed record Result(int ExitCode, string Output);
+    /// <summary>A run of <c>wsl.exe</c>: its exit code (null when it ran out of time) and what it printed by then.</summary>
+    sealed record Result(int? ExitCode, string Output, bool TimedOut);
 
-    /// <summary>Runs <c>wsl.exe</c> hidden; null when it isn't there or didn't finish in time (then it is ended).</summary>
+    /// <summary>
+    /// Runs <c>wsl.exe</c> hidden; null when it can't be started. One that doesn't finish in time is ended, and what it
+    /// printed until then is kept (<see cref="Result.TimedOut"/>).
+    /// </summary>
     static Result? Run(IReadOnlyList<string> arguments, Encoding encoding, TimeSpan timeout)
     {
         var info = new ProcessStartInfo("wsl.exe")
@@ -95,10 +110,11 @@ public static class WslEnvironments
             {
                 try { process.Kill(entireProcessTree: true); }
                 catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
-                return null;
+                var partial = output.Wait(TimeSpan.FromSeconds(2)) ? output.Result : "";
+                return new Result(null, partial, TimedOut: true);
             }
             process.WaitForExit();
-            return new Result(process.ExitCode, output.Result);
+            return new Result(process.ExitCode, output.Result, TimedOut: false);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
         {
@@ -116,7 +132,7 @@ public static class WslEnvironments
         foreach (var e in list)
         {
             var setup = new WslHookSetup(paths, e);
-            lines.Add($"{e.Distro}: answered {e.Answered}, interop {e.Interop}, claude {e.HasClaude}, installable {e.Installable}"
+            lines.Add($"{e.Distro}: {e.Reach.ToString().ToLowerInvariant()}, interop {e.Interop}, claude {e.HasClaude}, installable {e.Installable}"
                 + (e.ReasonKey is { } reason ? $" ({reason})" : "")
                 + $", settings {(e.SettingsUncPath.Length == 0 ? "-" : e.SettingsUncPath)}"
                 + (e.Answered ? $", hooks {setup.IsInstalled}, status line {setup.IsStatusLineInstalled}" : ""));

@@ -903,12 +903,13 @@ public sealed class AppModel : IDisposable
     /// The settings files Pinch's hooks are taken out of: the file in use and the standard one (only the test file in a
     /// development copy), then every WSL distro whose file mentions this copy's helper (redirected ones only in a
     /// development copy). Looks into WSL (each distro gets 20 s to start), and returns the distros that still didn't
-    /// answer: any of those stops the uninstall (<see cref="WslStatus.UninstallFiles"/>).
+    /// answer: any of those stops the uninstall; one that can't run the probe (no sh) is passed over
+    /// (<see cref="WslStatus.UninstallFiles"/>).
     /// </summary>
     (List<UninstallTarget> Targets, IReadOnlyList<string> Unanswered) UninstallTargets()
     {
         var probed = WslAllowed ? WslEnvironments.List(environment, WslEnvironments.UninstallProbeTimeout) : [];
-        var decision = WslStatus.UninstallFiles(probed.Select(e => new WslUninstallRow(e.Distro, e.Answered, e.Answered && WslHooks(e).Mentioned, e.SettingsUncPath)));
+        var decision = WslStatus.UninstallFiles(probed.Select(e => new WslUninstallRow(e.Distro, e.Reach, e.Answered && WslHooks(e).Mentioned, e.SettingsUncPath)));
         var byFile = probed.Where(e => decision.Files.Contains(e.SettingsUncPath)).ToDictionary(e => e.SettingsUncPath, StringComparer.OrdinalIgnoreCase);
         var files = UsesTestSettings
             ? [ClaudeSettingsPath, .. decision.Files]
