@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -8,8 +9,8 @@ namespace Pinch.App;
 
 /// <summary>
 /// Owns the session store and the attention policy, feeds them spool events and timer ticks, and tells the
-/// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow; navigation, sharing quiet,
-/// the hot key, settings and the /usage refresh come in later plans (Plan 2 Global Constraints).
+/// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow and its usage parts (status line,
+/// Claude Code's state file, the /usage refresh); navigation, sharing quiet, the hot key and settings come in later plans.
 /// </summary>
 public sealed class AppModel : IDisposable
 {
@@ -18,6 +19,9 @@ public sealed class AppModel : IDisposable
     const double InterruptStaleness = 15;
     static readonly TimeSpan HealthCheckInterval = TimeSpan.FromSeconds(60);
     const int TranscriptTailBytes = 16 * 1024;
+    /// <summary>How often Claude Code's state file is looked at (its write time; read only when it changed).</summary>
+    static readonly TimeSpan ClaudeStateCheckInterval = TimeSpan.FromSeconds(2);
+    public const string UsagePageUrl = "https://claude.ai/settings/usage";
 
     readonly Dispatcher dispatcher;
     readonly IReadOnlyDictionary<string, string> environment;
@@ -31,6 +35,18 @@ public sealed class AppModel : IDisposable
     DateTimeOffset lastHealthCheck = DateTimeOffset.MinValue;
     DateTime? usageFileTime;
     string? lastSaved;
+    // Usage (Mac spec §5.11): the status line's numbers and what /usage saved, the newer one shown.
+    UsageReading? usage;
+    UsageReading? statusLineUsage;
+    UsageReading? commandUsage;
+    DateTime? claudeStateTime;
+    DateTimeOffset lastClaudeStateCheck = DateTimeOffset.MinValue;
+    readonly UsageRefreshPolicy usageRefresh = new();
+    UsageRefreshProblem? usageProblem;
+    DateTimeOffset? usageProblemAt;
+    /// <summary>Where <c>claude</c> was found last; kept while the file is there.</summary>
+    string? claudeLocation;
+    bool locked;
 
     public AppPaths Paths { get; }
     public string AppDirectory { get; }
@@ -42,7 +58,12 @@ public sealed class AppModel : IDisposable
     public AppPreferences Prefs => Preferences.Value;
     public SessionStore Store => store;
     public AttentionCenter Attention => attention;
-    public UsageReading? Usage { get; private set; }
+    /// <summary>The usage the widget and the menu show: none while Pinch's status line isn't installed (like the Mac).</summary>
+    public UsageReading? Usage => UsageInstalled ? usage : null;
+    /// <summary>Pinch's status line is in Claude Code's settings (checked with the hooks' health).</summary>
+    public bool UsageInstalled { get; private set; }
+    public UsageMenuState UsageMenu { get; } = new();
+    public string Home { get; }
     public HookHealth Health { get; private set; } = HookHealth.Ok;
     public DateTimeOffset? LastEventAt { get; private set; }
     public bool ScreensAsleep { get; private set; }
@@ -64,8 +85,13 @@ public sealed class AppModel : IDisposable
         Log.Open(Paths.Root);
         Strings = Strings.Load(appDirectory, CultureInfo.CurrentUICulture);
         Preferences = new PreferencesStore(Path.Combine(Paths.Root, "preferences.json"));
-        Preferences.Changed += () => StateChanged?.Invoke();
         ClaudeSettingsPath = ClaudeSettings.Path(environment);
+        Home = environment.GetValueOrDefault("USERPROFILE") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Preferences.Changed += () =>
+        {
+            UpdateStatusLineConfig();
+            StateChanged?.Invoke();
+        };
         if (Snapshot.Load(Paths.StateFile) is { } snapshot)
         {
             store = snapshot.Store;
@@ -177,25 +203,238 @@ public sealed class AppModel : IDisposable
         return effects;
     }
 
-    /// <summary>Reads the status line's latest usage when usage.json changed, alerts the thresholds it crossed, and notices a reset limit on time.</summary>
+    /// <summary>
+    /// Reads the status line's latest usage when usage.json changed and what <c>/usage</c> saved in Claude Code's state
+    /// file, alerts the thresholds it crossed, notices a reset limit on time, and runs <c>/usage</c> when the numbers are old.
+    /// </summary>
     List<PresentationCommand> PollUsage(DateTimeOffset now)
     {
         var notices = new List<UsageNotice>();
-        DateTime? modified = File.Exists(Paths.UsageFile) ? File.GetLastWriteTimeUtc(Paths.UsageFile) : null;
+        var changed = false;
+        var modified = WriteTime(Paths.UsageFile);
         if (modified != usageFileTime)
         {
             usageFileTime = modified;
-            try { Usage = modified is null ? null : UsageReading.FromJson(File.ReadAllBytes(Paths.UsageFile)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Usage = null; }
-            if (Usage is { } reading) notices.AddRange(usageMonitor.Observe(reading.Current(now), Prefs.SessionThresholds, Prefs.WeeklyThresholds));
+            statusLineUsage = modified is null ? null : ReadBytes(Paths.UsageFile) is { } bytes ? UsageReading.FromJson(bytes) : null;
+            changed = true;
         }
-        if (Usage is not null) notices.AddRange(usageMonitor.Tick(now, Prefs.UsageLimitBack));
+        if (UsageInstalled && now - lastClaudeStateCheck >= ClaudeStateCheckInterval)
+        {
+            lastClaudeStateCheck = now;
+            changed = ReadClaudeState() || changed;
+        }
+        if (changed)
+        {
+            usage = UsageReading.Newest(statusLineUsage, commandUsage);
+            if (usageProblem != UsageRefreshProblem.Stopped && usageProblemAt is { } at && usage is { } newer && newer.ObservedAt > at)
+            {
+                usageProblem = null;
+                usageProblemAt = null;
+            }
+            if (UsageInstalled && usage is { } reading)
+                notices.AddRange(usageMonitor.Observe(reading.Current(now), Prefs.SessionThresholds, Prefs.WeeklyThresholds));
+        }
+        if (UsageInstalled) notices.AddRange(usageMonitor.Tick(now, Prefs.UsageLimitBack));
+        if (UsageInstalled && usageRefresh.IsDue(now, usage?.ObservedAt, UsageRefreshPolicy.NormalizedInterval(Prefs.UsageRefreshInterval),
+                UserActivity.IdleSeconds(), locked || ScreensAsleep))
+            RefreshUsage();
         return [.. UsageMonitor.Commands(notices, Prefs, now, Sharing)];
+    }
+
+    /// <summary>
+    /// What <c>/usage</c> last saved, read when Claude Code's state file changes (also after the user types
+    /// <c>/usage</c> themselves). True when it holds new numbers. Only <c>cachedUsageUtilization</c> is taken from it.
+    /// </summary>
+    bool ReadClaudeState()
+    {
+        var path = ClaudeStatePath;
+        var modified = WriteTime(path);
+        if (modified == claudeStateTime) return false;
+        claudeStateTime = modified;
+        if (ReadState(path) is not { } reading || reading == commandUsage) return false;
+        commandUsage = reading;
+        return true;
+    }
+
+    string ClaudeStatePath => ClaudeConfig.StatePath(ClaudeSettingsPath, Home, File.Exists);
+
+    static UsageReading? ReadState(string path) => ReadBytes(path) is { } bytes ? UsageReading.ParseClaudeState(bytes) : null;
+
+    static DateTime? WriteTime(string path)
+    {
+        try { return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>A file another program may be writing (shared read), or null.</summary>
+    static byte[]? ReadBytes(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            return memory.ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Runs <c>claude -p /usage</c> (the menu's refresh button, or <see cref="PollUsage"/> when the numbers are old) off
+    /// the UI thread. It takes a few seconds; then the state file is read again.
+    /// </summary>
+    public void RefreshUsage()
+    {
+        if (!UsageInstalled || !usageRefresh.Begin(DateTimeOffset.Now)) return;
+        UpdateUsageMenu();
+        StateChanged?.Invoke();
+        var known = claudeLocation;
+        var statePath = ClaudeStatePath;
+        var directory = Paths.Root;
+        var extra = UsageCommand.EnvironmentFor(ClaudeSettingsPath, Home, File.Exists);
+        var forceNotFound = environment.GetValueOrDefault("NOTIFIER_CLAUDE") == "none";   // dev aid: as if claude weren't installed
+        Task.Run(async () =>
+        {
+            var found = forceNotFound ? null : known is not null && File.Exists(known) ? known : ClaudeLocator.Find(environment, File.Exists);
+            Log.Write(found is null ? "usage refresh: start, claude not found" : "usage refresh: start, " + Path.GetFileName(found));
+            var outcome = UsageRefreshOutcome.Failed;
+            if (found is not null)
+            {
+                string? settingsFile = null;
+                try
+                {
+                    if (found.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // cmd.exe re-parses a .cmd's arguments, so the settings JSON goes through a file.
+                        settingsFile = Path.Combine(directory, $"usage-settings-{Guid.NewGuid():N}.json");
+                        File.WriteAllText(settingsFile, UsageCommand.Settings);
+                    }
+                    var started = DateTimeOffset.Now;
+                    var watch = Stopwatch.StartNew();
+                    var result = await UsageCommandRunner.RunAsync(found, directory, UsageCommand.Timeout, settingsFile, extra);
+                    var saved = ReadState(statePath);
+                    if (saved is null)
+                    {
+                        await Task.Delay(300);   // caught mid-write: once more
+                        saved = ReadState(statePath);
+                    }
+                    outcome = UsageCommand.Outcome(result.ExitCode, result.Output, saved, started);
+                    Log.Write($"usage refresh: {outcome}, exit {result.ExitCode}, {watch.Elapsed.TotalSeconds:0.0} s, "
+                        + $"usage printed {result.Output.Contains(UsageCommand.UsageMarker, StringComparison.Ordinal)}, saved numbers {(saved is null ? "none" : "fetched " + saved.ObservedAt.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture))}");
+                }
+                catch (Exception e)
+                {
+                    // Whatever went wrong, the run must finish (or no refresh would ever start again).
+                    Log.Write("usage refresh failed: " + e.GetType().Name + ": " + e.Message);
+                }
+                finally
+                {
+                    if (settingsFile is not null)
+                        try { File.Delete(settingsFile); }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
+            }
+            await dispatcher.BeginInvoke(() => FinishUsageRefresh(outcome, found));
+        });
+    }
+
+    void FinishUsageRefresh(UsageRefreshOutcome outcome, string? found)
+    {
+        var now = DateTimeOffset.Now;
+        usageRefresh.Finish(outcome, now);
+        claudeLocation = found;
+        usageProblemAt = outcome == UsageRefreshOutcome.Refreshed ? null : now;
+        usageProblem = UsageRefreshProblems.From(outcome, found is not null);
+        if (usageProblem is { } problem) Log.Write("usage refresh problem: " + problem);
+        claudeStateTime = null;
+        lastClaudeStateCheck = DateTimeOffset.MinValue;
+        PresentCommands(PollUsage(now));
+    }
+
+    void UpdateUsageMenu()
+    {
+        UsageMenu.Installed = UsageInstalled;
+        UsageMenu.Reading = Usage;
+        UsageMenu.Refreshing = usageRefresh.Running;
+        UsageMenu.Problem = usageProblem;
+    }
+
+    /// <summary>Pinch's status line, in the same settings file as the hooks.</summary>
+    public StatusLineSetup StatusLine => new(Paths, ClaudeSettingsPath, Home);
+
+    void UpdateStatusLineConfig()
+    {
+        if (UsageInstalled) StatusLine.Update(Prefs, Strings);
+    }
+
+    /// <summary>Adds Pinch's status line. Returns an error message, or null once it is in.</summary>
+    public string? TurnOnUsage()
+    {
+        try
+        {
+            var backup = StatusLine.Install(Prefs, Strings);
+            UsageInstalled = StatusLine.IsInstalled;
+            Log.Write($"usage turned on (installed {UsageInstalled}, backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            PresentCommands([]);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write("could not turn usage on: " + e.Message);
+            return StatusLineSetup.Message(e, Strings);
+        }
+    }
+
+    /// <summary>Takes Pinch's status line out (the user's own comes back). Returns an error message, or null.</summary>
+    public string? TurnOffUsage()
+    {
+        try
+        {
+            StatusLine.Uninstall();
+            UsageInstalled = StatusLine.IsInstalled;
+            usage = null;
+            statusLineUsage = null;
+            usageFileTime = null;
+            Log.Write($"usage turned off (installed {UsageInstalled})");
+            PresentCommands([]);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write("could not turn usage off: " + e.Message);
+            return StatusLineSetup.Message(e, Strings);
+        }
+    }
+
+    /// <summary>The menu's "Turn on usage…": asks first, since it changes Claude Code's settings.</summary>
+    public void OfferUsage() =>
+        UsageOffer.Open(Strings, DisplayPath(ClaudeSettingsPath), TurnOnUsage, () => Preferences.Update(p => p.UsageOfferDismissed = true));
+
+    /// <summary>claude.ai's usage page in the default browser.</summary>
+    public void OpenUsagePage()
+    {
+        try { Process.Start(new ProcessStartInfo(UsagePageUrl) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write("could not open the usage page: " + e.Message);
+        }
+    }
+
+    /// <summary>A path under the user's folder as <c>~\...</c> (the Mac's <c>abbreviatingWithTildeInPath</c>).</summary>
+    string DisplayPath(string path) =>
+        Home.Length > 0 && path.StartsWith(Home.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? "~" + path[Home.TrimEnd('\\').Length..] : path;
+
+    public void SetLocked(bool value)
+    {
+        if (locked == value) return;
+        locked = value;
+        Log.Write(value ? "session locked" : "session unlocked");
     }
 
     void PresentCommands(IReadOnlyList<PresentationCommand> commands)
     {
         if (commands.Count > 0) Present?.Invoke(commands);
+        UpdateUsageMenu();
         RestingMoodChanged?.Invoke(ClawdMood.Resting(attention.Lines, DateTimeOffset.Now));
         StateChanged?.Invoke();
         ScheduleSave();
@@ -278,6 +517,10 @@ public sealed class AppModel : IDisposable
     {
         lastHealthCheck = DateTimeOffset.Now;
         Health = HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable));
+        var installed = StatusLine.IsInstalled;
+        if (installed != UsageInstalled) Log.Write("usage installed: " + installed);
+        UsageInstalled = installed;
+        UpdateStatusLineConfig();   // e.g. labels in a new language
     }
 
     // MARK: what the widget and the menu show

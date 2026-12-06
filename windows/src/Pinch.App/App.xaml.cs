@@ -52,6 +52,7 @@ public partial class App : Application
         };
         var power = new PowerWatcher();
         power.ScreensAsleepChanged += model.SetScreensAsleep;
+        power.LockedChanged += model.SetLocked;
         parts.Add(power);
         parts.AddRange(Shell.Build(model, Dispatcher, start: true));
         model.Start();

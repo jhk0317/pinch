@@ -17,6 +17,28 @@ public enum UsageRefreshOutcome
     Unrecognized,
 }
 
+/// <summary>The menu's orange note after a run that didn't refresh (Mac spec §5.11 "새로고침", menu).</summary>
+public enum UsageRefreshProblem
+{
+    /// <summary>"Refresh failed": try again later.</summary>
+    Failed,
+    /// <summary>"Claude Code not found".</summary>
+    NotFound,
+    /// <summary>"Auto refresh stopped": it printed something that isn't usage.</summary>
+    Stopped,
+}
+
+public static class UsageRefreshProblems
+{
+    /// <summary>What a run's outcome shows (Mac <c>finishUsageRefresh</c>): nothing after a refresh.</summary>
+    public static UsageRefreshProblem? From(UsageRefreshOutcome outcome, bool claudeFound) => outcome switch
+    {
+        UsageRefreshOutcome.Refreshed => null,
+        UsageRefreshOutcome.Unrecognized => UsageRefreshProblem.Stopped,
+        _ => claudeFound ? UsageRefreshProblem.Failed : UsageRefreshProblem.NotFound,
+    };
+}
+
 /// <summary>
 /// When Pinch runs <c>claude -p /usage</c> on its own. Claude Code's status line already confirms the numbers
 /// after every response, so a run is due only when they're older than the interval, while someone is at the

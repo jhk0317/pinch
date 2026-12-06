@@ -61,6 +61,23 @@ public static partial class SelfTest
                 model.CheckHealth();
                 return model.Health == HookHealth.NotInstalled;
             });
+            Check("usage is off without Pinch's status line", () => !model.UsageInstalled && model.Usage is null);
+            Check("status line setup round-trips a settings file", () =>
+            {
+                var paths = new AppPaths(Path.Combine(root, "setup"));
+                var settings = Path.Combine(root, "setup-settings.json");
+                const string original = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"echo mine\"\n  }\n}\n";
+                File.WriteAllText(settings, original);
+                var setup = new StatusLineSetup(paths, settings, @"C:\Users\someone");
+                if (setup.IsInstalled) return false;
+                var backup = setup.Install(new AppPreferences(), model.Strings);
+                var installed = setup.IsInstalled && backup is not null && File.Exists(backup) && File.Exists(paths.StatusLineConfig)
+                    && StatusLineInstaller.Previous(File.ReadAllText(settings), new WindowsStatusLineCommand(@"C:\Users\someone")) is not null;
+                File.WriteAllText(paths.UsageFile, "{}");
+                setup.Uninstall();
+                return installed && !setup.IsInstalled && File.ReadAllText(settings).Contains("echo mine", StringComparison.Ordinal)
+                    && !File.Exists(paths.StatusLineConfig) && !File.Exists(paths.UsageFile);
+            });
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {

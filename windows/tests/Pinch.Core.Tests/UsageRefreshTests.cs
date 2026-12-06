@@ -96,3 +96,16 @@ public sealed class UsageRefreshRunnerTests : IDisposable
         Assert.Null(ClaudeLocator.Find(env, _ => false));
     }
 }
+
+/// <summary>The menu's orange note after a <c>/usage</c> run (Mac <c>finishUsageRefresh</c>).</summary>
+public sealed class UsageRefreshProblemTests
+{
+    [Theory]
+    [InlineData(UsageRefreshOutcome.Refreshed, true, null)]
+    [InlineData(UsageRefreshOutcome.Refreshed, false, null)]
+    [InlineData(UsageRefreshOutcome.Failed, true, UsageRefreshProblem.Failed)]
+    [InlineData(UsageRefreshOutcome.Failed, false, UsageRefreshProblem.NotFound)]
+    [InlineData(UsageRefreshOutcome.Unrecognized, true, UsageRefreshProblem.Stopped)]
+    public void RefreshOutcomeShowsProblem(UsageRefreshOutcome outcome, bool claudeFound, UsageRefreshProblem? expected) =>
+        Assert.Equal(expected, UsageRefreshProblems.From(outcome, claudeFound));
+}
