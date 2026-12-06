@@ -61,7 +61,7 @@ public static class MenuBuilder
         menu.Add(new(s.T("menu.settings"), () => model.OpenSettings()));
         if (model.Updater is { } check) menu.Add(new(s.T("menu.checkForUpdates"), check.CheckNow));
         menu.Add(new(s.F("menu.uninstall", AppPaths.AppName), model.ConfirmUninstall));
-        menu.Add(new(s.T("menu.quit"), () => Application.Current.Shutdown()));
+        menu.Add(new(s.T("menu.quit"), model.Quit));
         return menu;
     }
 

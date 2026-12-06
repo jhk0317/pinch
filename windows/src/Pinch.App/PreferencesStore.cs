@@ -19,6 +19,12 @@ public sealed class WindowsPreferences
     public DateTimeOffset? LastUpdateCheck { get; set; }
     /// <summary>Set right before Pinch runs an update's installer (the Mac's <c>updateRelaunchMarkedAt</c>).</summary>
     public DateTimeOffset? UpdateRelaunchMarkedAt { get; set; }
+    /// <summary>
+    /// The update last downloaded and verified, and since when (its day's patience, <c>QuietInstall.Patience</c>, counts
+    /// across relaunches); cleared once that version is installed or nothing newer is offered, replaced by a newer one.
+    /// </summary>
+    public string? UpdateReadyVersion { get; set; }
+    public DateTimeOffset? UpdateReadySince { get; set; }
 
     public JsonObject ToJson()
     {
@@ -31,6 +37,11 @@ public sealed class WindowsPreferences
         };
         if (LastUpdateCheck is { } checkedAt) json["lastUpdateCheck"] = checkedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
         if (UpdateRelaunchMarkedAt is { } mark) json["updateRelaunchMarkedAt"] = mark.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        if (UpdateReadyVersion is { } ready && UpdateReadySince is { } since)
+        {
+            json["updateReadyVersion"] = ready;
+            json["updateReadySince"] = since.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        }
         return json;
     }
 
@@ -51,6 +62,8 @@ public sealed class WindowsPreferences
         InstallsUpdates = Flag(node?["installsUpdates"], true),
         LastUpdateCheck = Date(node?["lastUpdateCheck"]),
         UpdateRelaunchMarkedAt = Date(node?["updateRelaunchMarkedAt"]),
+        UpdateReadyVersion = node?["updateReadyVersion"] is JsonValue rv && rv.TryGetValue<string>(out var readyVersion) ? readyVersion : null,
+        UpdateReadySince = Date(node?["updateReadySince"]),
     };
 }
 

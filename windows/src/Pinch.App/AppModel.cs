@@ -920,6 +920,16 @@ public sealed class AppModel : IDisposable
         }
     }
 
+    /// <summary>
+    /// The menu's Quit: a ready update installs as Pinch quits (Mac spec §5.10), then Pinch shuts down. Uninstall and
+    /// Windows signing out shut down without this.
+    /// </summary>
+    public void Quit()
+    {
+        Updater?.InstallOnQuit(blocked: uninstalling);
+        System.Windows.Application.Current?.Shutdown();
+    }
+
     // MARK: uninstall (inventory §4)
 
     bool uninstalling;

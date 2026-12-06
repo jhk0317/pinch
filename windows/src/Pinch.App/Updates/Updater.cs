@@ -33,6 +33,12 @@ public sealed class Updater : IDisposable
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(1);
     /// <summary>The installer's switches: silent, no reboot, close Pinch and start it again afterwards.</summary>
     public static readonly string[] InstallerSwitches = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"];
+    /// <summary>
+    /// On quit (Mac spec §5.10: "otherwise on quit"): the same, but Pinch stays quit. <c>/NORESTARTAPPLICATIONS</c> and
+    /// not just leaving the switch out: Pinch.iss says <c>RestartApplications=yes</c>, so a Pinch still closing when
+    /// Restart Manager looks would otherwise be started again.
+    /// </summary>
+    public static readonly string[] QuitInstallerSwitches = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/NORESTARTAPPLICATIONS"];
     const long MaxDownload = 512L * 1024 * 1024;
     /// <summary>The feed is read whole into memory: the same cap as <see cref="UpdateFeed.PickWindowsItem"/>'s parser.</summary>
     const long MaxFeed = 16L * 1024 * 1024;
@@ -47,6 +53,8 @@ public sealed class Updater : IDisposable
     string? readySignature;
     string? readyFeedVersion;
     bool busy;
+    /// <summary>A check ran in this launch (a remembered download is looked for again once, at launch).</summary>
+    bool checkedThisLaunch;
 
     public string FeedUrl { get; }
     public string PublicKey { get; }
@@ -77,7 +85,27 @@ public sealed class Updater : IDisposable
         DryRun = dryRun;
         feedHttp = Client(currentVersion, MaxFeed, TimeSpan.FromMinutes(1));
         downloadHttp = Client(currentVersion, MaxDownload, TimeSpan.FromMinutes(10));
+        if (preferences.Windows.UpdateReadyVersion is { } remembered && !UpdateInstallGate.RememberedStillAhead(remembered, currentVersion))
+        {
+            // That update is installed (this is it, or newer): forget it and sweep its installer out of %TEMP%.
+            Log.Write($"updates: {remembered} is installed; its download is no longer needed");
+            ForgetRemembered();
+            try
+            {
+                var folder = DownloadFolder;
+                if (Directory.Exists(folder)) foreach (var old in Directory.EnumerateFiles(folder, "Pinch-*-setup.exe")) TryDelete(old);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
+
+    static string DownloadFolder => Path.Combine(Path.GetTempPath(), "pinch-update");
+
+    void ForgetRemembered() => preferences.UpdateWindows(p =>
+    {
+        p.UpdateReadyVersion = null;
+        p.UpdateReadySince = null;
+    });
 
     /// <summary>A client that never buffers more than <paramref name="maxBytes"/> of a response.</summary>
     static HttpClient Client(string currentVersion, long maxBytes, TimeSpan timeout)
@@ -138,11 +166,16 @@ public sealed class Updater : IDisposable
 
     // MARK: checking
 
-    /// <summary>Called every tick: an automatic check once a day while checking is on, unless an update already waits.</summary>
+    /// <summary>
+    /// Called every tick: an automatic check once a day while checking is on, unless an update already waits; and once at
+    /// launch when a download from before the relaunch wasn't installed (it is fetched and verified again, keeping its
+    /// ready time).
+    /// </summary>
     public void Tick(DateTimeOffset now)
     {
         if (busy || !ChecksAutomatically || ReadyVersion is not null) return;
-        if (LastCheck is { } last && now - last < CheckInterval && now >= last) return;
+        var lookAgain = !checkedThisLaunch && UpdateInstallGate.RememberedStillAhead(preferences.Windows.UpdateReadyVersion, CurrentVersion);
+        if (!lookAgain && LastCheck is { } last && now - last < CheckInterval && now >= last) return;
         _ = Check(userInitiated: false);
     }
 
@@ -156,6 +189,7 @@ public sealed class Updater : IDisposable
     async Task Check(bool userInitiated)
     {
         busy = true;
+        checkedThisLaunch = true;
         try
         {
             preferences.UpdateWindows(p => p.LastUpdateCheck = DateTimeOffset.Now);
@@ -170,6 +204,7 @@ public sealed class Updater : IDisposable
             {
                 Log.Write($"updates: nothing newer than {CurrentVersion}");
                 if (WaitingUpdate is not null) WaitingUpdate = null;
+                if (preferences.Windows.UpdateReadyVersion is not null) ForgetRemembered();
                 if (userInitiated) Tell(strings.T("menu.checkForUpdates").TrimEnd('…'), strings.F("update.upToDate.windows", AppPaths.AppName, CurrentVersion));
                 return;
             }
@@ -243,7 +278,7 @@ public sealed class Updater : IDisposable
                 Problem($"refused the {item.Version} download: its EdDSA signature doesn't match the public key");
                 return false;
             }
-            var folder = Path.Combine(Path.GetTempPath(), "pinch-update");
+            var folder = DownloadFolder;
             Directory.CreateDirectory(folder);
             foreach (var old in Directory.EnumerateFiles(folder, "Pinch-*-setup.exe")) TryDelete(old);
             var file = Path.Combine(folder, $"Pinch-{item.Version}-setup.exe");
@@ -256,7 +291,14 @@ public sealed class Updater : IDisposable
             readyFile = file;
             readySignature = item.EdSignature;
             readyFeedVersion = item.Version;
-            gate.Ready(item.Version, DateTimeOffset.Now);
+            // The day's patience counts from the first time this version was ready, across relaunches.
+            var now = DateTimeOffset.Now;
+            gate.Ready(item.Version, now, UpdateInstallGate.ReadySinceFor(item.Version, now, preferences.Windows.UpdateReadyVersion, preferences.Windows.UpdateReadySince));
+            preferences.UpdateWindows(p =>
+            {
+                p.UpdateReadyVersion = item.Version;
+                p.UpdateReadySince = gate.ReadySince;
+            });
             WaitingUpdate = null;
             Log.Write($"updates: {item.Version} downloaded and verified ({bytes.LongLength} bytes); waiting for a quiet moment");
             return true;
@@ -279,10 +321,32 @@ public sealed class Updater : IDisposable
     /// <summary>"Restart to Update".</summary>
     public void InstallNowFromMenu() => Install(DateTimeOffset.Now);
 
+    /// <summary>
+    /// The user quits Pinch (the menu's Quit; not uninstall, not Windows signing out): a ready update installs now, with
+    /// Pinch staying quit (Mac spec §5.10). Called right before Pinch shuts down.
+    /// </summary>
+    public void InstallOnQuit(bool blocked)
+    {
+        if (!gate.ShouldInstallOnQuit(InstallsAutomatically, blocked)) return;
+        Log.Write($"updates: quitting with {ReadyVersion} ready: installing it");
+        Run(DateTimeOffset.Now, relaunch: false);
+    }
+
     void Install(DateTimeOffset now)
     {
-        if (!gate.MayAttempt(now) || readyFile is not { } file || readySignature is not { } signature || readyFeedVersion is not { } version) return;
+        if (!gate.MayAttempt(now)) return;
+        Run(now, relaunch: true);
+    }
+
+    /// <summary>
+    /// Runs the verified installer: with <paramref name="relaunch"/> Pinch is closed and started again (the relaunch
+    /// mark first); without it (quit), Pinch stays quit.
+    /// </summary>
+    void Run(DateTimeOffset now, bool relaunch)
+    {
+        if (readyFile is not { } file || readySignature is not { } signature || readyFeedVersion is not { } version) return;
         gate.Attempted(now);
+        var switches = relaunch ? InstallerSwitches : QuitInstallerSwitches;
         // Checked again right before it runs (the file sat in %TEMP% while it waited), through a handle that lets others
         // only read it, kept open until the installer has started: nothing can change or replace it in between.
         FileStream handle;
@@ -312,23 +376,25 @@ public sealed class Updater : IDisposable
                 Forget();
                 return;
             }
-            var command = $"\"{file}\" {string.Join(' ', InstallerSwitches)}";
+            var command = $"\"{file}\" {string.Join(' ', switches)}";
             if (DryRun)
             {
-                LogOnce("dry run " + command, $"updates: dry run: would mark the relaunch and run {command}");
+                LogOnce("dry run " + command, relaunch
+                    ? $"updates: dry run: would mark the relaunch and run {command}"
+                    : $"updates: dry run: would run, on quit, {command}");
                 return;
             }
-            Log.Write($"updates: installing {ReadyVersion} and relaunching: {command}");
-            preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = now);
+            Log.Write(relaunch ? $"updates: installing {ReadyVersion} and relaunching: {command}" : $"updates: installing {ReadyVersion} as Pinch quits: {command}");
+            if (relaunch) preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = now);
             try
             {
                 var info = new ProcessStartInfo(file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file)! };
-                foreach (var argument in InstallerSwitches) info.ArgumentList.Add(argument);
+                foreach (var argument in switches) info.ArgumentList.Add(argument);
                 Process.Start(info)?.Dispose();
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
             {
-                preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
+                if (relaunch) preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
                 Problem("could not run the installer: " + e.Message);
             }
         }

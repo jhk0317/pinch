@@ -151,12 +151,35 @@ public sealed class UpdateInstallGate
     DateTimeOffset lastAttempt = DateTimeOffset.MinValue;
 
     public string? ReadyVersion { get; private set; }
+    /// <summary>When <see cref="ReadyVersion"/> became ready (kept in preferences so the day's patience survives a relaunch).</summary>
+    public DateTimeOffset? ReadySince => readySince;
 
-    public void Ready(string version, DateTimeOffset now)
+    /// <summary>
+    /// <paramref name="version"/> is downloaded and verified. A version that was ready already keeps its time;
+    /// otherwise <paramref name="since"/> (remembered from before a relaunch: <see cref="ReadySinceFor"/>) or now.
+    /// </summary>
+    public void Ready(string version, DateTimeOffset now, DateTimeOffset? since = null)
     {
-        if (ReadyVersion != version) readySince = now;
+        if (ReadyVersion != version) readySince = since is { } at && at <= now ? at : now;
         ReadyVersion = version;
     }
+
+    /// <summary>
+    /// When <paramref name="version"/> became ready, given what preferences remember: the remembered time for the same
+    /// version (not in the future), else now (a newer version supersedes it).
+    /// </summary>
+    public static DateTimeOffset ReadySinceFor(string version, DateTimeOffset now, string? rememberedVersion, DateTimeOffset? rememberedSince) =>
+        rememberedVersion == version && rememberedSince is { } at && at <= now ? at : now;
+
+    /// <summary>A download remembered from before a relaunch that isn't installed yet: Pinch looks for it again at launch.</summary>
+    public static bool RememberedStillAhead(string? rememberedVersion, string currentVersion) =>
+        rememberedVersion is not null && UpdateFeed.CompareVersions(rememberedVersion, currentVersion) > 0;
+
+    /// <summary>
+    /// Quitting Pinch installs a ready update (Mac spec §5.10: "otherwise on quit") while automatic installs are on and
+    /// nothing blocks it (uninstall). The retry pause doesn't apply: this is the last chance.
+    /// </summary>
+    public bool ShouldInstallOnQuit(bool installsAutomatically, bool blocked) => ReadyVersion is not null && installsAutomatically && !blocked;
 
     public void Clear()
     {

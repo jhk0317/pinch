@@ -151,8 +151,10 @@ jobs:
       - name: The installer is this version
         run: |
           $setup = Get-Item "build/win/installer/Pinch-$env:VERSION-setup.exe"
-          if ($setup.VersionInfo.ProductVersion -ne $env:VERSION) {
-            Write-Host "::error::$($setup.Name) says it is version '$($setup.VersionInfo.ProductVersion)', not $env:VERSION"; exit 1
+          # Inno pads the string with spaces; the updater trims it too (UpdateFeed.AcceptVersion).
+          $product = "$($setup.VersionInfo.ProductVersion)".Trim()
+          if ($product -ne $env:VERSION) {
+            Write-Host "::error::$($setup.Name) says it is version '$product', not $env:VERSION"; exit 1
           }
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           if ((Get-Content "$($setup.FullName).sha256" -Raw) -ne "$hash  $($setup.Name)`n") { Write-Host '::error::the .sha256 is not the file''s'; exit 1 }

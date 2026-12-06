@@ -36,7 +36,10 @@ AppUpdatesURL=https://github.com/jhk0317/pinch/releases
 AppCopyright=© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.
 VersionInfoVersion={#NumericVersion}
 VersionInfoProductName=Pinch
-VersionInfoProductVersion={#AppVersion}
+; The binary versions take numbers only (a pre-release VERSION such as 0.5.0-beta.1 gives 0.5.0 here). The string
+; ProductVersion, which Windows shows and Pinch's updater reads to check that a signed installer is the version the feed
+; says (UpdateFeed.AcceptVersion), is VersionInfoProductTextVersion: VERSION as it is. CI checks it on every push.
+VersionInfoProductVersion={#NumericVersion}
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoCompany=Jinho Kim
 VersionInfoCopyright=© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.

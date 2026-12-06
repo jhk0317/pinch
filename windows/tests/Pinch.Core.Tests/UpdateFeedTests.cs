@@ -229,4 +229,48 @@ public class UpdateFeedTests
         // The feed generate_appcast wrote has nothing for Windows.
         Assert.Null(UpdateFeed.PickWindowsItem(File.ReadAllText(Path.Combine(dir, "mac-only.xml")), "0.0.1"));
     }
+
+    [Fact]
+    public void ReadyTimeSurvivesARelaunchForTheSameVersion()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        var later = t0.AddHours(20);
+        // Remembered in preferences for 0.5.0 since t0: after a relaunch the same version keeps that time...
+        Assert.Equal(t0, UpdateInstallGate.ReadySinceFor("0.5.0", later, "0.5.0", t0));
+        // ...a different version (superseded), nothing remembered, or a time in the future (clock moved) starts now.
+        Assert.Equal(later, UpdateInstallGate.ReadySinceFor("0.5.1", later, "0.5.0", t0));
+        Assert.Equal(later, UpdateInstallGate.ReadySinceFor("0.5.0", later, null, null));
+        Assert.Equal(later, UpdateInstallGate.ReadySinceFor("0.5.0", later, "0.5.0", later.AddHours(1)));
+
+        // A gate made ready again after the relaunch with the remembered time reaches the day's patience on time.
+        var gate = new UpdateInstallGate();
+        gate.Ready("0.5.0", t0.AddSeconds(QuietInstall.Patience), UpdateInstallGate.ReadySinceFor("0.5.0", later, "0.5.0", t0));
+        Assert.Equal(t0, gate.ReadySince);
+        Assert.True(gate.ShouldInstallQuietly(QuietInstall.LongAwayThreshold, true, false, true, t0.AddSeconds(QuietInstall.Patience)));
+    }
+
+    [Theory]
+    [InlineData("0.5.0", "0.4.4", true)]
+    [InlineData("0.4.4", "0.4.4", false)]
+    [InlineData("0.4.0", "0.4.4", false)]
+    [InlineData(null, "0.4.4", false)]
+    public void ARememberedDownloadIsLookedForAgainAtLaunchUntilInstalled(string? remembered, string current, bool expected)
+    {
+        Assert.Equal(expected, UpdateInstallGate.RememberedStillAhead(remembered, current));
+    }
+
+    [Fact]
+    public void AReadyUpdateInstallsOnQuit()
+    {
+        var gate = new UpdateInstallGate();
+        var now = new DateTimeOffset(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+        Assert.False(gate.ShouldInstallOnQuit(true, false));
+        gate.Ready("0.5.0", now);
+        Assert.True(gate.ShouldInstallOnQuit(true, false));
+        // Automatic installs off, or uninstalling: quit just quits. A failed try a moment ago doesn't hold it back.
+        Assert.False(gate.ShouldInstallOnQuit(false, false));
+        Assert.False(gate.ShouldInstallOnQuit(true, true));
+        gate.Attempted(now);
+        Assert.True(gate.ShouldInstallOnQuit(true, false));
+    }
 }
