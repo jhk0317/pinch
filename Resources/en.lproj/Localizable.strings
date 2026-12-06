@@ -210,7 +210,6 @@
 "settings.usage.terminal" = "Show in Claude Code's status line";
 "settings.usage.alerts" = "Alerts";
 "settings.usage.limitBack" = "When a limit resets";
-"settings.usage.alertsNote" = "Each time usage crosses one of these, Clawd hops a few times and goes back on its own.";
 "settings.usage.none" = "None";
 "settings.usage.add" = "Add";
 "settings.usage.remove" = "Remove %d%%";

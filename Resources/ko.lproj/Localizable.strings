@@ -210,7 +210,6 @@
 "settings.usage.terminal" = "Claude Code status line에 표시";
 "settings.usage.alerts" = "알림";
 "settings.usage.limitBack" = "한도가 풀리면 알리기";
-"settings.usage.alertsNote" = "사용량이 이 기준치를 하나 넘을 때마다 Clawd가 몇 번 뛰고 알아서 들어가요.";
 "settings.usage.none" = "없음";
 "settings.usage.add" = "추가";
 "settings.usage.remove" = "%d%% 빼기";

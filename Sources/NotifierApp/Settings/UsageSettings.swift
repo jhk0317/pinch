@@ -40,9 +40,6 @@ struct UsageSettings: View {
                 ThresholdEditor(title: L10n.t("usage.session"), values: model.binding(\.sessionThresholds))
                 ThresholdEditor(title: L10n.t("usage.weekly"), values: model.binding(\.weeklyThresholds))
                 Toggle(L10n.t("settings.usage.limitBack"), isOn: model.binding(\.usageLimitBack))
-                Text(L10n.t("settings.usage.alertsNote"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
