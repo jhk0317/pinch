@@ -75,6 +75,19 @@ jobs:
       - name: notifier-hook.exe end to end (an event per call, bad input, status line, speed)
         run: pwsh -NoProfile -File windows/tests/Pinch.Hook.IntegrationTests.ps1 -Exe build/win/hook/notifier-hook.exe -Payload Tests/NotifierCoreTests/Fixtures/payload-stop.json
 
+      - name: Build Pinch.exe and run its self-test (skin, words, sounds, windows, event flow)
+        run: |
+          dotnet build windows/src/Pinch.App -c Release -o build/win/app
+          if ($LASTEXITCODE) { exit 1 }
+          $p = Start-Process build/win/app/Pinch.exe -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow
+          exit $p.ExitCode
+
+      - name: Development launcher parses in Windows PowerShell 5.1 and PowerShell 7
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 windows/tools/dev-run.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 windows/tools/dev-run.ps1
+
       - name: Probe script parses in Windows PowerShell 5.1 and PowerShell 7
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 windows/probe/pinch-probe.ps1

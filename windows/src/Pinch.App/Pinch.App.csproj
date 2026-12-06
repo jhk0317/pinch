@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Pinch</AssemblyName>
+    <RootNamespace>Pinch.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <!-- The tray icon only (System.Windows.Forms.NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Dates and times in the user's regional format. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- A WPF app: Per-Monitor V2 belongs in the manifest; the Windows Forms analyzer assumes a WinForms app. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WPF app: Windows Forms is only for NotifyIcon, named in full where used. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pinch.Core/Pinch.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Single sources shared with the Mac app (Windows spec §6.6). -->
+    <Content Include="../../../Resources/Skins/**/*" LinkBase="Skins" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../Resources/en.lproj/Localizable.strings" Link="en.lproj/Localizable.strings" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../Resources/ko.lproj/Localizable.strings" Link="ko.lproj/Localizable.strings" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Rendered by tools/sounds (node render.mjs with the wav flag); absent until then. -->
+    <Content Include="../../../build/win/Sounds/**/*.wav" LinkBase="Sounds" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

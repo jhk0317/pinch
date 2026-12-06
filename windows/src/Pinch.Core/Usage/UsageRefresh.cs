@@ -137,6 +137,18 @@ public static class ClaudeConfig
     public static string StatePath(string settingsPath, string home, Func<string, bool> fileExists) =>
         (CustomConfigDir(settingsPath, home, fileExists) ?? home) + Folder(settingsPath).Separator + ".claude.json";
 
+    /// <summary>
+    /// Where Claude Code keeps its settings: <c>%CLAUDE_CONFIG_DIR%\settings.json</c>, else
+    /// <c>%USERPROFILE%\.claude\settings.json</c> (port of <c>ClaudeConfig.settingsPath</c> in Health.swift, Windows separators).
+    /// </summary>
+    public static string SettingsPath(string? configDir, string home)
+    {
+        if (string.IsNullOrEmpty(configDir)) return home + @"\.claude\settings.json";
+        var dir = configDir.StartsWith('~') ? home + configDir[1..] : configDir;
+        while (dir.Length > 1 && (dir.EndsWith('\\') || dir.EndsWith('/'))) dir = dir[..^1];
+        return dir + @"\settings.json";
+    }
+
     static (string Dir, char Separator) Folder(string path)
     {
         var cut = path.LastIndexOfAny(['/', '\\']);
