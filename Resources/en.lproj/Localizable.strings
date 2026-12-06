@@ -105,7 +105,6 @@
 "settings.updates" = "Updates";
 "settings.updates.check" = "Check for updates automatically";
 "settings.updates.install" = "Download and install updates automatically";
-"settings.updates.installNote" = "%@ installs an update while you're away, or the next time it quits.";
 "settings.updates.checkNow" = "Check Now";
 "settings.updates.lastChecked" = "Last checked %@";
 "menu.restartToUpdate" = "Restart to Update to %@ %@";
@@ -203,7 +202,6 @@
 "menu.usage.problem.stopped" = "Auto-refresh is paused";
 "settings.usage" = "Usage";
 "settings.usage.show" = "Show Claude usage";
-"settings.usage.showNote" = "Adds a status line to Claude Code (%@): that is where Claude Code shares your session and weekly usage. It updates with each reply. Model limits like Fable and extra usage are only on claude.ai.";
 "settings.usage.display" = "Display";
 "settings.usage.menuBar" = "Next to Clawd";
 "settings.usage.menuBar.always" = "Always";
@@ -223,7 +221,6 @@
 "settings.usage.addFor" = "Add a %@ threshold";
 "settings.usage.refresh" = "Auto-refresh";
 "settings.usage.refresh.off" = "Off";
-"settings.usage.refreshNote" = "When the numbers are older than this, Pinch runs claude -p /usage in the background (about 3 seconds; nothing is sent to a model, no hooks run, nothing is saved to your history). Replies keep them current too, so it often doesn't need to. It waits while your Mac is locked or you're away; the Refresh button in the menu works anytime.";
 "settings.usage.refresh.60" = "Every minute";
 "settings.usage.refresh.300" = "Every 5 minutes";
 "settings.usage.refresh.600" = "Every 10 minutes";

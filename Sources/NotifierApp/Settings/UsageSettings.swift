@@ -10,9 +10,6 @@ struct UsageSettings: View {
         SettingsPane {
             Section {
                 Toggle(L10n.t("settings.usage.show"), isOn: Binding(get: { model.usageInstalled }, set: { model.setUsage($0) }))
-                Text(L10n.f("settings.usage.showNote", model.statusLineFile))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let message = model.usageMessage {
                     Text(message).font(.caption).foregroundStyle(.red).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
@@ -26,9 +23,6 @@ struct UsageSettings: View {
                     }
                     Text(L10n.t("settings.usage.refresh.off")).tag(TimeInterval(0))
                 }
-                Text(L10n.t("settings.usage.refreshNote"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t("settings.usage.menuBar"), selection: model.binding(\.usageMenuBar)) {

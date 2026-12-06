@@ -10,7 +10,7 @@ public struct SoundOption: Equatable, Sendable {
 /// rendered by tools/sounds; playback picks one variant at random.
 public enum SoundCatalog {
     public static let all: [SoundOption] = [
-        "thock", "marble", "clicky", "typewriter", "chip", "babble", "kalimba", "drop", "knock", "pen",
+        "babble", "thock", "marble", "clicky", "typewriter", "chip", "kalimba", "drop", "knock", "pen",
     ].map { SoundOption(id: $0) }
     public static let defaultID = "babble"
     static let fileExtension = "caf"

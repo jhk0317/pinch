@@ -131,10 +131,6 @@ final class SettingsViewModel {
         refreshUsageState()
     }
 
-    var statusLineFile: String {
-        (hooks.settingsURL.path as NSString).abbreviatingWithTildeInPath
-    }
-
     // MARK: updates (spec §5.10). Sparkle keeps these in its own defaults; they are copied here when
     // Settings opens because its update alert can change them too.
 
@@ -373,11 +369,6 @@ struct AboutSettings: View {
             Toggle(L10n.t("settings.updates.check"), isOn: Binding(get: { model.checksForUpdates }, set: { model.setChecksForUpdates($0) }))
             Toggle(L10n.t("settings.updates.install"), isOn: Binding(get: { model.installsUpdates }, set: { model.setInstallsUpdates($0) }))
                 .disabled(!model.checksForUpdates)
-            if model.installsUpdates && model.checksForUpdates {
-                Text(L10n.f("settings.updates.installNote", model.app?.appName ?? "Pinch"))
-                    .font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             HStack {
                 Button(L10n.t("settings.updates.checkNow")) { model.checkForUpdates() }
                 if let checked = model.lastUpdateCheck {

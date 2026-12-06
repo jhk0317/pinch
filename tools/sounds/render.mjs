@@ -1,6 +1,8 @@
 // Renders every approved sound to Resources/Sounds/<id>/<kind>-<n>.caf (lossless ALAC) with the same signal chain
 // the mockups used (compressor -14 dB / 3:1, master 0.8, reverb send 0.25). Each variant uses its own
 // seed, so playback can pick one at random and keep the natural per-play variation.
+// Each sound then gets one gain for all its variants: its loudest 50 ms reaches LOUDEST_DB (about macOS's
+// Hero alert), unless that would push a peak past PEAK_DB (2026-12-07, user: the sounds were too quiet).
 //   cd tools/sounds && npm ci && node render.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +17,8 @@ const SAMPLE_RATE = 48000;
 const SECONDS = 3;
 const VARIANTS = 4;
 const T0 = 0.02;
+const LOUDEST_DB = -12;
+const PEAK_DB = -1;
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'Resources', 'Sounds');
 
 function mulberry32(seed) {
@@ -70,19 +74,40 @@ function trim(channels) {
   });
 }
 
+/** Peak and loudest 50 ms (RMS over both channels, 25 ms hop) of a variant, as linear amplitudes. */
+function levels(channels) {
+  let peak = 0, loudest = 0;
+  const win = Math.round(0.05 * SAMPLE_RATE), hop = win / 2;
+  for (const c of channels) for (const x of c) peak = Math.max(peak, Math.abs(x));
+  for (let i = 0; i + win <= channels[0].length; i += hop) {
+    let sum = 0;
+    for (const c of channels) for (let j = i; j < i + win; j++) sum += c[j] * c[j];
+    loudest = Math.max(loudest, Math.sqrt(sum / (win * channels.length)));
+  }
+  return { peak, loudest };
+}
+
+const dB = linear => 20 * Math.log10(linear);
+
 rmSync(OUT, { recursive: true, force: true });
 const scratch = mkdtempSync(join(tmpdir(), 'notifier-sounds-'));
 for (const id of SOUND_IDS) {
   mkdirSync(join(OUT, id), { recursive: true });
+  const variants = [];
   for (const kind of ['done', 'wait']) {
-    for (let n = 1; n <= VARIANTS; n++) {
-      const channels = await render(id, kind, n);
-      const wav = join(scratch, `${id}-${kind}-${n}.wav`);
-      writeWav(wav, channels, SAMPLE_RATE);
-      // macOS afconvert: lossless ALAC is ~5x smaller than WAV and plays natively.
-      execFileSync('/usr/bin/afconvert', ['-f', 'caff', '-d', 'alac', wav, join(OUT, id, `${kind}-${n}.caf`)]);
-    }
+    for (let n = 1; n <= VARIANTS; n++) variants.push({ kind, n, channels: await render(id, kind, n) });
   }
-  console.log('rendered', id);
+  const measured = variants.map(v => levels(v.channels));
+  const peak = Math.max(...measured.map(m => m.peak)), loudest = Math.max(...measured.map(m => m.loudest));
+  const gainDB = Math.min(LOUDEST_DB - dB(loudest), PEAK_DB - dB(peak));
+  const gain = Math.pow(10, gainDB / 20);
+  for (const { kind, n, channels } of variants) {
+    for (const c of channels) for (let i = 0; i < c.length; i++) c[i] *= gain;
+    const wav = join(scratch, `${id}-${kind}-${n}.wav`);
+    writeWav(wav, channels, SAMPLE_RATE);
+    // macOS afconvert: lossless ALAC is ~5x smaller than WAV and plays natively.
+    execFileSync('/usr/bin/afconvert', ['-f', 'caff', '-d', 'alac', wav, join(OUT, id, `${kind}-${n}.caf`)]);
+  }
+  console.log('rendered', id, `gain ${gainDB >= 0 ? '+' : ''}${gainDB.toFixed(1)} dB`, `peak ${(dB(peak) + gainDB).toFixed(1)} dBFS`, `loudest ${(dB(loudest) + gainDB).toFixed(1)} dBFS`);
 }
 rmSync(scratch, { recursive: true, force: true });
