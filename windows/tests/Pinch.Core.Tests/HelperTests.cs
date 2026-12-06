@@ -47,6 +47,25 @@ public sealed class HelperTests : IDisposable
         Assert.Equal(2, e.BackgroundTaskCount);
     }
 
+    static byte[] WithBom(byte[] bytes) => [0xEF, 0xBB, 0xBF, .. bytes];
+
+    [Fact]
+    public void HookModeAcceptsALeadingBom()
+    {
+        var (code, _) = Run([], WithBom(File.ReadAllBytes(Fixture("payload-stop.json"))));
+        Assert.Equal(0, code);
+        Assert.Equal("Stop", Assert.Single(new EventSpool(Path.Combine(root, "events")).Drain()).Event);
+    }
+
+    [Fact]
+    public void StatusLineAcceptsALeadingBom()
+    {
+        var (code, output) = Run(["statusline"], WithBom(StatusInput(42, 18)));
+        Assert.Equal(0, code);
+        Assert.Contains("Session 42%", output);
+        Assert.Equal(42, UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!.Session!.UsedPercentage);
+    }
+
     [Fact]
     public void HelperSurvivesBadInput()
     {
