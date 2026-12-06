@@ -14,7 +14,8 @@ param(
   [switch]$Build,
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
-  [switch]$Stop
+  [switch]$Stop,
+  [ValidateSet('menu')][string]$Open
 )
 $ErrorActionPreference = 'Stop'
 
@@ -77,7 +78,7 @@ $saved = @{ NOTIFIER_ROOT = $env:NOTIFIER_ROOT; NOTIFIER_CLAUDE_SETTINGS = $env:
 try {
   $env:NOTIFIER_ROOT = $root
   $env:NOTIFIER_CLAUDE_SETTINGS = $settings
-  $env:NOTIFIER_OPEN = if ($TestAlert) { 'test-alert' } else { $null }
+  $env:NOTIFIER_OPEN = if ($TestAlert) { 'test-alert' } elseif ($Open) { $Open } else { $null }
   $started = Start-Process $app -PassThru
 } finally {
   foreach ($name in $saved.Keys) { Set-Item -Path "env:$name" -Value $saved[$name] -ErrorAction SilentlyContinue; if (-not $saved[$name]) { Remove-Item "env:$name" -ErrorAction SilentlyContinue } }

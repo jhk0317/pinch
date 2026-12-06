@@ -44,6 +44,12 @@ public partial class App : Application
             return;
         }
         model = new AppModel(Dispatcher, Environment(), AppContext.BaseDirectory);
+        // A bug in one corner of the UI is logged and survived: the app's job is to keep watching sessions.
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            Log.Write("unexpected error: " + ex.Exception);
+            ex.Handled = true;
+        };
         var power = new PowerWatcher();
         power.ScreensAsleepChanged += model.SetScreensAsleep;
         parts.Add(power);

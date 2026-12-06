@@ -25,6 +25,7 @@ public sealed class WidgetController : IDisposable
     double lastWidth;
 
     public TaskbarHost Host => host;
+    public WidgetView View => view;
     /// <summary>The widget or the tray icon was clicked: open the menu. The point is in physical screen pixels when it came from the tray.</summary>
     public event Action<WidgetView, System.Drawing.Point?>? MenuRequested;
 
