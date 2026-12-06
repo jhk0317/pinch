@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>Pinch 세션 목록 표시 시안 (2026-12-07)</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; background: #1d1d1f; color: #f2f2f7; padding: 28px 36px; }
+  .subtitle { opacity: .7; } h3 { margin-top: 26px; }
+  .options { display: flex; flex-direction: column; gap: 12px; }
+  .option { display: flex; gap: 14px; padding: 14px 16px; border: 1px solid #3a3a3c; border-radius: 10px; cursor: pointer; }
+  .option.selected { border-color: #0a84ff; }
+  .option .letter { width: 26px; height: 26px; border-radius: 6px; background: #3a3a3c; display: flex; align-items: center; justify-content: center; }
+  .option .content { flex: 1; } .option h3 { margin: 0 0 4px; } .option p { margin: 0; opacity: .75; }
+</style>
+<script>function toggleSelect(el){document.querySelectorAll('.option').forEach(o=>o.classList.toggle('selected', o===el));}</script>
+</head><body>
+<p class="subtitle">사용자가 A(통통 튀기)를 골랐다. 브라우저로 열어 보는 시안이다.</p>
+<style>
+  .pm-wrap { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .pm-col { display: flex; flex-direction: column; gap: 8px; }
+  .pm-cap { font-size: 12px; opacity: .7; }
+  .pm-desk { padding: 26px 30px; border-radius: 14px; }
+  .pm-desk.light { background: linear-gradient(135deg, #c9d6ea, #e9d9cf); }
+  .pm-desk.dark { background: linear-gradient(135deg, #1f2a3d, #3a2c2a); }
+
+  .pm-menu { width: 430px; border-radius: 10px; padding: 5px 0; font: 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
+             box-shadow: 0 10px 30px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.25); -webkit-font-smoothing: antialiased; user-select: none; }
+  .light .pm-menu { background: rgba(242,242,242,.96); color: #1d1d1f; --sec: #8a8a8e; --sep: rgba(0,0,0,.1); --track: rgba(0,0,0,.09); --dis: #a1a1a6; }
+  .dark .pm-menu { background: rgba(44,44,46,.96); color: #f2f2f7; --sec: #98989d; --sep: rgba(255,255,255,.12); --track: rgba(255,255,255,.14); --dis: #6e6e73;
+                   box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.18); }
+
+  .pm-item { height: 22px; margin: 0 5px; padding: 0 9px 0 6px; border-radius: 5px; display: flex; align-items: center; white-space: nowrap; }
+  .pm-item.act:hover { background: #0a64d8; color: #fff; --sec: rgba(255,255,255,.85); --mk: #fff; }
+  .pm-item.dis { color: var(--dis); }
+  .pm-sep { height: 1px; background: var(--sep); margin: 5px 14px; }
+  .pm-kbd { margin-left: auto; color: var(--sec); letter-spacing: 1px; }
+  .pm-sub { margin-left: auto; color: var(--sec); font-size: 11px; }
+
+  .pm-mark { width: 22px; flex: 0 0 22px; display: flex; align-items: center; justify-content: flex-start; padding-left: 2px; }
+  .pm-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  .pm-meta { margin-left: auto; padding-left: 16px; font-size: 12px; color: var(--sec); }
+
+  /* needs you: one Clawd-orange dot */
+  .pm-dot { width: 7px; height: 7px; border-radius: 50%; background: #D97757; margin-left: 3px; }
+  .pm-item.act:hover .pm-dot { background: #fff; }
+
+  /* working: three dots */
+  .pm-wave { display: flex; gap: 2.5px; align-items: center; height: 12px; }
+  .pm-wave i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--mk, var(--sec)); display: block; }
+  .pm-item.act:hover .pm-wave i { background: #fff; }
+  .w-hop i  { animation: pm-hop 1.2s ease-in-out infinite; }
+  .w-fade i { animation: pm-fade 1.2s ease-in-out infinite; }
+  .w-grow i { animation: pm-grow 1.2s ease-in-out infinite; }
+  .pm-wave i:nth-child(2) { animation-delay: .15s; }
+  .pm-wave i:nth-child(3) { animation-delay: .3s; }
+  @keyframes pm-hop  { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(-3px); } }
+  @keyframes pm-fade { 0%, 55%, 100% { opacity: .3; } 25% { opacity: 1; } }
+  @keyframes pm-grow { 0%, 55%, 100% { transform: scale(.7); opacity: .55; } 25% { transform: scale(1.25); opacity: 1; } }
+
+  /* usage block (unchanged, for context) */
+  .pm-use { padding: 4px 15px 2px; }
+  .pm-urow { display: flex; align-items: center; gap: 8px; height: 22px; font-size: 13px; }
+  .pm-ulabel { width: 30px; }
+  .pm-bar { position: relative; flex: 0 0 150px; height: 6px; border-radius: 3px; background: var(--track); }
+  .pm-bar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+  .pm-bar s { position: absolute; top: -3px; width: 2px; height: 12px; border-radius: 1px; background: var(--sec); }
+  .pm-upct { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .pm-ureset { color: var(--sec); font-size: 12px; }
+  .pm-ucap { display: flex; align-items: center; gap: 6px; color: var(--sec); font-size: 11px; height: 20px; }
+  .pm-ucap svg { opacity: .9; }
+
+  .pm-big .pm-menu { width: 300px; }
+  .pm-zoom { zoom: 2; }
+  .pm-note { font-size: 13px; line-height: 1.55; max-width: 760px; }
+  .pm-legend td { padding: 3px 12px 3px 0; vertical-align: middle; font-size: 13px; }
+</style>
+
+<h2>세션 목록: 이모지 없이, 작업 중은 세 점 웨이브</h2>
+<p class="subtitle">Clawd를 눌렀을 때 뜨는 메뉴예요. 위쪽 사용량은 지금 그대로고, 바뀌는 건 세션 줄 왼쪽 표시뿐이에요. 줄에 마우스를 올리면 선택된 모습도 볼 수 있어요.</p>
+
+<div class="pm-wrap">
+  <div class="pm-col">
+    <div class="pm-cap">라이트 모드</div>
+    <div class="pm-desk light"><div class="pm-menu" id="menu-light"></div></div>
+  </div>
+  <div class="pm-col">
+    <div class="pm-cap">다크 모드</div>
+    <div class="pm-desk dark"><div class="pm-menu" id="menu-dark"></div></div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:22px">
+  <table class="pm-legend">
+    <tr><td><div class="pm-dot" style="margin:0"></div></td><td><b>나를 기다림</b> (끝남, 승인 대기): Clawd 주황 점 하나. 메뉴바 Clawd의 배지 숫자와 같은 세션들이에요.</td></tr>
+    <tr><td><div class="pm-wave w-hop" style="--sec:#8a8a8e"><i></i><i></i><i></i></div></td><td><b>작업 중</b>: 회색 세 점이 차례로 움직여요. 메뉴가 열려 있을 때만 움직이고, Mac의 "동작 줄이기"가 켜져 있으면 멈춰 있어요.</td></tr>
+    <tr><td></td><td><b>나머지</b> (쉬는 중, 백그라운드 대기, 반복 중): 왼쪽은 비워 두고, 오른쪽 회색 글씨가 상태를 알려줘요.</td></tr>
+  </table>
+</div>
+
+<h3 style="margin-top:26px">세 점이 움직이는 방식: 어떤 게 좋아요?</h3>
+<p class="subtitle">위 메뉴는 A로 그렸어요. 눌러서 고르면 위 메뉴에도 바로 반영돼요. 아래는 2배로 키운 모습이에요.</p>
+
+<div class="options">
+  <div class="option" data-choice="hop" onclick="toggleSelect(this); pmStyle('w-hop')">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>통통 튀기</h3>
+      <p>세 점이 차례로 살짝 위로 튀었다 내려와요. iMessage의 "입력 중"과 비슷해요.</p>
+      <div class="pm-desk light pm-big" style="padding:10px 14px;margin-top:8px"><div class="pm-menu pm-zoom" style="width:220px;box-shadow:none;background:transparent">
+        <div class="pm-item"><span class="pm-mark"><span class="pm-wave w-hop"><i></i><i></i><i></i></span></span><span class="pm-name">web-app</span><span class="pm-meta">작업 중</span></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="option" data-choice="fade" onclick="toggleSelect(this); pmStyle('w-fade')">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>차례로 밝아지기</h3>
+      <p>제자리에서 하나씩 진해졌다 흐려져요. 가장 차분해요.</p>
+      <div class="pm-desk light pm-big" style="padding:10px 14px;margin-top:8px"><div class="pm-menu pm-zoom" style="width:220px;box-shadow:none;background:transparent">
+        <div class="pm-item"><span class="pm-mark"><span class="pm-wave w-fade"><i></i><i></i><i></i></span></span><span class="pm-name">web-app</span><span class="pm-meta">작업 중</span></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="option" data-choice="grow" onclick="toggleSelect(this); pmStyle('w-grow')">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>커졌다 작아지기</h3>
+      <p>하나씩 커지면서 진해져요. 셋 중 가장 눈에 띄어요.</p>
+      <div class="pm-desk light pm-big" style="padding:10px 14px;margin-top:8px"><div class="pm-menu pm-zoom" style="width:220px;box-shadow:none;background:transparent">
+        <div class="pm-item"><span class="pm-mark"><span class="pm-wave w-grow"><i></i><i></i><i></i></span></span><span class="pm-name">web-app</span><span class="pm-meta">작업 중</span></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<p class="pm-note" style="margin-top:18px">색, 크기, 속도도 바꿀 수 있어요. 예를 들어 "승인 대기는 다른 색으로", "점을 조금 더 크게", "더 천천히"처럼 터미널에 적어 주세요.</p>
+
+<script>
+(function () {
+  const refresh = '<svg width="11" height="11" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12.4 1.6v3.2H9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const usage =
+    '<div class="pm-use">' +
+      '<div class="pm-urow"><span class="pm-ulabel">세션</span><span class="pm-bar"><b style="width:30%;background:#34c759"></b><s style="left:60%"></s></span><span class="pm-upct">30%</span><span class="pm-ureset">1시간 20분 뒤</span></div>' +
+      '<div class="pm-urow"><span class="pm-ulabel">주간</span><span class="pm-bar"><b style="width:11%;background:#34c759"></b><s style="left:28%"></s></span><span class="pm-upct">11%</span><span class="pm-ureset">월 09:00</span></div>' +
+      '<div class="pm-ucap">3분 전 기준 ' + refresh + '</div>' +
+    '</div>' +
+    '<div class="pm-item act">claude.ai에서 자세히 보기…</div>';
+  const dot = '<span class="pm-dot"></span>';
+  const wave = '<span class="pm-wave w-hop"><i></i><i></i><i></i></span>';
+  const sessions = [
+    [dot,  'my-api',       '끝남 · 3분 · iTerm'],
+    [dot,  'pinch',        '승인 대기 · 1분 · VS Code'],
+    [wave, 'web-app',      '작업 중 · 5분 · iTerm'],
+    [wave, 'notes-ai',     '작업 중 · 방금 · Terminal'],
+    ['',   'batch-job',    '백그라운드 대기 · 12분 · iTerm'],
+    ['',   'daily-report', '반복 중 · 40분 · iTerm'],
+    ['',   'scratch',      '쉬는 중 · iTerm'],
+  ];
+  const rows = sessions.map(s => '<div class="pm-item act"><span class="pm-mark">' + s[0] + '</span><span class="pm-name">' + s[1] + '</span><span class="pm-meta">' + s[2] + '</span></div>').join('');
+  const html =
+    usage +
+    '<div class="pm-sep"></div>' +
+    '<div class="pm-item dis">Claude Code 마지막 신호: 방금</div>' +
+    '<div class="pm-item act">가장 최근 세션으로 가기</div>' +
+    '<div class="pm-item act">모두 확인</div>' +
+    '<div class="pm-sep"></div>' +
+    rows +
+    '<div class="pm-sep"></div>' +
+    '<div class="pm-item act">잠시 조용히<span class="pm-sub"><svg width="7" height="10" viewBox="0 0 7 10"><path d="M1.5 1.2 5.5 5l-4 3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>' +
+    '<div class="pm-item act">설정…<span class="pm-kbd">⌘,</span></div>' +
+    '<div class="pm-item act">업데이트 확인…</div>' +
+    '<div class="pm-item act">Pinch 제거…</div>' +
+    '<div class="pm-item act">종료<span class="pm-kbd">⌘Q</span></div>';
+  document.getElementById('menu-light').innerHTML = html;
+  document.getElementById('menu-dark').innerHTML = html;
+  window.pmStyle = function (cls) {
+    document.querySelectorAll('#menu-light .pm-wave, #menu-dark .pm-wave').forEach(w => { w.className = 'pm-wave ' + cls; });
+  };
+})();
+</script>
+
+</body></html>
