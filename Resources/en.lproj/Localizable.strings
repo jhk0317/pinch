@@ -168,6 +168,7 @@
 "usage.menuBar.weekly" = "W %d%%";
 "usage.offer.title" = "Show your Claude usage?";
 "usage.offer.body" = "Pinch adds a status line to Claude Code (%@) so it can see your session and weekly usage. Nothing leaves your Mac. If you already have a status line, it keeps running. You can turn this off in Settings.";
+"usage.offer.body.windows" = "Pinch adds a status line to Claude Code (%@) so it can see your session and weekly usage. Nothing leaves your PC. If you already have a status line, it keeps running. You can turn this off in Settings.";
 "usage.offer.turnOn" = "Turn On";
 "usage.offer.notNow" = "Not Now";
 "usage.resetsIn" = "in %@";

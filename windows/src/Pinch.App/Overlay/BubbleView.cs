@@ -10,13 +10,10 @@ namespace Pinch.App.Overlay;
 
 /// <summary>
 /// The speech bubble next to the landed Clawd (the Mac's BubbleView, spec §5.3): one clickable row per unchecked
-/// session, a usage notice on top, and "+N more". Rows longer than <see cref="TaskbarGeometry.BubbleRowMaxWidth"/> end in "…".
+/// session, a usage notice on top, and "+N more". Each line starts with a drawn dot (<see cref="StatusDot"/>, Mac 0.4.4). Rows longer than <see cref="TaskbarGeometry.BubbleRowMaxWidth"/> end in "…".
 /// </summary>
 public sealed class BubbleView : Border
 {
-    static readonly SolidColorBrush DoneColor = Frozen(0x16, 0xA3, 0x4A);
-    static readonly SolidColorBrush WaitColor = Frozen(0xD9, 0x77, 0x06);
-    static readonly SolidColorBrush NoticeColor = Frozen(0xE5, 0x48, 0x4D);
     static readonly SolidColorBrush Ink = Frozen(0x1C, 0x1C, 0x1C);
     static readonly SolidColorBrush More = Frozen(0x73, 0x73, 0x73);
     static readonly FontFamily Body = new("Segoe UI Variable Text, Segoe UI");
@@ -46,7 +43,7 @@ public sealed class BubbleView : Border
         foreach (var (text, good) in notices)
         {
             var row = Row();
-            row.Inlines.Add(new Run(good ? "✓ " : "! ") { FontWeight = FontWeights.Bold, Foreground = good ? DoneColor : NoticeColor });
+            AddDot(row, StatusDots.ForNotice(good));
             row.Inlines.Add(new Run(text) { FontWeight = FontWeights.SemiBold });
             row.MouseLeftButtonUp += (_, e) => { e.Handled = true; NoticeClicked?.Invoke(); };
             Add(row);
@@ -56,7 +53,7 @@ public sealed class BubbleView : Border
             var done = line.Kind == AlertKind.Done;
             var (prefix, suffix) = BubbleText.Parts(strings.T(done ? "bubble.done" : "bubble.waiting"));
             var row = Row();
-            row.Inlines.Add(new Run(done ? "✓ " : "? ") { FontWeight = FontWeights.Bold, Foreground = done ? DoneColor : WaitColor });
+            AddDot(row, StatusDots.For(line.Kind));
             row.Inlines.Add(new Run(prefix));
             row.Inlines.Add(new Run(name(line.SessionId)) { FontFamily = Mono, FontWeight = FontWeights.Bold });
             row.Inlines.Add(new Run(suffix));
@@ -72,7 +69,17 @@ public sealed class BubbleView : Border
             more.Foreground = More;
             Add(more);
         }
-        AutomationProperties.SetName(this, string.Join(", ", rows.Children.OfType<TextBlock>().Select(t => new TextRange(t.ContentStart, t.ContentEnd).Text)));
+        // The dot is a drawing; screen readers get only the words.
+        AutomationProperties.SetName(this, string.Join(", ", rows.Children.OfType<TextBlock>()
+            .Select(t => new TextRange(t.ContentStart, t.ContentEnd).Text.Replace("￼", "").Trim())));
+    }
+
+    /// <summary>The Mac's StatusDotImage: a 7 px dot on the middle of the capitals, then a space in the bold font.</summary>
+    static void AddDot(TextBlock row, StatusDot dot)
+    {
+        var mark = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = Menu.MenuTheme.Dot(dot), Margin = new Thickness(0, 0, 0, 1) };
+        row.Inlines.Add(new InlineUIContainer(mark) { BaselineAlignment = BaselineAlignment.Center });
+        row.Inlines.Add(new Run(" ") { FontWeight = FontWeights.Bold });
     }
 
     void Add(TextBlock row)

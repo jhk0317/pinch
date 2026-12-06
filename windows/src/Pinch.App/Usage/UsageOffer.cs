@@ -52,7 +52,7 @@ public sealed class UsageOffer : Window
         var title = new TextBlock { Text = strings.T("usage.offer.title"), FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
         var body = new TextBlock
         {
-            Text = strings.F("usage.offer.body", settingsPath), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
+            Text = strings.F("usage.offer.body.windows", settingsPath), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0),
         };
         error = new TextBlock
         {

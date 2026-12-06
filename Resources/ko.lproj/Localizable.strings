@@ -168,6 +168,7 @@
 "usage.menuBar.weekly" = "주 %d%%";
 "usage.offer.title" = "Claude 사용량도 볼까요?";
 "usage.offer.body" = "세션과 주간 사용량을 볼 수 있게 Claude Code에 status line을 추가해요(%@). 아무것도 Mac 밖으로 나가지 않아요. 이미 쓰던 status line이 있으면 그대로 실행돼요. 설정에서 언제든 끌 수 있어요.";
+"usage.offer.body.windows" = "세션과 주간 사용량을 볼 수 있게 Claude Code에 status line을 추가해요(%@). 아무것도 이 PC 밖으로 나가지 않아요. 이미 쓰던 status line이 있으면 그대로 실행돼요. 설정에서 언제든 끌 수 있어요.";
 "usage.offer.turnOn" = "켜기";
 "usage.offer.notNow" = "나중에";
 "usage.resetsIn" = "%@ 뒤";
