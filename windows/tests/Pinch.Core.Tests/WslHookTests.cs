@@ -162,3 +162,30 @@ public class WslStatusTests
         Assert.Equal(@"D:\t\Ubuntu-22.04\settings.json", WslStatus.SettingsUncPath("Ubuntu-22.04", "/home/u", @"D:\t"));
     }
 }
+
+public class WslHealthTests
+{
+    [Fact]
+    public void HooksInAWslDistroAloneAreHealthy()
+    {
+        // A WSL-only install (Windows unticked in the first run) is not "hooks broken".
+        Assert.Equal(HookHealth.Ok, HealthCheck.Combine(HookHealth.NotInstalled, hooksInWsl: true));
+        Assert.Equal(HookHealth.Ok, HealthCheck.Combine(HookHealth.Ok, hooksInWsl: false));
+        Assert.Equal(HookHealth.NotInstalled, HealthCheck.Combine(HookHealth.NotInstalled, hooksInWsl: false));
+        Assert.Equal(HookHealth.Disabled, HealthCheck.Combine(HookHealth.Disabled, hooksInWsl: false));
+    }
+
+    [Fact]
+    public void TheDistrosWithPinchsHooksAreRememberedAcrossLooks()
+    {
+        List<string> none = [];
+        // Answered with the hooks: remembered; without: not.
+        Assert.Equal(["Ubuntu"], WslStatus.RememberHookDistros(none,
+            [new("Ubuntu", WslReach.Answered, true), new("Debian", WslReach.Answered, false)]));
+        // A distro that didn't answer this time keeps what was known; an answered one without hooks is forgotten.
+        Assert.Equal(["Ubuntu"], WslStatus.RememberHookDistros(["Ubuntu", "Debian"],
+            [new("Ubuntu", WslReach.NoAnswer, false), new("Debian", WslReach.Answered, false)]));
+        // One that can't run the probe, or is gone from the list, is forgotten.
+        Assert.Empty(WslStatus.RememberHookDistros(["Ubuntu", "Gone"], [new("Ubuntu", WslReach.CannotRun, false)]));
+    }
+}

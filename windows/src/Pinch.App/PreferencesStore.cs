@@ -10,12 +10,21 @@ namespace Pinch.App;
 public sealed class WindowsPreferences
 {
     public TaskbarStyle TaskbarStyle { get; set; } = TaskbarStyle.Detailed;
+    /// <summary>The WSL distros with Pinch's hooks as last looked at (<see cref="WslStatus.RememberHookDistros"/>).</summary>
+    public IReadOnlyList<string> WslHookDistros { get; set; } = [];
 
-    public JsonObject ToJson() => new() { ["taskbarStyle"] = TaskbarStyle == TaskbarStyle.Compact ? "compact" : "detailed" };
+    public JsonObject ToJson() => new()
+    {
+        ["taskbarStyle"] = TaskbarStyle == TaskbarStyle.Compact ? "compact" : "detailed",
+        ["wslHookDistros"] = new JsonArray([.. WslHookDistros.Select(d => (JsonNode?)JsonValue.Create(d))]),
+    };
 
     public static WindowsPreferences FromJson(JsonNode? node) => new()
     {
         TaskbarStyle = node?["taskbarStyle"]?.GetValue<string>() == "compact" ? TaskbarStyle.Compact : TaskbarStyle.Detailed,
+        WslHookDistros = node?["wslHookDistros"] is JsonArray distros
+            ? [.. distros.Select(d => d is JsonValue v && v.TryGetValue<string>(out var name) ? name : null).OfType<string>()]
+            : [],
     };
 }
 

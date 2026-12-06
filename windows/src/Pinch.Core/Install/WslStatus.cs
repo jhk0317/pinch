@@ -13,6 +13,9 @@ public enum WslReach { Answered, CannotRun, NoAnswer }
 /// <summary>A probe's outcome: how the distro answered, and what it said.</summary>
 public sealed record WslProbeResult(WslReach Reach, WslProbe Probe);
 
+/// <summary>One distro as the last look saw it: how it answered, and whether Pinch's hooks are in its settings file.</summary>
+public sealed record WslHookRow(string Distro, WslReach Reach, bool HooksInstalled);
+
 /// <summary>One distro as uninstall sees it: how it answered the probe, its settings file mentions this copy's helper.</summary>
 public sealed record WslUninstallRow(string Distro, WslReach Reach, bool Mentioned, string SettingsFile);
 
@@ -71,6 +74,15 @@ public static class WslStatus
         return new WslUninstallFiles([.. list.Where(r => r.Reach == WslReach.Answered && r.Mentioned).Select(r => r.SettingsFile)],
             [.. list.Where(r => r.Reach == WslReach.NoAnswer).Select(r => r.Distro)]);
     }
+
+    /// <summary>
+    /// The distros known to have Pinch's hooks after a look (kept across launches, since looking starts a stopped distro):
+    /// each that answered with the hooks, and each remembered one that didn't answer this time. One that answered
+    /// without them, can't run the probe, or is gone from the list is forgotten.
+    /// </summary>
+    public static IReadOnlyList<string> RememberHookDistros(IReadOnlyList<string> previous, IEnumerable<WslHookRow> rows) =>
+        [.. rows.Where(r => r.Reach == WslReach.Answered ? r.HooksInstalled
+            : r.Reach == WslReach.NoAnswer && previous.Contains(r.Distro, StringComparer.OrdinalIgnoreCase)).Select(r => r.Distro)];
 
     /// <summary>
     /// A distro gets Pinch's hooks only when its hooks can run the Windows helper (interop on) and Claude Code is there.

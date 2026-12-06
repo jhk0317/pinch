@@ -777,8 +777,23 @@ public sealed class AppModel : IDisposable
 
     /// <summary>False in a development copy without <c>NOTIFIER_WSL_SETTINGS_DIR</c>: then no distro is ever looked at or changed.</summary>
     public bool WslAllowed => WslEnvironments.Allowed(environment);
-    /// <summary>The distros found by the last look (<see cref="RefreshWsl"/>); null before the first.</summary>
-    public IReadOnlyList<WslEnvironment>? Wsl { get; private set; }
+    /// <summary>
+    /// The distros found by the last look (<see cref="RefreshWsl"/>); null before the first. Which of them have Pinch's
+    /// hooks is remembered in the preferences, so health counts them from launch on (<see cref="CheckHealth"/>).
+    /// </summary>
+    public IReadOnlyList<WslEnvironment>? Wsl
+    {
+        get => wsl;
+        private set
+        {
+            wsl = value;
+            if (value is null || uninstalling) return;
+            var known = WslStatus.RememberHookDistros(Preferences.Windows.WslHookDistros,
+                value.Select(e => new WslHookRow(e.Distro, e.Reach, e.HooksInstalled)));
+            if (!known.SequenceEqual(Preferences.Windows.WslHookDistros)) Preferences.UpdateWindows(w => w.WslHookDistros = known);
+        }
+    }
+    IReadOnlyList<WslEnvironment>? wsl;
     public bool WslChecking { get; private set; }
     /// <summary>The WSL list or a distro's state changed (the first-run window and Settings rebuild their rows).</summary>
     public event Action? WslChanged;
@@ -1164,7 +1179,11 @@ public sealed class AppModel : IDisposable
     {
         lastHealthCheck = DateTimeOffset.Now;
         userConfigDir = ClaudeSettingsLocator.UserConfigDir();
-        Health = HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable));
+        // Hooks in a WSL distro count too (as last looked at, remembered across launches: reading WSL files would start
+        // the distro), so a WSL-only install isn't "hooks broken".
+        Health = HealthCheck.Combine(
+            HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable)),
+            hooksInWsl: WslAllowed && Preferences.Windows.WslHookDistros.Count > 0);
         // A status line in a WSL distro counts too (as last looked at: reading WSL files would start the distro).
         var installed = StatusLine.IsInstalled || (Wsl?.Any(e => e.StatusLineInstalled) ?? false);
         if (installed != UsageInstalled) Log.Write("usage installed: " + installed);

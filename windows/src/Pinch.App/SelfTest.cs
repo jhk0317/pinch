@@ -179,6 +179,41 @@ public static partial class SelfTest
                 return on && !usageModel.UsageInstalled && File.ReadAllText(windowsSettings) == windowsOriginal
                     && File.ReadAllText(distro.SettingsUncPath) == withHooks && usageModel.WslHooks(distro).IsInstalled;
             });
+            Check("a WSL-only install is healthy, also after a restart, and broken once its hooks are gone", () =>
+            {
+                // Windows unticked in the first run: its settings file never gets the hooks; one distro (redirected) does.
+                var dir = Path.Combine(root, "wsl-only");
+                var wslDir = Path.Combine(dir, "wsl");
+                var wslEnv = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase)
+                {
+                    ["NOTIFIER_ROOT"] = Path.Combine(dir, "root"),
+                    ["NOTIFIER_CLAUDE_SETTINGS"] = Path.Combine(dir, "windows-settings.json"),
+                    [WslEnvironments.SettingsDirOverrideKey] = wslDir,
+                };
+                var distro = new WslEnvironment("Self-Test", true, true, WslStatus.SettingsUncPath("Self-Test", "/home/u", wslDir));
+                Directory.CreateDirectory(Path.GetDirectoryName(distro.SettingsUncPath)!);
+                File.WriteAllText(distro.SettingsUncPath, "{\n  \"model\": \"opus\"\n}\n");
+                bool installed;
+                using (var first = new AppModel(dispatcher, wslEnv, appDir))
+                {
+                    first.Preferences.Update(p => p.OnboardingDone = true);
+                    Directory.CreateDirectory(first.Paths.Bin);
+                    if (!File.Exists(first.Paths.HelperExecutable)) File.WriteAllText(first.Paths.HelperExecutable, "helper");
+                    first.WslHooks(distro).Install();
+                    first.UseWslEnvironments([distro]);
+                    first.CheckHealth();
+                    installed = first.Health == HookHealth.Ok && !first.HooksBroken;
+                }
+                // A restart: WSL isn't looked at until the user looks, the last look still counts.
+                using var second = new AppModel(dispatcher, wslEnv, appDir);
+                second.CheckHealth();
+                var restarted = second.Wsl is null && second.Health == HookHealth.Ok && !second.HooksBroken;
+                second.UseWslEnvironments([distro]);
+                second.RemoveWsl(second.Wsl!.Single());
+                var removed = second.Health == HookHealth.NotInstalled && second.HooksBroken;
+                Console.WriteLine($"self-test: wsl-only installed {installed}, after restart {restarted}, after removal {removed}");
+                return installed && restarted && removed && !File.Exists(Path.Combine(dir, "windows-settings.json"));
+            });
             Check("hook setup round-trips a settings file", () =>
             {
                 var paths = new AppPaths(Path.Combine(root, "hooks"));

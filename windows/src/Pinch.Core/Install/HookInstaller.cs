@@ -177,4 +177,10 @@ public static class HealthCheck
         if (root is JsonObject o && o["disableAllHooks"] is JsonValue v && v.GetValueKind() == JsonValueKind.True) return HookHealth.Disabled;
         return HookInstaller.IsInstalled(settings, command) ? HookHealth.Ok : HookHealth.NotInstalled;
     }
+
+    /// <summary>
+    /// Health over every environment: Pinch's hooks in a WSL distro count as installed, so a WSL-only install (Windows
+    /// unticked in the first run) isn't "hooks broken"; otherwise the Windows file's own health.
+    /// </summary>
+    public static HookHealth Combine(HookHealth windows, bool hooksInWsl) => hooksInWsl ? HookHealth.Ok : windows;
 }
