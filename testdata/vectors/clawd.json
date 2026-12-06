@@ -1,0 +1,2321 @@
+{
+  "area": "clawd",
+  "cases": [
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "idle",
+            4.0
+          ],
+          [
+            "blink",
+            0.14
+          ],
+          [
+            "idle",
+            5.0
+          ],
+          [
+            "lookLeft",
+            0.7
+          ],
+          [
+            "idle",
+            0.3
+          ],
+          [
+            "lookRight",
+            0.7
+          ],
+          [
+            "idle",
+            4.5
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            0.16
+          ],
+          [
+            "blink",
+            0.12
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "menuIdle"
+      },
+      "name": "motion menuIdle"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "typeA",
+            0.15
+          ],
+          [
+            "typeB",
+            0.15
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "typing"
+      },
+      "name": "motion typing"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "idle",
+            1.4
+          ],
+          [
+            "blink",
+            0.14
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "lookLeft",
+            0.7
+          ],
+          [
+            "idle",
+            0.3
+          ],
+          [
+            "lookRight",
+            0.7
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            0.16
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            1.2
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "screenIdle"
+      },
+      "name": "motion screenIdle"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitLook",
+            0.7
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "wait"
+      },
+      "name": "motion wait"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "blink",
+            1.1
+          ],
+          [
+            "happy",
+            0.5
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "bow"
+      },
+      "name": "motion bow"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "dozeA",
+            0.6
+          ],
+          [
+            "dozeB",
+            0.6
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "doze"
+      },
+      "name": "motion doze"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "startled",
+            0.36
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "startled"
+      },
+      "name": "motion startled"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "danceB",
+            0.33
+          ],
+          [
+            "danceA",
+            0.33
+          ],
+          [
+            "danceB",
+            0.33
+          ],
+          [
+            "danceA",
+            0.33
+          ],
+          [
+            "danceB",
+            0.33
+          ],
+          [
+            "danceHeart1",
+            0.33
+          ],
+          [
+            "danceHeart2",
+            0.33
+          ],
+          [
+            "danceHeart3",
+            0.33
+          ],
+          [
+            "danceEnd",
+            0.9
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "name": "dance"
+      },
+      "name": "motion dance"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "cheerUp",
+            0.2375
+          ],
+          [
+            "cheerDown",
+            0.2375
+          ],
+          [
+            "cheerUp",
+            0.2375
+          ],
+          [
+            "cheerDown",
+            0.2375
+          ],
+          [
+            "cheerUp",
+            0.2375
+          ],
+          [
+            "cheerDown",
+            0.2375
+          ],
+          [
+            "cheerUp",
+            0.2375
+          ],
+          [
+            "cheerDown",
+            0.2375
+          ],
+          [
+            "happy",
+            0.9
+          ]
+        ]
+      },
+      "input": {
+        "bounces": 4,
+        "duration": 1.9,
+        "fn": "motion",
+        "name": "cheer"
+      },
+      "name": "motion cheer 4 bounces over 1.9 s"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "cheerUp",
+            0.225
+          ],
+          [
+            "cheerDown",
+            0.225
+          ],
+          [
+            "cheerUp",
+            0.225
+          ],
+          [
+            "cheerDown",
+            0.225
+          ],
+          [
+            "cheerUp",
+            0.225
+          ],
+          [
+            "cheerDown",
+            0.225
+          ],
+          [
+            "happy",
+            0.9
+          ]
+        ]
+      },
+      "input": {
+        "bounces": 3,
+        "duration": 1.35,
+        "fn": "motion",
+        "name": "cheer"
+      },
+      "name": "motion cheer 3 bounces over 1.35 s"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "cheerUp",
+            0.175
+          ],
+          [
+            "cheerDown",
+            0.175
+          ],
+          [
+            "happy",
+            0.9
+          ]
+        ]
+      },
+      "input": {
+        "bounces": 1,
+        "duration": 0.35,
+        "fn": "motion",
+        "name": "cheer"
+      },
+      "name": "motion cheer 1 bounces over 0.35 s"
+    },
+    {
+      "expected": {
+        "loops": false,
+        "steps": [
+          [
+            "cheerUp",
+            0.5
+          ],
+          [
+            "cheerDown",
+            0.5
+          ],
+          [
+            "happy",
+            0.9
+          ]
+        ]
+      },
+      "input": {
+        "bounces": 0,
+        "duration": 1.0,
+        "fn": "motion",
+        "name": "cheer"
+      },
+      "name": "motion cheer 0 bounces over 1.0 s"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "waveLeftB",
+            0.26
+          ],
+          [
+            "waveLeftA",
+            0.26
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "gaze": "left",
+        "name": "wave"
+      },
+      "name": "motion wave left"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "waveRightB",
+            0.26
+          ],
+          [
+            "waveRightA",
+            0.26
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "gaze": "right",
+        "name": "wave"
+      },
+      "name": "motion wave right"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "idle",
+            1.4
+          ],
+          [
+            "blink",
+            0.14
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "lookLeft",
+            0.7
+          ],
+          [
+            "idle",
+            0.3
+          ],
+          [
+            "lookRight",
+            0.7
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            0.16
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            1.2
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "mood": "content",
+        "name": "resting"
+      },
+      "name": "motion resting content"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitLook",
+            0.7
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "mood": "waiting",
+        "name": "resting"
+      },
+      "name": "motion resting waiting"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "dozeA",
+            0.6
+          ],
+          [
+            "dozeB",
+            0.6
+          ]
+        ]
+      },
+      "input": {
+        "fn": "motion",
+        "mood": "dozing",
+        "name": "resting"
+      },
+      "name": "motion resting dozing"
+    },
+    {
+      "expected": "a",
+      "input": {
+        "elapsed": 0,
+        "fn": "frameAt",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ]
+        }
+      },
+      "name": "frameAt loop 0"
+    },
+    {
+      "expected": "a",
+      "input": {
+        "elapsed": 0.5,
+        "fn": "frameAt",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ]
+        }
+      },
+      "name": "frameAt loop 0.5"
+    },
+    {
+      "expected": "b",
+      "input": {
+        "elapsed": 1.5,
+        "fn": "frameAt",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ]
+        }
+      },
+      "name": "frameAt loop 1.5"
+    },
+    {
+      "expected": "a",
+      "input": {
+        "elapsed": 2.5,
+        "fn": "frameAt",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ]
+        }
+      },
+      "name": "frameAt loop 2.5"
+    },
+    {
+      "expected": "b",
+      "input": {
+        "elapsed": 5,
+        "fn": "frameAt",
+        "motion": {
+          "loops": false,
+          "steps": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              1
+            ]
+          ]
+        }
+      },
+      "name": "frameAt one-shot holds its last frame"
+    },
+    {
+      "expected": "idle",
+      "input": {
+        "elapsed": 1,
+        "fn": "frameAt",
+        "motion": {
+          "loops": false,
+          "steps": []
+        }
+      },
+      "name": "frameAt empty motion is idle"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "idle@santa",
+            1.4
+          ],
+          [
+            "blink@santa",
+            0.14
+          ],
+          [
+            "idle@santa",
+            0.9
+          ],
+          [
+            "lookLeft@santa",
+            0.7
+          ],
+          [
+            "idle@santa",
+            0.3
+          ],
+          [
+            "lookRight@santa",
+            0.7
+          ],
+          [
+            "idle@santa",
+            0.9
+          ],
+          [
+            "blink@santa",
+            0.12
+          ],
+          [
+            "idle@santa",
+            0.16
+          ],
+          [
+            "blink@santa",
+            0.12
+          ],
+          [
+            "idle@santa",
+            1.2
+          ]
+        ]
+      },
+      "input": {
+        "available": [
+          "idle@santa",
+          "blink@santa",
+          "lookLeft@santa",
+          "lookRight@santa"
+        ],
+        "fn": "wearing",
+        "hat": "santa",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "idle",
+              1.4
+            ],
+            [
+              "blink",
+              0.14
+            ],
+            [
+              "idle",
+              0.9
+            ],
+            [
+              "lookLeft",
+              0.7
+            ],
+            [
+              "idle",
+              0.3
+            ],
+            [
+              "lookRight",
+              0.7
+            ],
+            [
+              "idle",
+              0.9
+            ],
+            [
+              "blink",
+              0.12
+            ],
+            [
+              "idle",
+              0.16
+            ],
+            [
+              "blink",
+              0.12
+            ],
+            [
+              "idle",
+              1.2
+            ]
+          ]
+        }
+      },
+      "name": "wearing a hat on every frame"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitA",
+            0.22
+          ],
+          [
+            "waitB",
+            0.22
+          ],
+          [
+            "waitC",
+            0.22
+          ],
+          [
+            "waitD",
+            0.22
+          ],
+          [
+            "waitLook",
+            0.7
+          ]
+        ]
+      },
+      "input": {
+        "available": [
+          "idle@santa",
+          "blink@santa",
+          "lookLeft@santa",
+          "lookRight@santa"
+        ],
+        "fn": "wearing",
+        "hat": "santa",
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "waitA",
+              0.22
+            ],
+            [
+              "waitB",
+              0.22
+            ],
+            [
+              "waitC",
+              0.22
+            ],
+            [
+              "waitD",
+              0.22
+            ],
+            [
+              "waitA",
+              0.22
+            ],
+            [
+              "waitB",
+              0.22
+            ],
+            [
+              "waitC",
+              0.22
+            ],
+            [
+              "waitD",
+              0.22
+            ],
+            [
+              "waitA",
+              0.22
+            ],
+            [
+              "waitB",
+              0.22
+            ],
+            [
+              "waitC",
+              0.22
+            ],
+            [
+              "waitD",
+              0.22
+            ],
+            [
+              "waitLook",
+              0.7
+            ]
+          ]
+        }
+      },
+      "name": "wearing no hat when a frame has none"
+    },
+    {
+      "expected": {
+        "loops": true,
+        "steps": [
+          [
+            "idle",
+            1.4
+          ],
+          [
+            "blink",
+            0.14
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "lookLeft",
+            0.7
+          ],
+          [
+            "idle",
+            0.3
+          ],
+          [
+            "lookRight",
+            0.7
+          ],
+          [
+            "idle",
+            0.9
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            0.16
+          ],
+          [
+            "blink",
+            0.12
+          ],
+          [
+            "idle",
+            1.2
+          ]
+        ]
+      },
+      "input": {
+        "available": [],
+        "fn": "wearing",
+        "hat": null,
+        "motion": {
+          "loops": true,
+          "steps": [
+            [
+              "idle",
+              1.4
+            ],
+            [
+              "blink",
+              0.14
+            ],
+            [
+              "idle",
+              0.9
+            ],
+            [
+              "lookLeft",
+              0.7
+            ],
+            [
+              "idle",
+              0.3
+            ],
+            [
+              "lookRight",
+              0.7
+            ],
+            [
+              "idle",
+              0.9
+            ],
+            [
+              "blink",
+              0.12
+            ],
+            [
+              "idle",
+              0.16
+            ],
+            [
+              "blink",
+              0.12
+            ],
+            [
+              "idle",
+              1.2
+            ]
+          ]
+        }
+      },
+      "name": "wearing nothing"
+    },
+    {
+      "expected": [
+        {
+          "show": "blink"
+        },
+        {
+          "wait": 1.1
+        },
+        {
+          "show": "happy"
+        },
+        {
+          "wait": 0.5
+        },
+        {
+          "completed": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            }
+          },
+          {
+            "wake": true
+          },
+          {
+            "wake": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence aOneShotShowsEachFrameThenCallsItsCompletionOnce"
+    },
+    {
+      "expected": [
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "show": "b"
+        },
+        {
+          "wait": 0.3
+        },
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "show": "b"
+        },
+        {
+          "wait": 0.3
+        },
+        {
+          "pending": 1,
+          "playing": true
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "wake": true
+          },
+          {
+            "wake": true
+          },
+          {
+            "wake": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence aLoopWrapsAndNeverCompletes"
+    },
+    {
+      "expected": [
+        {
+          "show": "blink"
+        },
+        {
+          "wait": 1.1
+        },
+        {
+          "cancel": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            }
+          },
+          {
+            "stop": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence stopDropsTheCompletionAndTheWait"
+    },
+    {
+      "expected": [
+        {
+          "show": "blink"
+        },
+        {
+          "wait": 1.1
+        },
+        {
+          "cancel": true
+        },
+        {
+          "show": "happy"
+        },
+        {
+          "completed": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            }
+          },
+          {
+            "dark": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence goingDarkFinishesAOneShotAndRunsItsCompletion"
+    },
+    {
+      "expected": [
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "show": "b"
+        },
+        {
+          "wait": 0.3
+        },
+        {
+          "cancel": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "play": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "wake": true
+          },
+          {
+            "dark": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence goingDarkStopsALoopWhereItIs"
+    },
+    {
+      "expected": [
+        {
+          "show": "a"
+        },
+        {
+          "pending": 0,
+          "playing": false
+        },
+        {
+          "show": "happy"
+        },
+        {
+          "completed": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "dark": true
+          },
+          {
+            "play": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "check": true
+          },
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            }
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence inTheDarkAMotionShowsOneFrameAndNeverWakes"
+    },
+    {
+      "expected": [
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "pending": 1,
+          "playing": true
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "dark": true
+          },
+          {
+            "dark": false
+          },
+          {
+            "play": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence lightAgainLetsMotionsRun"
+    },
+    {
+      "expected": [
+        {
+          "show": "blink"
+        },
+        {
+          "wait": 1.1
+        },
+        {
+          "cancel": true
+        },
+        {
+          "show": "happy"
+        },
+        {
+          "completed": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            }
+          },
+          {
+            "finish": true
+          },
+          {
+            "finish": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence finishEndsAOneShotEarlyAndRunsItsCompletionOnce"
+    },
+    {
+      "expected": [
+        {
+          "show": "blink"
+        },
+        {
+          "wait": 1.1
+        },
+        {
+          "cancel": true
+        },
+        {
+          "show": "happy"
+        },
+        {
+          "completed": true
+        },
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "pending": 1,
+          "playing": true
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": [
+                [
+                  "blink",
+                  1.1
+                ],
+                [
+                  "happy",
+                  0.5
+                ]
+              ]
+            },
+            "thenPlay": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "finish": true
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence aCompletionMayStartTheNextMotion"
+    },
+    {
+      "expected": [
+        {
+          "show": "a"
+        },
+        {
+          "wait": 0.2
+        },
+        {
+          "cancel": true
+        },
+        {
+          "show": "worried"
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "play": {
+              "loops": true,
+              "steps": [
+                [
+                  "a",
+                  0.2
+                ],
+                [
+                  "b",
+                  0.3
+                ]
+              ]
+            }
+          },
+          {
+            "hold": "worried"
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence holdShowsOneFrameAndStops"
+    },
+    {
+      "expected": [
+        {
+          "completed": true
+        },
+        {
+          "pending": 0,
+          "playing": false
+        }
+      ],
+      "input": {
+        "fn": "sequence",
+        "steps": [
+          {
+            "completion": true,
+            "play": {
+              "loops": false,
+              "steps": []
+            }
+          },
+          {
+            "check": true
+          }
+        ]
+      },
+      "name": "sequence anEmptyMotionCompletesAtOnce"
+    },
+    {
+      "expected": {
+        "error": "badFrame:idle"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "ooo"
+            ],
+            "sleep": [
+              "oo"
+            ],
+            "typeA": [
+              "oo"
+            ],
+            "typeB": [
+              "oo"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            2,
+            1
+          ]
+        }
+      },
+      "name": "validate rejectsWrongRowLength"
+    },
+    {
+      "expected": {
+        "error": "missingFrame:typeA"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "o"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            1,
+            1
+          ]
+        }
+      },
+      "name": "validate rejectsMissingFrame"
+    },
+    {
+      "expected": {
+        "error": "badFrame:idle"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "x"
+            ],
+            "sleep": [
+              "o"
+            ],
+            "typeA": [
+              "o"
+            ],
+            "typeB": [
+              "o"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            1,
+            1
+          ]
+        }
+      },
+      "name": "validate rejectsUnknownColour"
+    },
+    {
+      "expected": {
+        "error": "badColour:o"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "o"
+            ],
+            "sleep": [
+              "o"
+            ],
+            "typeA": [
+              "o"
+            ],
+            "typeB": [
+              "o"
+            ]
+          },
+          "palette": {
+            "o": "white"
+          },
+          "size": [
+            1,
+            1
+          ]
+        }
+      },
+      "name": "validate rejectsBadHex"
+    },
+    {
+      "expected": {
+        "error": "badFrame:stage.happy"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "o"
+            ],
+            "sleep": [
+              "o"
+            ],
+            "typeA": [
+              "o"
+            ],
+            "typeB": [
+              "o"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            1,
+            1
+          ],
+          "stage": {
+            "body": [
+              1,
+              1
+            ],
+            "frames": {
+              "happy": [
+                "ooo",
+                "oo"
+              ]
+            },
+            "size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      "name": "validate rejectsABadStageFrame"
+    },
+    {
+      "expected": {
+        "error": "badSize"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {
+            "idle": [
+              "oo",
+              "oo"
+            ],
+            "sleep": [
+              "oo",
+              "oo"
+            ],
+            "typeA": [
+              "oo",
+              "oo"
+            ],
+            "typeB": [
+              "oo",
+              "oo"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            2,
+            2
+          ],
+          "stage": {
+            "body": [
+              1,
+              1
+            ],
+            "frames": {},
+            "size": [
+              2,
+              2
+            ]
+          }
+        }
+      },
+      "name": "validate rejectsABodyOutsideTheStage"
+    },
+    {
+      "expected": {
+        "error": "badSize"
+      },
+      "input": {
+        "fn": "validate",
+        "skin": {
+          "frames": {},
+          "palette": {},
+          "size": [
+            0,
+            1
+          ]
+        }
+      },
+      "name": "validate rejectsABadSize"
+    },
+    {
+      "expected": "ok",
+      "input": {
+        "fn": "validate",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "validate the repo skin"
+    },
+    {
+      "expected": [
+        ".o"
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "sleep",
+        "skin": {
+          "frames": {
+            "idle": [
+              "o."
+            ],
+            "sleep": [
+              ".o"
+            ],
+            "typeA": [
+              "oo"
+            ],
+            "typeB": [
+              "oo"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            2,
+            1
+          ]
+        }
+      },
+      "name": "stageRows without a stage uses the body frame"
+    },
+    {
+      "expected": [
+        "o."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "cheerUp",
+        "skin": {
+          "frames": {
+            "idle": [
+              "o."
+            ],
+            "sleep": [
+              ".o"
+            ],
+            "typeA": [
+              "oo"
+            ],
+            "typeB": [
+              "oo"
+            ]
+          },
+          "palette": {
+            "o": "#FFFFFF"
+          },
+          "size": [
+            2,
+            1
+          ]
+        }
+      },
+      "name": "stageRows of an unknown frame is idle"
+    },
+    {
+      "expected": [
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        "....ooeooooooeoo....",
+        "....ooeooooooeoo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o....o.o....."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "idle",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo idle"
+    },
+    {
+      "expected": [
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        "....ooeooooooeoo....",
+        "....oeoeooooeoeo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o....o.o....."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "happy",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo happy"
+    },
+    {
+      "expected": [
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....oooooooooooo....",
+        "....oooeooooeooo....",
+        "....ooeooooooeoo....",
+        "....ooeooooooeoo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o....o.o....."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "worried",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo worried"
+    },
+    {
+      "expected": [
+        "........www.........",
+        ".........kwk........",
+        ".........w.k........",
+        "..........k.........",
+        ".........w..........",
+        "..........k.........",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        "....ooeooooooeoo....",
+        "....ooeooooooeoo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o............"
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "waitA",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo waitA"
+    },
+    {
+      "expected": [
+        "....................",
+        "..........rr........",
+        "........rrrrw.......",
+        "......rrrrrr........",
+        ".....rrrrrrrr.......",
+        "....wwwwwwwwww......",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        "....ooeooooooeoo....",
+        "....ooeooooooeoo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o....o.o....."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "idle@santa",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo idle@santa"
+    },
+    {
+      "expected": [
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        "....ooeooooooeoo....",
+        "....ooeooooooeoo....",
+        "..oooooooooooooooo..",
+        "..oooooooooooooooo..",
+        "....oooooooooooo....",
+        "....oooooooooooo....",
+        ".....o.o....o.o.....",
+        ".....o.o....o.o....."
+      ],
+      "input": {
+        "fn": "stageRows",
+        "frame": "nosuchframe",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "stageRows repo nosuchframe"
+    },
+    {
+      "expected": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "idle",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": false,
+        "x": 0,
+        "y": 0
+      },
+      "name": "pixel idle 0,0"
+    },
+    {
+      "expected": [
+        217,
+        119,
+        87,
+        255
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "idle",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": false,
+        "x": 2,
+        "y": 0
+      },
+      "name": "pixel idle 2,0"
+    },
+    {
+      "expected": [
+        26,
+        26,
+        26,
+        255
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "idle",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": false,
+        "x": 4,
+        "y": 2
+      },
+      "name": "pixel idle 4,2"
+    },
+    {
+      "expected": [
+        217,
+        119,
+        87,
+        255
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "idle",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": false,
+        "x": 0,
+        "y": 4
+      },
+      "name": "pixel idle 0,4"
+    },
+    {
+      "expected": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "waitA",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": true,
+        "x": 8,
+        "y": 0
+      },
+      "name": "pixel stage waitA 8,0"
+    },
+    {
+      "expected": [
+        91,
+        127,
+        214,
+        255
+      ],
+      "input": {
+        "fn": "pixel",
+        "frame": "idle@nightcap",
+        "skinFile": "Resources/Skins/clawd/skin.json",
+        "stage": true,
+        "x": 10,
+        "y": 1
+      },
+      "name": "pixel stage idle@nightcap 10,1"
+    },
+    {
+      "expected": true,
+      "input": {
+        "fn": "hasStageFrame",
+        "frame": "idle@nightcap",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "hasStageFrame idle@nightcap"
+    },
+    {
+      "expected": true,
+      "input": {
+        "fn": "hasStageFrame",
+        "frame": "dozeB@santa",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "hasStageFrame dozeB@santa"
+    },
+    {
+      "expected": false,
+      "input": {
+        "fn": "hasStageFrame",
+        "frame": "waitA@santa",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "hasStageFrame waitA@santa"
+    },
+    {
+      "expected": false,
+      "input": {
+        "fn": "hasStageFrame",
+        "frame": "danceEnd@nightcap",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "hasStageFrame danceEnd@nightcap"
+    },
+    {
+      "expected": true,
+      "input": {
+        "fn": "hasStageFrame",
+        "frame": "happy",
+        "skinFile": "Resources/Skins/clawd/skin.json"
+      },
+      "name": "hasStageFrame happy"
+    },
+    {
+      "expected": {
+        "prefix": "",
+        "suffix": " 끝났어요!"
+      },
+      "input": {
+        "fn": "bubbleParts",
+        "format": "%@ 끝났어요!"
+      },
+      "name": "bubbleParts %@ 끝났어요!"
+    },
+    {
+      "expected": {
+        "prefix": "Fertig: ",
+        "suffix": ""
+      },
+      "input": {
+        "fn": "bubbleParts",
+        "format": "Fertig: %@"
+      },
+      "name": "bubbleParts Fertig: %@"
+    },
+    {
+      "expected": {
+        "prefix": "",
+        "suffix": " no placeholder"
+      },
+      "input": {
+        "fn": "bubbleParts",
+        "format": "no placeholder"
+      },
+      "name": "bubbleParts no placeholder"
+    },
+    {
+      "expected": {
+        "prefix": "",
+        "suffix": " is waiting for approval"
+      },
+      "input": {
+        "fn": "bubbleParts",
+        "format": "%@ is waiting for approval"
+      },
+      "name": "bubbleParts %@ is waiting for approval"
+    }
+  ]
+}
