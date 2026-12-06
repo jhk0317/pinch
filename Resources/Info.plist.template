@@ -8,7 +8,7 @@
   <key>CFBundleIdentifier</key><string>__BUNDLE_ID__</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Jinho Kim. MIT License. Unofficial; not affiliated with Anthropic.</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleLocalizations</key><array><string>en</string><string>ko</string></array>
   <key>CFBundleName</key><string>__APP_NAME__</string>

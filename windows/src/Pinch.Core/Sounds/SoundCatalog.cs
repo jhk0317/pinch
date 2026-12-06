@@ -4,7 +4,7 @@ namespace Pinch.Core;
 public static class SoundCatalog
 {
     public static readonly IReadOnlyList<string> All =
-        ["thock", "marble", "clicky", "typewriter", "chip", "babble", "kalimba", "drop", "knock", "pen"];
+        ["babble", "thock", "marble", "clicky", "typewriter", "chip", "kalimba", "drop", "knock", "pen"];
 
     public const string DefaultId = "babble";
 

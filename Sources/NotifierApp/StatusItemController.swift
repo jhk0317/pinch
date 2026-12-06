@@ -30,6 +30,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     /// Fills the menu each time it opens.
     var populateMenu: ((NSMenu) -> Void)?
+    /// The menu closed: anything moving inside it stops.
+    var menuClosed: (() -> Void)?
 
     init(skin: Skin) {
         super.init()
@@ -151,6 +153,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         populateMenu?(menu)
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        menuClosed?()
     }
 
     private func redraw() {

@@ -5,6 +5,9 @@ using Pinch.Hook;
 namespace Pinch.Core.Tests;
 
 /// <summary>notifier-hook.exe's two modes, run in-process with injected stdin, environment and paths.</summary>
+/// <summary>Shares a collection with the other tests that start <c>ping</c>/<c>sleep</c>: xUnit runs collections in
+/// parallel, and <see cref="HelperTests.PreviousCommandIsKilledWithItsChildren"/> counts every new process with that name.</summary>
+[Collection(ChildProcessTests.Name)]
 public sealed class HelperTests : IDisposable
 {
     readonly string root = Directory.CreateTempSubdirectory("pinch-helper-").FullName;
@@ -117,6 +120,30 @@ public sealed class HelperTests : IDisposable
         Assert.Single(Events(home));
     }
 
+    /// <summary>Mac 2026-12-07: a dev test opened a terminal with NOTIFIER_ROOT set, and a real session's
+    /// events went to a scratch folder. An installed helper (in <c>&lt;root&gt;\bin</c>) writes to its own root.</summary>
+    [Fact]
+    public void InstalledHelperIgnoresLeakedRoot()
+    {
+        var home = Path.Combine(root, "home");
+        var leaked = Path.Combine(root, "leaked");
+        var exe = Path.Combine(home, "bin", AppPaths.HelperFileName);
+        var (code, _) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")),
+            env: new() { [AppPaths.RootOverrideKey] = leaked }, exe: exe);
+        Assert.Equal(0, code);
+        Assert.Single(Events(home));
+        Assert.Empty(Events(leaked));
+    }
+
+    [Fact]
+    public void HelperOutsideDataFolderUsesOverride()
+    {
+        var exe = Path.Combine(root, "build", "hook", AppPaths.HelperFileName);
+        var (code, _) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")), exe: exe);
+        Assert.Equal(0, code);
+        Assert.Single(Events(root));
+    }
+
     [Fact]
     public void PreviousCommandIsKilledWithItsChildren()
     {
@@ -150,4 +177,11 @@ public sealed class HelperTests : IDisposable
         Assert.NotNull(ProcessAncestry.Find(Environment.ProcessId, _ => true));
         Assert.Null(ProcessAncestry.Find(Environment.ProcessId, _ => false));
     }
+}
+
+/// <summary>Tests that start <c>ping</c> or <c>sleep</c> run one at a time (see <see cref="HelperTests"/>).</summary>
+[CollectionDefinition(Name)]
+public sealed class ChildProcessTests
+{
+    public const string Name = "Tests that start ping or sleep";
 }

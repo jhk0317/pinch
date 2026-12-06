@@ -13,8 +13,6 @@ final class BubbleView: NSView {
 
     static let padding = NSEdgeInsets(top: 7, left: 11, bottom: 7, right: 11)
     static let rowSpacing: CGFloat = 3
-    static let doneColor = NSColor(srgbRed: 0x16 / 255, green: 0xA3 / 255, blue: 0x4A / 255, alpha: 1)
-    static let waitColor = NSColor(srgbRed: 0xD9 / 255, green: 0x77 / 255, blue: 0x06 / 255, alpha: 1)
 
     var onSelect: ((String) -> Void)?
     /// The usage notice row was clicked (spec §5.11).
@@ -58,17 +56,16 @@ final class BubbleView: NSView {
         setFrameSize(NSSize(width: width + Self.padding.left + Self.padding.right, height: height))
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel(rows.map(\.text.string).joined(separator: ", "))
+        // The dot is an attachment (U+FFFC); VoiceOver reads only the words.
+        setAccessibilityLabel(rows.map { $0.text.string.replacingOccurrences(of: "\u{FFFC}", with: "")
+            .trimmingCharacters(in: .whitespaces) }.joined(separator: ", "))
         needsDisplay = true
     }
 
-    static let noticeColor = NSColor(srgbRed: 0xE5 / 255, green: 0x48 / 255, blue: 0x4D / 255, alpha: 1)
-
-    /// "!" in red for a warning, "✓" in green when a limit has reset.
+    /// A red dot for a warning, a green one when a limit has reset (spec §5.3).
     static func noticeText(_ notice: String, good: Bool) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: good ? "✓ " : "! ", attributes: [
-            .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: good ? doneColor : noticeColor,
-        ])
+        let text = NSMutableAttributedString(attributedString: StatusDotImage.prefix(
+            StatusDot(notice: good), font: NSFont.boldSystemFont(ofSize: 12)))
         text.append(NSAttributedString(string: notice, attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor(white: 0.11, alpha: 1),
         ]))
@@ -80,9 +77,8 @@ final class BubbleView: NSView {
         let plain: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor(white: 0.11, alpha: 1)]
         // A format per language ("%@ 끝났어요!", "%@ is done!") keeps each language's word order.
         let parts = BubbleText.parts(format: L10n.t(done ? "bubble.done" : "bubble.waiting"))
-        let text = NSMutableAttributedString(string: done ? "✓ " : "? ", attributes: [
-            .font: NSFont.boldSystemFont(ofSize: 12), .foregroundColor: done ? doneColor : waitColor,
-        ])
+        let text = NSMutableAttributedString(attributedString: StatusDotImage.prefix(
+            StatusDot(line.kind), font: NSFont.boldSystemFont(ofSize: 12)))
         text.append(NSAttributedString(string: parts.prefix, attributes: plain))
         text.append(NSAttributedString(string: name, attributes: [
             .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold), .foregroundColor: NSColor(white: 0.11, alpha: 1),

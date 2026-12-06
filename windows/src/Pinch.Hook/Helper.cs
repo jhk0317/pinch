@@ -25,10 +25,17 @@ public static class Helper
         return 0;
     }
 
-    /// <summary><c>NOTIFIER_ROOT</c>, else the data folder two levels above the helper (<c>&lt;root&gt;\bin\notifier-hook.exe</c>).</summary>
+    /// <summary>
+    /// A helper installed in a data folder (<c>&lt;root&gt;\bin\notifier-hook.exe</c>) always writes there:
+    /// <c>NOTIFIER_ROOT</c> can leak into a long-lived terminal and must not send a real session's events
+    /// elsewhere. The override only steers a helper run from outside a data folder (a build folder in tests).
+    /// Mirrors the Mac <c>AppPaths.forHelper</c>.
+    /// </summary>
     static AppPaths? Paths(IReadOnlyDictionary<string, string> environment, string? executablePath)
     {
-        if (environment.TryGetValue(AppPaths.RootOverrideKey, out var root) && !string.IsNullOrEmpty(root)) return new AppPaths(root);
+        var installed = executablePath is not null && string.Equals(
+            Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(executablePath))), "bin", StringComparison.OrdinalIgnoreCase);
+        if (!installed && environment.TryGetValue(AppPaths.RootOverrideKey, out var root) && !string.IsNullOrEmpty(root)) return new AppPaths(root);
         return executablePath is null ? null : AppPaths.FromHelper(executablePath);
     }
 

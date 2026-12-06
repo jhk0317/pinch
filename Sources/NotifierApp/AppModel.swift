@@ -103,6 +103,7 @@ final class AppModel {
         if let skin = try? Skin.load(from: skinURL) {
             let statusItem = StatusItemController(skin: skin)
             statusItem.populateMenu = { [weak self] in self?.menu.populate($0) }
+            statusItem.menuClosed = { [weak self] in self?.menu.stopAnimating() }
             self.statusItem = statusItem
             let overlay = OverlayController(model: self, skin: skin, soundsDirectory: resources.appendingPathComponent("Sounds"))
             overlay.onSelect = { [weak self] id in self?.activate(sessionID: id) }
@@ -143,6 +144,10 @@ final class AppModel {
         sharing = ScreenShareDetector.isActive
         let afterUpdate = Updater.takeRelaunchMark()
         drain(quiet: !afterUpdate)
+        // Background waits that went quiet while the app was off become done like the drained events:
+        // with the badge only, unless this is the relaunch after an update.
+        present(attention.handle(store.settleBackgroundWaits(now: Date(), isAlive: Self.isAlive), prefs: preferences, now: Date(),
+                                 quiet: !afterUpdate, sharing: sharing, isLookingAt: lookingAt))
         if afterUpdate { present(attention.resume(prefs: preferences, now: Date(), sharing: sharing)) }
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
@@ -191,6 +196,8 @@ final class AppModel {
             commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive) + dropContinued(), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         }
         commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+        // A background wait quiet for 2 minutes is a finished turn (a dev server never wakes Claude up).
+        commands += attention.handle(store.settleBackgroundWaits(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += attention.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         commands += settleAcknowledged(now: now)
         commands += pollUsage(now: now)

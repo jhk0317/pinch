@@ -9,6 +9,11 @@ public class PreferencesTests
     static AppPreferences RoundTrip(AppPreferences p) => Decode(p.ToJson());
     static readonly DateTimeOffset Now = UnixTime.FromSeconds(100);
 
+    /// <summary>The default sound leads the list (Mac 2026-12-07, user request).</summary>
+    [Fact]
+    public void SoundListStartsWithTheDefault() =>
+        Assert.Equal(["babble", "thock", "marble", "clicky", "typewriter", "chip", "kalimba", "drop", "knock", "pen"], SoundCatalog.All);
+
     [Fact]
     public void EmptyJsonDecodesToDefaults()
     {

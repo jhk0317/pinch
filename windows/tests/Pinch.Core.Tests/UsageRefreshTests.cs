@@ -3,6 +3,9 @@ using System.Diagnostics;
 namespace Pinch.Core.Tests;
 
 /// <summary>Running <c>claude -p /usage</c> (the rules themselves are pinned by usage.json's refresh vectors).</summary>
+/// <summary>Shares a collection with the other tests that start <c>ping</c>/<c>sleep</c>: xUnit runs collections in
+/// parallel, and <see cref="HelperTests.PreviousCommandIsKilledWithItsChildren"/> counts every new process with that name.</summary>
+[Collection(ChildProcessTests.Name)]
 public sealed class UsageRefreshRunnerTests : IDisposable
 {
     readonly string dir = Directory.CreateTempSubdirectory("pinch-usage-").FullName;

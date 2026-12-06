@@ -4,6 +4,10 @@
     {
       "expected" : {
         "background_task_count" : 2,
+        "background_task_ids" : [
+          "bmam5cp17",
+          "x2"
+        ],
         "cwd" : "/Users/j/Desktop/eeg-pipeline",
         "event" : "Stop",
         "origin" : {
@@ -73,6 +77,10 @@
     {
       "expected" : {
         "background_task_count" : 2,
+        "background_task_ids" : [
+          "bmam5cp17",
+          "x2"
+        ],
         "cwd" : "/Users/j/Desktop/eeg-pipeline",
         "event" : "Stop",
         "origin" : {
@@ -142,6 +150,10 @@
     {
       "expected" : {
         "background_task_count" : 2,
+        "background_task_ids" : [
+          "bmam5cp17",
+          "x2"
+        ],
         "cwd" : "/Users/j/Desktop/eeg-pipeline",
         "event" : "Stop",
         "origin" : {
@@ -947,6 +959,10 @@
     {
       "expected" : {
         "background_task_count" : 2,
+        "background_task_ids" : [
+          "bmam5cp17",
+          "x2"
+        ],
         "cwd" : "/Users/j/Desktop/eeg-pipeline/.claude",
         "event" : "Stop",
         "origin" : {
@@ -1014,6 +1030,136 @@
         "tty" : "/dev/ttys003"
       },
       "name" : "make: CLAUDE_PROJECT_DIR (where the session started) rides along; cwd follows Claude's cd"
+    },
+    {
+      "expected" : {
+        "background_task_count" : 2,
+        "background_task_ids" : [
+          "bash_1",
+          "agent_2"
+        ],
+        "cwd" : "/Users/j/Desktop/eeg-pipeline",
+        "event" : "Stop",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "session_cron_count" : 0,
+        "session_id" : "09c7f111-aaaa",
+        "stop_hook_active" : false,
+        "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "background_tasks" : [
+            {
+              "command" : "npm run dev",
+              "description" : "dev server",
+              "id" : "bash_1",
+              "status" : "running",
+              "type" : "shell"
+            },
+            {
+              "id" : "agent_2",
+              "status" : "running",
+              "type" : "agent"
+            }
+          ],
+          "cwd" : "/Users/j/Desktop/eeg-pipeline",
+          "effort" : "high",
+          "hook_event_name" : "Stop",
+          "last_assistant_message" : "done",
+          "permission_mode" : "default",
+          "prompt_id" : "p1",
+          "session_crons" : [
+
+          ],
+          "session_id" : "09c7f111-aaaa",
+          "stop_hook_active" : false,
+          "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: Stop keeps the ids of the running background tasks"
+    },
+    {
+      "expected" : {
+        "background_task_count" : 1,
+        "cwd" : "/Users/j/Desktop/eeg-pipeline",
+        "event" : "Stop",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "session_cron_count" : 0,
+        "session_id" : "09c7f111-aaaa",
+        "stop_hook_active" : false,
+        "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "background_tasks" : [
+            {
+              "status" : "running",
+              "type" : "shell"
+            }
+          ],
+          "cwd" : "/Users/j/Desktop/eeg-pipeline",
+          "effort" : "high",
+          "hook_event_name" : "Stop",
+          "last_assistant_message" : "done",
+          "permission_mode" : "default",
+          "prompt_id" : "p1",
+          "session_crons" : [
+
+          ],
+          "session_id" : "09c7f111-aaaa",
+          "stop_hook_active" : false,
+          "transcript_path" : "/Users/j/.claude/projects/p/09c7f111.jsonl"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: a background task without an id leaves the ids out"
     }
   ]
 }
