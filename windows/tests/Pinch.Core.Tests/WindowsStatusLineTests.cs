@@ -17,12 +17,42 @@ public class WindowsStatusLineTests
     {
         Assert.Equal(Tilde + " statusline", Form.Build(Home, null));
         Assert.Equal(Tilde, Form.Marker(Home));
-        Assert.Equal("\"D:/Pinch/bin/notifier-hook.exe\" statusline", Form.Build(@"D:\Pinch\bin\notifier-hook.exe", null));
-        Assert.Equal("\"D:/Pinch/bin/notifier-hook.exe\"", Form.Marker(@"D:\Pinch\bin\notifier-hook.exe"));
+        Assert.Equal("D:/Pinch/bin/notifier-hook.exe statusline", Form.Build(@"D:\Pinch\bin\notifier-hook.exe", null));
+        Assert.Equal("D:/Pinch/bin/notifier-hook.exe", Form.Marker(@"D:\Pinch\bin\notifier-hook.exe"));
         Assert.StartsWith(Tilde + " statusline ", Form.Build(Home, "x"));
         Assert.True(Form.IsOurs(Form.Build(Home, null), Form.Marker(Home)));
         Assert.True(Form.IsPinch(Form.Build(@"D:\Pinch\bin\notifier-hook.exe", null)));
         Assert.False(Form.IsPinch("bash ~/.claude/statusline.sh"));
+    }
+
+    [Fact]
+    public void QuotedOnlyForUnsafeCharacters()
+    {
+        var spaced = @"D:\My Tools\Pinch\bin\notifier-hook.exe";
+        Assert.Equal("\"D:/My Tools/Pinch/bin/notifier-hook.exe\"", Form.Marker(spaced));
+        Assert.Equal("\"D:/My Tools/Pinch/bin/notifier-hook.exe\" statusline", Form.Build(spaced, null));
+        Assert.True(Form.IsOurs(Form.Build(spaced, "x"), Form.Marker(spaced)));
+        Assert.True(Form.IsPinch(Form.Build(spaced, null)));
+        Assert.Equal("D:/한글/bin/notifier-hook.exe", Form.Marker(@"D:\한글\bin\notifier-hook.exe"));
+        Assert.StartsWith("\"", Form.Marker(@"D:\a&b\notifier-hook.exe"));
+    }
+
+    [Fact]
+    public void TildeFallsBackWhenUnsafe()
+    {
+        var helper = @"C:\Users\홍 길동\My Apps\Pinch\notifier-hook.exe";
+        Assert.Equal("\"C:/Users/홍 길동/My Apps/Pinch/notifier-hook.exe\"", Form.Marker(helper));
+        var plain = new WindowsStatusLineCommand(@"C:\Users\me");
+        Assert.Equal("~/Pinch/notifier-hook.exe", plain.Marker(@"C:\Users\me\Pinch\notifier-hook.exe"));
+    }
+
+    [Fact]
+    public void IsOursNeedsAWordBoundary()
+    {
+        var marker = Form.Marker(Home);
+        Assert.True(Form.IsOurs(marker + " statusline", marker));
+        Assert.True(Form.IsOurs(marker + " statusline abc", marker));
+        Assert.False(Form.IsOurs(marker + " statuslineX", marker));
     }
 
     [Fact]

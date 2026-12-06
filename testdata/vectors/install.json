@@ -735,14 +735,24 @@
       "name" : "windows installStatusLine: ~ form inside the user profile"
     },
     {
-      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"\\\"D:/Pinch/bin/notifier-hook.exe\\\" statusline\"\n  }\n}\n",
+      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"D:/Pinch/bin/notifier-hook.exe statusline\"\n  }\n}\n",
       "input" : {
         "fn" : "installStatusLine",
         "helper" : "D:/Pinch/bin/notifier-hook.exe",
         "platform" : "windows",
         "settings" : null
       },
-      "name" : "windows installStatusLine: quoted form outside the user profile"
+      "name" : "windows installStatusLine: unquoted absolute form outside the user profile"
+    },
+    {
+      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"\\\"D:/My Tools/Pinch/bin/notifier-hook.exe\\\" statusline\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "D:/My Tools/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : null
+      },
+      "name" : "windows installStatusLine: quoted form only for unsafe characters"
     },
     {
       "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/AppData/Local/Pinch/bin/notifier-hook.exe statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo=\",\n    \"padding\": 2\n  }\n}\n",
