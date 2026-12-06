@@ -521,6 +521,7 @@ public sealed class AppModel : IDisposable
         if (installed != UsageInstalled) Log.Write("usage installed: " + installed);
         UsageInstalled = installed;
         UpdateStatusLineConfig();   // e.g. labels in a new language
+        UpdateUsageMenu();          // a menu built right after this check shows what it found
     }
 
     // MARK: what the widget and the menu show

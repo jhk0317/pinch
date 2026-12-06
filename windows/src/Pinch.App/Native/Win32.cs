@@ -131,7 +131,7 @@ public static partial class Win32
     [LibraryImport("user32.dll")]
     public static partial IntPtr GetForegroundWindow();
 
-    public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
+    public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04, VK_ESCAPE = 0x1B;
 
     [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int key);
@@ -145,6 +145,28 @@ public static partial class Win32
         GetWindowThreadProcessId(window, out var process);
         return process;
     }
+
+    /// <summary>A window belongs to this process (one of Pinch's windows, the taskbar widget included).</summary>
+    public static bool IsOurs(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(window, out var process);
+        return process == (uint)Environment.ProcessId;
+    }
+
+    /// <summary>The window is part of a taskbar (its top-level window is <c>Shell_TrayWnd</c> or <c>Shell_SecondaryTrayWnd</c>).</summary>
+    public static unsafe bool IsTaskbar(IntPtr window)
+    {
+        if (window == IntPtr.Zero) return false;
+        var root = GetAncestor(window, GA_ROOT);
+        var name = stackalloc char[64];
+        var length = GetClassName(root == IntPtr.Zero ? window : root, name, 64);
+        var cls = new ReadOnlySpan<char>(name, Math.Max(0, length));
+        return cls.SequenceEqual("Shell_TrayWnd") || cls.SequenceEqual("Shell_SecondaryTrayWnd");
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    private static unsafe partial int GetClassName(IntPtr window, char* name, int max);
 
     [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]

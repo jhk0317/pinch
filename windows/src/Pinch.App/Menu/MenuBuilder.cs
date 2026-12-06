@@ -3,8 +3,14 @@ using Pinch.Core;
 
 namespace Pinch.App.Menu;
 
-/// <summary>One line of the menu: an action, a greyed note, a submenu, or a separator.</summary>
-public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList<MenuEntry>? Children = null, bool Checked = false)
+/// <summary>
+/// One line of the menu: an action, a greyed note, a submenu, a separator, or a view of its own (<see cref="Custom"/>,
+/// the usage section). <see cref="Shortcut"/> is the grey text on the right (a session's state, time and terminal);
+/// <see cref="Marker"/> and <see cref="Dot"/> are the drawn marks at the left (Mac SessionMarkerImage).
+/// </summary>
+public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList<MenuEntry>? Children = null, bool Checked = false,
+                               UIElement? Custom = null, string? Shortcut = null, SessionMarker? Marker = null, StatusDot? Dot = null,
+                               string? ToolTip = null)
 {
     public static readonly MenuEntry Separator = new("-");
     public bool IsSeparator => ReferenceEquals(this, Separator);
@@ -12,10 +18,11 @@ public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList
 }
 
 /// <summary>
-/// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5): the hooks' health, "go to the
-/// newest" and "dismiss all" while alerts wait, the sessions (those needing a look first, with state, time and
-/// terminal on the right), snooze, the taskbar style, quit. Settings, updates and uninstall come with their plans;
-/// the usage section with Plan 4. Shown as a native Windows menu (<see cref="MenuHost"/>).
+/// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5, §5.11): the usage section (or the
+/// offer to turn it on) with the claude.ai link, the hooks' health, "go to the newest" and "dismiss all" while alerts
+/// wait, the sessions (those needing a look first, a drawn marker at the left, state, time and terminal on the right),
+/// snooze, the taskbar style, quit. Settings, updates and uninstall come with their plans. Shown in Pinch's own
+/// window (<see cref="MenuWindow"/>).
 /// </summary>
 public static class MenuBuilder
 {
@@ -23,7 +30,14 @@ public static class MenuBuilder
     {
         var s = model.Strings;
         model.CheckHealth();
-        var menu = new List<MenuEntry> { HealthItem(model, now) };
+        var menu = new List<MenuEntry>();
+        var usage = UsageItems(model);
+        if (usage.Count > 0)
+        {
+            menu.AddRange(usage);
+            menu.Add(MenuEntry.Separator);
+        }
+        menu.Add(HealthItem(model, now));
         if (model.Attention.BadgeCount > 0) menu.Add(new(s.T("menu.jumpNewest"), model.JumpToNewest));
         if (model.Attention.BadgeCount > 1) menu.Add(new(s.T("menu.dismissAll"), model.AcknowledgeAll));
         menu.Add(MenuEntry.Separator);
@@ -32,7 +46,7 @@ public static class MenuBuilder
         foreach (var session in sessions)
         {
             var id = session.Id;
-            menu.Add(new(SessionRow(session, model.DisplayName(id), s, now), () => model.Acknowledge(id)));
+            menu.Add(SessionRow(session, model.DisplayName(id), s, now) with { Action = () => model.Acknowledge(id) });
         }
         menu.Add(MenuEntry.Separator);
         menu.Add(SnoozeItem(model, now));
@@ -43,25 +57,15 @@ public static class MenuBuilder
 
     // MARK: rows
 
-    /// <summary>"✓  name" on the left; "Done · 1m · Windows Terminal" right-aligned (a tab in a native menu item).</summary>
-    public static string SessionRow(Session session, string name, Strings s, DateTimeOffset now)
+    /// <summary>The drawn marker and the name on the left; "Done · 1m · Windows Terminal" on the right.</summary>
+    public static MenuEntry SessionRow(Session session, string name, Strings s, DateTimeOffset now)
     {
         var meta = new List<string> { s.T("state." + Camel(session.State)) };
         if (session.State != SessionState.Idle) meta.Add(Elapsed(session.StateSince, now, s));
         meta.Add(AppLabel.For(session.Origin));
         var shown = name.Length > 48 ? name[..47] + "…" : name;
-        return $"{Symbol(session.State)}  {shown}\t{string.Join(" · ", meta)}";
+        return new(shown, Shortcut: string.Join(" · ", meta), Marker: SessionMarkers.For(session.State));
     }
-
-    public static string Symbol(SessionState state) => state switch
-    {
-        SessionState.Done => "✓",
-        SessionState.Waiting => "?",
-        SessionState.Working => "⌨",
-        SessionState.BackgroundWait => "⏳",
-        SessionState.Looping => "↻",
-        _ => "·",
-    };
 
     public static string Elapsed(DateTimeOffset since, DateTimeOffset now, Strings s)
     {
@@ -77,6 +81,35 @@ public static class MenuBuilder
         return char.ToLowerInvariant(name[0]) + name[1..];
     }
 
+    // MARK: usage (spec §5.11)
+
+    /// <summary>
+    /// The bars and "Usage details on claude.ai…"; before the first reading a note, the problem, and "Refresh Usage";
+    /// while off, the offer to turn it on (until "Not Now"). Reads <see cref="AppModel.UsageInstalled"/> after the
+    /// health check, so a menu opened right after Pinch's status line came or went is not stale.
+    /// </summary>
+    static List<MenuEntry> UsageItems(AppModel model)
+    {
+        var s = model.Strings;
+        if (!model.UsageInstalled)
+            return model.Prefs.UsageOfferDismissed ? [] : [new(s.T("menu.usageTurnOn"), model.OfferUsage)];
+        var details = new MenuEntry(s.T("menu.usageDetails"), model.OpenUsagePage);
+        if (model.Usage is not null) return [new("", Custom: new UsageSection(model.UsageMenu, model)), details];
+        var items = new List<MenuEntry> { new(s.T("menu.usageWaiting")) };
+        if (model.UsageMenu.Refreshing) items.Add(new(s.T("usage.refreshing")));
+        else
+        {
+            if (model.UsageMenu.Problem is { } problem)
+            {
+                var key = UsageSection.ProblemKey(problem);
+                items.Add(new(s.T("menu." + key), ToolTip: s.T(key + ".help")));
+            }
+            items.Add(new(s.T("menu.usageRefresh"), model.RefreshUsage));
+        }
+        items.Add(details);
+        return items;
+    }
+
     // MARK: health
 
     static MenuEntry HealthItem(AppModel model, DateTimeOffset now)
@@ -89,7 +122,7 @@ public static class MenuBuilder
             HookHealth.Unreadable => "health.unreadable",
             _ => null,
         };
-        if (key is not null) return new("⚠️ " + s.T(key));
+        if (key is not null) return new(s.T(key), Dot: StatusDot.Warning);
         return new(model.LastEventAt is { } at ? s.F("health.lastEvent", Elapsed(at, now, s)) : s.T("health.noEventYet"));
     }
 

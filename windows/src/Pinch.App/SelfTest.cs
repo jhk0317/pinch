@@ -78,6 +78,16 @@ public static partial class SelfTest
                 return installed && !setup.IsInstalled && File.ReadAllText(settings).Contains("echo mine", StringComparison.Ordinal)
                     && !File.Exists(paths.StatusLineConfig) && !File.Exists(paths.UsageFile);
             });
+            Check("menu builds", () =>
+            {
+                var now = DateTimeOffset.Now;
+                var reading = new UsageReading(new UsageWindow(42, now.AddHours(3)), new UsageWindow(11, now.AddDays(3)), now);
+                var usage = new Menu.UsageSection(new UsageMenuState { Installed = true, Reading = reading }, model, new Menu.MenuTheme(true));
+                var entries = Menu.MenuBuilder.Build(model, now).Append(new Menu.MenuEntry("", Custom: usage)).ToList();
+                var window = new Menu.MenuWindow(entries, new RectD(0, 0, 0, 0), new Menu.MenuTheme(false));
+                window.Close();
+                return entries.Count > 3;
+            });
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {
