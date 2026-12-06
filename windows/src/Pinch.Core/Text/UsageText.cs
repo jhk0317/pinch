@@ -23,6 +23,16 @@ public static class UsageText
     public static string Reset(UsageWindowKind kind, DateTimeOffset at, DateTimeOffset now, Strings strings, CultureInfo culture) =>
         kind == UsageWindowKind.Session ? strings.F("usage.resetsIn", Duration(at - now, strings)) : Day(at, culture);
 
+    /// <summary>"just now" under a minute, else the largest whole unit: "3 min ago", "2 hr ago", "3 days ago".</summary>
+    public static string Ago(DateTimeOffset observed, DateTimeOffset now, Strings strings)
+    {
+        var span = now - observed;
+        if (span.TotalMinutes < 1) return strings.T("elapsed.now");
+        if (span.TotalHours < 1) return strings.F("ago.minutes", (long)span.TotalMinutes);
+        if (span.TotalDays < 1) return strings.F("ago.hours", (long)span.TotalHours);
+        return strings.F("ago.days", (long)span.TotalDays);
+    }
+
     public static string Notice(UsageNotice notice, DateTimeOffset now, Strings strings, CultureInfo culture)
     {
         var session = notice.Kind == UsageWindowKind.Session;

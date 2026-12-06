@@ -252,3 +252,6 @@
 "menu.style" = "작업표시줄";
 "menu.style.detailed" = "자세히";
 "menu.style.compact" = "간단히";
+"ago.minutes" = "%d분 전";
+"ago.hours" = "%d시간 전";
+"ago.days" = "%d일 전";

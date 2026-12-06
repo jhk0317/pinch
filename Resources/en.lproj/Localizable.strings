@@ -252,3 +252,6 @@
 "menu.style" = "Taskbar";
 "menu.style.detailed" = "Detailed";
 "menu.style.compact" = "Compact";
+"ago.minutes" = "%d min ago";
+"ago.hours" = "%d hr ago";
+"ago.days" = "%d days ago";
