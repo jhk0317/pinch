@@ -5,6 +5,8 @@ name: Release
 # publishes GitHub release vVERSION with the DMG, its SHA-256 and appcast.xml, the feed installed
 # copies check for updates. A version that already has a release is skipped, so other merges cost
 # one quick check. Retry by hand from the Actions tab. Setup: docs/RELEASING.md.
+# With WINDOWS_RELEASE=true in Config/app.env, the windows job first builds Pinch-VERSION-setup.exe (Authenticode-signed
+# when its certificate secrets exist), and the release adds it to the same feed and attaches it with its SHA-256.
 on:
   push:
     branches: [master]
@@ -25,6 +27,7 @@ jobs:
     outputs:
       release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
+      windows: ${{ steps.version.outputs.windows }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -38,6 +41,11 @@ jobs:
             echo "::error::VERSION in Config/app.env must look like 1.2.3, got '$VERSION'"; exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          WINDOWS_RELEASE="${WINDOWS_RELEASE:-false}"
+          if [ "$WINDOWS_RELEASE" != true ] && [ "$WINDOWS_RELEASE" != false ]; then
+            echo "::error::WINDOWS_RELEASE in Config/app.env must be true or false, got '$WINDOWS_RELEASE'"; exit 1
+          fi
+          echo "windows=$WINDOWS_RELEASE" >> "$GITHUB_OUTPUT"
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::notice::v$VERSION is already released; bump VERSION in Config/app.env to release again."
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -45,9 +53,138 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
-  release:
+  # Pinch for Windows (docs/RELEASING.md, "Windows"), only while WINDOWS_RELEASE=true. The update signature and the feed
+  # are made in the release job, the one place the Sparkle key is used; this job never sees it.
+  windows:
     needs: check
-    if: needs.check.outputs.release == 'true'
+    if: needs.check.outputs.release == 'true' && needs.check.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      signed: ${{ steps.cert.outputs.sign }}
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: windows/global.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Render the sounds as WAV
+        working-directory: tools/sounds
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+          node render.mjs --wav ../../build/win/Sounds
+
+      - name: Test
+        run: dotnet test windows/Pinch.sln -c Release
+
+      - name: Publish Pinch.exe and notifier-hook.exe
+        run: ./windows/tools/build-installer.ps1 -Version $env:VERSION -PublishOnly
+
+      # Optional: without these secrets the installer ships unsigned (SmartScreen warns on first run). The certificate
+      # goes straight from the secret into the runner's user certificate store, never to a file.
+      - name: Authenticode certificate (optional)
+        id: cert
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERT_PFX_BASE64 -or -not $env:WINDOWS_CERT_PASSWORD) {
+            Write-Host '::notice::No WINDOWS_CERT_PFX_BASE64 and WINDOWS_CERT_PASSWORD: the Windows installer is not Authenticode-signed (docs/RELEASING.md).'
+            'sign=false' >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $flags = [Security.Cryptography.X509Certificates.X509KeyStorageFlags]'UserKeySet, PersistKeySet'
+          $certs = [Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
+          $certs.Import([Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64), $env:WINDOWS_CERT_PASSWORD, $flags)
+          $signer = $certs | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+          if (-not $signer) { Write-Host '::error::WINDOWS_CERT_PFX_BASE64 has no certificate with a private key'; exit 1 }
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
+          $store.Open('ReadWrite')
+          $store.Add($signer)
+          $store.Close()
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { Write-Host '::error::signtool.exe (Windows SDK) is not on this runner'; exit 1 }
+          "SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
+          "CERT_THUMBPRINT=$($signer.Thumbprint)" >> $env:GITHUB_ENV
+          'sign=true' >> $env:GITHUB_OUTPUT
+
+      - name: Authenticode-sign Pinch.exe and notifier-hook.exe
+        if: steps.cert.outputs.sign == 'true'
+        run: |
+          & $env:SIGNTOOL sign /sha1 $env:CERT_THUMBPRINT /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d Pinch build/win/publish/Pinch.exe build/win/publish/notifier-hook.exe
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Build the installer (Inno Setup 6)
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          ./windows/tools/build-installer.ps1 -Version $env:VERSION -SkipPublish
+
+      # The SHA-256 is written again: signing changes the file.
+      - name: Authenticode-sign the installer
+        if: steps.cert.outputs.sign == 'true'
+        run: |
+          $name = "Pinch-$env:VERSION-setup.exe"
+          $setup = "build/win/installer/$name"
+          & $env:SIGNTOOL sign /sha1 $env:CERT_THUMBPRINT /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d Pinch $setup
+          if ($LASTEXITCODE) { exit 1 }
+          & $env:SIGNTOOL verify /pa $setup build/win/publish/Pinch.exe build/win/publish/notifier-hook.exe
+          if ($LASTEXITCODE) { exit 1 }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$setup.sha256", "$hash  $name`n")
+
+      # Pinch for Windows installs an update only if the installer's own ProductVersion is the feed's version.
+      - name: The installer is this version
+        run: |
+          $setup = Get-Item "build/win/installer/Pinch-$env:VERSION-setup.exe"
+          if ($setup.VersionInfo.ProductVersion -ne $env:VERSION) {
+            Write-Host "::error::$($setup.Name) says it is version '$($setup.VersionInfo.ProductVersion)', not $env:VERSION"; exit 1
+          }
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ((Get-Content "$($setup.FullName).sha256" -Raw) -ne "$hash  $($setup.Name)`n") { Write-Host '::error::the .sha256 is not the file''s'; exit 1 }
+
+      - name: Installer silently installs, self-tests, upgrades a running copy and uninstalls (temp folders only)
+        run: ./windows/tools/check-installer.ps1 -Setup "build/win/installer/Pinch-$env:VERSION-setup.exe"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: |
+            build/win/installer/Pinch-${{ needs.check.outputs.version }}-setup.exe
+            build/win/installer/Pinch-${{ needs.check.outputs.version }}-setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove the certificate
+        if: always() && steps.cert.outputs.sign == 'true'
+        run: |
+          $store = [Security.Cryptography.X509Certificates.X509Store]::new('My', 'CurrentUser')
+          $store.Open('ReadWrite')
+          $store.Certificates | Where-Object { $_.Thumbprint -eq $env:CERT_THUMBPRINT } | ForEach-Object { $store.Remove($_) }
+          $store.Close()
+
+  # Runs after the windows job, or without it while WINDOWS_RELEASE is false (it is skipped then, as it was before
+  # Windows releases existed). A failed or cancelled windows job stops the release.
+  release:
+    needs: [check, windows]
+    if: >-
+      !cancelled() && needs.check.result == 'success' && needs.check.outputs.release == 'true'
+      && (needs.windows.result == 'success'
+          || (needs.windows.result == 'skipped' && needs.check.outputs.windows != 'true'))
     runs-on: macos-15
     timeout-minutes: 90
     permissions:
@@ -55,6 +192,8 @@ jobs:
     env:
       VERSION_OVERRIDE: ${{ needs.check.outputs.version }}
       TAG: v${{ needs.check.outputs.version }}
+      WINDOWS: ${{ needs.check.outputs.windows }}
+      WINDOWS_SIGNED: ${{ needs.windows.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -132,7 +271,21 @@ jobs:
           scripts/notarize.sh "build/$APP_NAME-$VERSION_OVERRIDE.dmg"
           cd build && shasum -a 256 "$APP_NAME-$VERSION_OVERRIDE.dmg" > "$APP_NAME-$VERSION_OVERRIDE.dmg.sha256"
 
-      # Signs the stapled DMG (any change after this would break the signature) and writes the feed.
+      - name: Windows installer (from the windows job)
+        if: env.WINDOWS == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: build/win
+
+      - name: Check the Windows installer
+        if: env.WINDOWS == 'true'
+        run: |
+          (cd build/win && shasum -a 256 -c "$APP_NAME-$VERSION_OVERRIDE-setup.exe.sha256")
+          echo "WINDOWS_INSTALLER=build/win/$APP_NAME-$VERSION_OVERRIDE-setup.exe" >> "$GITHUB_ENV"
+
+      # Signs the stapled DMG (any change after this would break the signature) and writes the feed. With
+      # WINDOWS_INSTALLER set, also signs the installer, adds its item after the DMG's and signs the feed again.
       - name: Sign the update and write the feed
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -147,7 +300,19 @@ jobs:
           Signed with a Developer ID and notarized by Apple. Requires macOS 14 or later.
           From 0.2.0 on, $APP_NAME updates itself (Settings → About).
           EOF
-          gh release create "$TAG" "build/$APP_NAME-$VERSION_OVERRIDE.dmg" "build/$APP_NAME-$VERSION_OVERRIDE.dmg.sha256" build/appcast.xml \
+          FILES=("build/$APP_NAME-$VERSION_OVERRIDE.dmg" "build/$APP_NAME-$VERSION_OVERRIDE.dmg.sha256" build/appcast.xml)
+          if [ -n "${WINDOWS_INSTALLER:-}" ]; then
+            FILES+=("$WINDOWS_INSTALLER" "$WINDOWS_INSTALLER.sha256")
+            {
+              echo
+              echo "**Windows:** download **$APP_NAME-$VERSION_OVERRIDE-setup.exe** and run it; it installs for your user"
+              echo "without admin rights and updates itself. Requires Windows 10 or later (64-bit)."
+              if [ "$WINDOWS_SIGNED" != true ]; then
+                echo "The installer isn't code-signed yet: if SmartScreen stops it, choose **More info → Run anyway**."
+              fi
+            } >> "$RUNNER_TEMP/notes.md"
+          fi
+          gh release create "$TAG" "${FILES[@]}" \
             --title "$APP_NAME $VERSION_OVERRIDE" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes \
             --target "$GITHUB_SHA" --latest
 

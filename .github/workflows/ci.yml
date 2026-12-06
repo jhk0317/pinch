@@ -41,6 +41,21 @@ jobs:
           path: build/*.dmg
           retention-days: 14
 
+  # The release's Windows feed item (scripts/appcast-add-windows.py, run by scripts/appcast.sh) on the real 0.4.4 feed,
+  # without keys: the macOS item stays first and byte for byte, and testdata/appcast/with-windows.xml (which the
+  # Windows tests read as Pinch for Windows) is still what the script writes.
+  appcast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Windows item in the feed
+        run: python3 scripts/appcast-add-windows-test.py -v
+
+      - name: appcast.sh parses
+        run: bash -n scripts/appcast.sh
+
   # Pinch for Windows (docs/superpowers/specs/2026-12-04-windows-port-design.md): the C# rules and
   # tests, notifier-hook.exe built with NativeAOT, the probe script parsed by both PowerShells, and the installer
   # built, installed, upgraded and uninstalled in temp folders (windows/tools/check-installer.ps1).

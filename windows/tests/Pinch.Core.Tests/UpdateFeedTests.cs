@@ -202,4 +202,31 @@ public class UpdateFeedTests
         Assert.False(gate.ShouldInstallQuietly(QuietInstall.LongAwayThreshold, true, false, true, day));
         Assert.Equal("0.5.1", gate.ReadyVersion);
     }
+
+    /// <summary>
+    /// The feed the release writes (Task 3): <c>testdata/appcast/with-windows.xml</c> is scripts/appcast-add-windows.py's
+    /// output on the real 0.4.4 feed (CI checks it still is). Windows takes the added item; the Mac's DMG stays first.
+    /// </summary>
+    [Fact]
+    public void ReadsTheFeedTheReleaseWrites()
+    {
+        string? dir = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && dir is null; d = d.Parent)
+        {
+            var candidate = Path.Combine(d.FullName, "testdata", "appcast");
+            if (Directory.Exists(candidate)) dir = candidate;
+        }
+        Assert.NotNull(dir);
+        var feed = File.ReadAllText(Path.Combine(dir, "with-windows.xml"));
+        var item = UpdateFeed.PickWindowsItem(feed, "0.4.3");
+        Assert.NotNull(item);
+        Assert.Equal("0.4.4", item.Value.Version);
+        Assert.Equal("https://github.com/jhk0317/pinch/releases/download/v0.4.4/Pinch-0.4.4-setup.exe", item.Value.Url);
+        Assert.Equal(64, Convert.FromBase64String(item.Value.EdSignature).Length);
+        Assert.Equal(41234567, item.Value.Length);
+        Assert.Null(UpdateFeed.PickWindowsItem(feed, "0.4.4"));
+        Assert.True(feed.IndexOf("Pinch-0.4.4.dmg", StringComparison.Ordinal) < feed.IndexOf("sparkle:os=\"windows\"", StringComparison.Ordinal));
+        // The feed generate_appcast wrote has nothing for Windows.
+        Assert.Null(UpdateFeed.PickWindowsItem(File.ReadAllText(Path.Combine(dir, "mac-only.xml")), "0.0.1"));
+    }
 }

@@ -1,0 +1,19 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Pinch</title>
+        <item>
+            <title>0.4.4</title>
+            <pubDate>Sun, 06 Dec 2026 17:51:26 +0000</pubDate>
+            <link>https://github.com/jhk0317/pinch</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/jhk0317/pinch/releases</sparkle:fullReleaseNotesLink>
+            <sparkle:version>0.4.4</sparkle:version>
+            <sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/jhk0317/pinch/releases/download/v0.4.4/Pinch-0.4.4.dmg" length="7593897" type="application/octet-stream" sparkle:edSignature="BQWltSzNVgUAtboqHGI1sP2lc1OaVfp/5jZIWg53r0eHHwr3hBiyZBrIIMBks4735Q4XmQPqXCKNovEivfWSDg=="/>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: zr8OshcFK2RZNYepKW5Z5RuYyjV5wuC5y2hID+VjnbjBF+1FtwlKN64TBjc2Tln6nMv5aeOvO+xiVqqEiWdvBQ==
+length: 962
+-->

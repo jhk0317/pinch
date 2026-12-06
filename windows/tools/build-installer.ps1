@@ -10,13 +10,15 @@
   4. Runs Inno Setup 6's ISCC.exe on windows\installer\Pinch.iss -> <Output>\Pinch-<version>-setup.exe, then writes
      <Output>\Pinch-<version>-setup.exe.sha256 ("<hash>  <file name>", like shasum).
   -PublishOnly stops after step 3 (for a PC without Inno Setup; CI installs it with Chocolatey).
+  -SkipPublish skips steps 1-3 and packs the publish folder as it is (the release signs its exes in between).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\build-installer.ps1 [-Version <v>] [-Output build\win\installer] [-PublishOnly]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\build-installer.ps1 [-Version <v>] [-Output build\win\installer] [-PublishOnly | -SkipPublish]
 #>
 param(
   [string]$Version,
   [string]$Output,
-  [switch]$PublishOnly
+  [switch]$PublishOnly,
+  [switch]$SkipPublish
 )
 $ErrorActionPreference = 'Stop'
 
@@ -38,25 +40,29 @@ $hookDir = Join-Path $repo 'build\win\hook'
 $vsInstaller = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
 if (Test-Path $vsInstaller) { $env:Path = "$vsInstaller;$env:Path" }
 
-$sounds = Join-Path $repo 'build\win\Sounds'
-if (-not (Test-Path $sounds) -or -not (Get-ChildItem $sounds -Recurse -Filter *.wav | Select-Object -First 1)) {
-  Write-Host "Rendering the sounds into $sounds"
-  Push-Location (Join-Path $repo 'tools\sounds')
-  try {
-    if (-not (Test-Path 'node_modules')) { npm ci; if ($LASTEXITCODE) { throw 'npm ci failed' } }
-    node render.mjs --wav $sounds
-    if ($LASTEXITCODE) { throw 'the sounds did not render' }
-  } finally { Pop-Location }
+if ($PublishOnly -and $SkipPublish) { throw '-PublishOnly and -SkipPublish exclude each other' }
+
+if (-not $SkipPublish) {
+  $sounds = Join-Path $repo 'build\win\Sounds'
+  if (-not (Test-Path $sounds) -or -not (Get-ChildItem $sounds -Recurse -Filter *.wav | Select-Object -First 1)) {
+    Write-Host "Rendering the sounds into $sounds"
+    Push-Location (Join-Path $repo 'tools\sounds')
+    try {
+      if (-not (Test-Path 'node_modules')) { npm ci; if ($LASTEXITCODE) { throw 'npm ci failed' } }
+      node render.mjs --wav $sounds
+      if ($LASTEXITCODE) { throw 'the sounds did not render' }
+    } finally { Pop-Location }
+  }
+
+  dotnet publish (Join-Path $repo 'windows\src\Pinch.Hook') -c Release -r win-x64 -o $hookDir
+  if ($LASTEXITCODE) { throw 'notifier-hook.exe did not build' }
+
+  if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
+  dotnet publish (Join-Path $repo 'windows\src\Pinch.App') -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -o $publish
+  if ($LASTEXITCODE) { throw 'Pinch.exe did not publish' }
+  # The hook comes along as the app's content (Pinch.App.csproj); copied again in case that ever changes.
+  Copy-Item (Join-Path $hookDir 'notifier-hook.exe') $publish -Force
 }
-
-dotnet publish (Join-Path $repo 'windows\src\Pinch.Hook') -c Release -r win-x64 -o $hookDir
-if ($LASTEXITCODE) { throw 'notifier-hook.exe did not build' }
-
-if (Test-Path $publish) { Remove-Item $publish -Recurse -Force }
-dotnet publish (Join-Path $repo 'windows\src\Pinch.App') -c Release -r win-x64 --self-contained -p:PublishSingleFile=false -o $publish
-if ($LASTEXITCODE) { throw 'Pinch.exe did not publish' }
-# The hook comes along as the app's content (Pinch.App.csproj); copied again in case that ever changes.
-Copy-Item (Join-Path $hookDir 'notifier-hook.exe') $publish -Force
 foreach ($needed in 'Pinch.exe', 'notifier-hook.exe', 'Skins\clawd\skin.json', 'en.lproj\Localizable.strings', 'ko.lproj\Localizable.strings') {
   if (-not (Test-Path (Join-Path $publish $needed))) { throw "the publish folder has no $needed" }
 }
