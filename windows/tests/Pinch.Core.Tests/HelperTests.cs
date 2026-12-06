@@ -5,6 +5,9 @@ using Pinch.Hook;
 namespace Pinch.Core.Tests;
 
 /// <summary>notifier-hook.exe's two modes, run in-process with injected stdin, environment and paths.</summary>
+/// <summary>Shares a collection with the other tests that start <c>ping</c>/<c>sleep</c>: xUnit runs collections in
+/// parallel, and <see cref="HelperTests.PreviousCommandIsKilledWithItsChildren"/> counts every new process with that name.</summary>
+[Collection(ChildProcessTests.Name)]
 public sealed class HelperTests : IDisposable
 {
     readonly string root = Directory.CreateTempSubdirectory("pinch-helper-").FullName;
@@ -174,4 +177,11 @@ public sealed class HelperTests : IDisposable
         Assert.NotNull(ProcessAncestry.Find(Environment.ProcessId, _ => true));
         Assert.Null(ProcessAncestry.Find(Environment.ProcessId, _ => false));
     }
+}
+
+/// <summary>Tests that start <c>ping</c> or <c>sleep</c> run one at a time (see <see cref="HelperTests"/>).</summary>
+[CollectionDefinition(Name)]
+public sealed class ChildProcessTests
+{
+    public const string Name = "Tests that start ping or sleep";
 }
