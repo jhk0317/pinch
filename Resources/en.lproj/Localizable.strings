@@ -269,6 +269,7 @@
 
 /* Windows: uninstall */
 "uninstall.body.windows" = "This takes Pinch's hooks out of:\n%@\n(a backup of each file is kept next to it), turns off Open at login, deletes Pinch's data and preferences, and removes the app.\n\nYour other Claude Code settings stay as they are.";
+"uninstall.failed.wsl.windows" = "Pinch couldn't check %@ for its hooks, so it stopped before removing anything:\nThe distro didn't answer in time.\n\nOpen its terminal once so it starts, then try again.";
 "uninstall.problem.loginItem.windows" = "Turn Pinch off in Settings → Apps → Startup.";
 "uninstall.problem.preferences.windows" = "Delete the file %@.";
 "uninstall.problem.data.windows" = "Delete the folder %@.";

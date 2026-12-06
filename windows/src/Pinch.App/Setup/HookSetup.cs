@@ -193,13 +193,17 @@ public sealed class WslHookSetup(AppPaths paths, WslEnvironment environment, str
     {
         if (SettingsPath.Length == 0) return null;
         var hooksBackup = HookSetup.RemoveHooks(SettingsPath, Form.Marker);
-        string? lineBackup = null;
-        var file = new SettingsFile(SettingsPath);
-        if (file.Read() is { } current)
-        {
-            var updated = StatusLineInstaller.Uninstall(current.Text, Form.Marker, Form);
-            if (updated != current.Text) lineBackup = file.Write(updated, current, DateTimeOffset.Now);
-        }
+        var lineBackup = UninstallStatusLine();
         return hooksBackup ?? lineBackup;
+    }
+
+    /// <summary>Only this copy's status line out (the distro's own comes back). The backup, or null when nothing changed.</summary>
+    public string? UninstallStatusLine()
+    {
+        if (SettingsPath.Length == 0) return null;
+        var file = new SettingsFile(SettingsPath);
+        if (file.Read() is not { } current) return null;
+        var updated = StatusLineInstaller.Uninstall(current.Text, Form.Marker, Form);
+        return updated == current.Text ? null : file.Write(updated, current, DateTimeOffset.Now);
     }
 }

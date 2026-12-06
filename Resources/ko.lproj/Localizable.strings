@@ -269,6 +269,7 @@
 
 /* Windows: uninstall */
 "uninstall.body.windows" = "다음 파일에서 Pinch hook을 빼요:\n%@\n(파일마다 옆에 백업을 남겨요)\n\n로그인 시 열기를 끄고, Pinch 데이터와 설정을 지운 뒤, 앱을 제거해요. Claude Code의 다른 설정은 그대로예요.";
+"uninstall.failed.wsl.windows" = "%@에서 Pinch hook을 확인하지 못해서, 아무것도 지우지 않고 멈췄어요:\n배포판이 제때 응답하지 않았어요.\n\n그 배포판의 터미널을 한 번 열어 켠 뒤 다시 시도해 주세요.";
 "uninstall.problem.loginItem.windows" = "설정 → 앱 → 시작 프로그램에서 Pinch를 꺼 주세요.";
 "uninstall.problem.preferences.windows" = "%@ 파일을 지워 주세요.";
 "uninstall.problem.data.windows" = "%@ 폴더를 지워 주세요.";

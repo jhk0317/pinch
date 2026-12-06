@@ -3,6 +3,15 @@ namespace Pinch.Core;
 /// <summary>What a WSL distro's probe said (<see cref="WslStatus.ProbeScript"/>).</summary>
 public sealed record WslProbe(string? Home, bool HasClaude, bool Interop);
 
+/// <summary>One distro as uninstall sees it: answered the probe, its settings file mentions this copy's helper.</summary>
+public sealed record WslUninstallRow(string Distro, bool Answered, bool Mentioned, string SettingsFile);
+
+/// <summary>The WSL files uninstall cleans, and the distros that didn't answer (any of them stops the uninstall).</summary>
+public sealed record WslUninstallFiles(IReadOnlyList<string> Files, IReadOnlyList<string> Unanswered)
+{
+    public bool CanProceed => Unanswered.Count == 0;
+}
+
 /// <summary>
 /// The rules behind the WSL rows (Windows spec §6.3, inventory §3 and §10): which distros Pinch can install into, and
 /// how the answers of <c>wsl.exe</c> read. Running <c>wsl.exe</c> is the app's job (<c>WslEnvironments</c>).
@@ -13,12 +22,33 @@ public static class WslStatus
     public const string NoClaudeKey = "settings.environments.wsl.noClaude";
 
     /// <summary>
-    /// Run inside the distro with <c>sh -lc</c> (a login shell, so <c>~/.local/bin</c> is on PATH): the home folder,
-    /// claude's path, and whether Windows programs can run there (the WSLInterop binfmt entry; <c>-late</c> on newer WSL).
+    /// The read-only probe (run by <see cref="ProbeLauncher"/>): the home folder, claude's path, whether
+    /// <c>~/.local/bin/claude</c> or <c>~/.claude/</c> is there (claude can be on a PATH the probe's shell doesn't
+    /// see), and whether Windows programs can run there (the WSLInterop binfmt entry; <c>-late</c> on newer WSL).
     /// </summary>
     public const string ProbeScript =
         "printf 'home=%s\\n' \"$HOME\"; printf 'claude=%s\\n' \"$(command -v claude)\"; "
+        + "if [ -x \"$HOME/.local/bin/claude\" ] || [ -d \"$HOME/.claude\" ]; then echo claudeHome=yes; else echo claudeHome=; fi; "
         + "printf 'interop=%s\\n' \"$(cat /proc/sys/fs/binfmt_misc/WSLInterop /proc/sys/fs/binfmt_misc/WSLInterop-late 2>/dev/null | head -n 1)\"";
+
+    /// <summary>
+    /// Run with <c>sh -c</c>, the probe as <c>$1</c>: through <c>bash -lic</c> when bash is there (login and interactive,
+    /// so ~/.profile and ~/.bashrc set PATH, e.g. nvm's), else <c>sh -lc</c> (Ubuntu's sh is dash and reads neither).
+    /// </summary>
+    public const string ProbeLauncher =
+        "if command -v bash >/dev/null 2>&1; then exec bash -lic \"$1\" </dev/null; else exec sh -lc \"$1\"; fi";
+
+    /// <summary>
+    /// Uninstall's WSL files: every answered distro whose file mentions this copy's helper. A distro that didn't answer
+    /// can't be checked, and its hooks would point at the helper uninstall deletes: then uninstall must stop before
+    /// removing anything (<see cref="WslUninstallFiles.Unanswered"/>).
+    /// </summary>
+    public static WslUninstallFiles UninstallFiles(IEnumerable<WslUninstallRow> rows)
+    {
+        var list = rows.ToList();
+        return new WslUninstallFiles([.. list.Where(r => r.Answered && r.Mentioned).Select(r => r.SettingsFile)],
+            [.. list.Where(r => !r.Answered).Select(r => r.Distro)]);
+    }
 
     /// <summary>
     /// A distro gets Pinch's hooks only when its hooks can run the Windows helper (interop on) and Claude Code is there.
@@ -34,15 +64,16 @@ public static class WslStatus
     /// <summary>Reads the probe's <c>key=value</c> lines; the last of each wins (a login shell may print banners first).</summary>
     public static WslProbe ParseProbe(string output)
     {
-        string? home = null, claude = null, interop = null;
+        string? home = null, claude = null, claudeHome = null, interop = null;
         foreach (var raw in output.Replace("\r", "").Split('\n'))
         {
             if (raw.StartsWith("home=", StringComparison.Ordinal)) home = raw[5..];
+            else if (raw.StartsWith("claudeHome=", StringComparison.Ordinal)) claudeHome = raw[11..];
             else if (raw.StartsWith("claude=", StringComparison.Ordinal)) claude = raw[7..];
             else if (raw.StartsWith("interop=", StringComparison.Ordinal)) interop = raw[8..];
         }
-        return new WslProbe(string.IsNullOrWhiteSpace(home) ? null : home.Trim(), !string.IsNullOrWhiteSpace(claude),
-            interop?.Trim() == "enabled");
+        return new WslProbe(string.IsNullOrWhiteSpace(home) ? null : home.Trim(),
+            !string.IsNullOrWhiteSpace(claude) || claudeHome?.Trim() == "yes", interop?.Trim() == "enabled");
     }
 
     /// <summary>

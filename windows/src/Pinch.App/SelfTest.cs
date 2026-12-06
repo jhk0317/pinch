@@ -145,6 +145,40 @@ public static partial class SelfTest
                 setup.Uninstall();
                 return installed && refused && File.ReadAllText(settings) == original && !setup.IsInstalled;
             });
+            Check("usage on and off act on Windows and every WSL distro with the hooks, byte for byte back", () =>
+            {
+                var dir = Path.Combine(root, "usage-all");
+                var windowsSettings = Path.Combine(dir, "windows-settings.json");
+                var wslDir = Path.Combine(dir, "wsl");
+                var usageEnv = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase)
+                {
+                    ["NOTIFIER_ROOT"] = Path.Combine(dir, "root"),
+                    ["NOTIFIER_CLAUDE_SETTINGS"] = windowsSettings,
+                    [WslEnvironments.SettingsDirOverrideKey] = wslDir,
+                };
+                using var usageModel = new AppModel(dispatcher, usageEnv, appDir);
+                Directory.CreateDirectory(usageModel.Paths.Bin);
+                if (!File.Exists(usageModel.Paths.HelperExecutable)) File.WriteAllText(usageModel.Paths.HelperExecutable, "helper");
+                const string windowsOriginal = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"echo win\"\n  }\n}\n";
+                File.WriteAllText(windowsSettings, windowsOriginal);
+                var distro = new WslEnvironment("Self-Test", true, true, WslStatus.SettingsUncPath("Self-Test", "/home/u", wslDir));
+                var other = new WslEnvironment("No-Hooks", true, true, WslStatus.SettingsUncPath("No-Hooks", "/home/u", wslDir));
+                Directory.CreateDirectory(Path.GetDirectoryName(distro.SettingsUncPath)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(other.SettingsUncPath)!);
+                File.WriteAllText(distro.SettingsUncPath, "{\r\n  \"statusLine\": {\r\n    \"type\": \"command\",\r\n    \"command\": \"echo wsl\"\r\n  }\r\n}\r\n");
+                const string otherOriginal = "{\n  \"model\": \"opus\"\n}\n";
+                File.WriteAllText(other.SettingsUncPath, otherOriginal);
+                usageModel.WslHooks(distro).Install();
+                var withHooks = File.ReadAllText(distro.SettingsUncPath);
+                usageModel.UseWslEnvironments([distro, other]);
+                if (usageModel.TurnOnUsage() is not null) return false;
+                var on = usageModel.UsageInstalled && usageModel.StatusLine.IsInstalled && usageModel.WslHooks(distro).IsStatusLineInstalled
+                    && File.ReadAllText(other.SettingsUncPath) == otherOriginal
+                    && usageModel.Wsl!.Single(e => e.Distro == "Self-Test").StatusLineInstalled;
+                if (usageModel.TurnOffUsage() is not null) return false;
+                return on && !usageModel.UsageInstalled && File.ReadAllText(windowsSettings) == windowsOriginal
+                    && File.ReadAllText(distro.SettingsUncPath) == withHooks && usageModel.WslHooks(distro).IsInstalled;
+            });
             Check("hook setup round-trips a settings file", () =>
             {
                 var paths = new AppPaths(Path.Combine(root, "hooks"));

@@ -492,43 +492,88 @@ public sealed class AppModel : IDisposable
         if (UsageInstalled) StatusLine.Update(Prefs, Strings);
     }
 
-    /// <summary>Adds Pinch's status line. Returns an error message, or null once it is in.</summary>
+    /// <summary>
+    /// Adds Pinch's status line to every environment (the Settings toggle and the usage offer): Windows, and each WSL
+    /// distro where Pinch's hooks are installed and that can run them (one that already has it is left alone). Returns
+    /// the errors, one line per environment ("Ubuntu (WSL): …" once a distro is involved), or null when all went in.
+    /// </summary>
     public string? TurnOnUsage()
     {
+        var errors = new List<(string Where, string Message)>();
         try
         {
             var backup = StatusLine.Install(Prefs, Strings);
-            UsageInstalled = StatusLine.IsInstalled;
-            Log.Write($"usage turned on (installed {UsageInstalled}, backup {(backup is null ? "none" : Path.GetFileName(backup))})");
-            PresentCommands([]);
-            return null;
+            Log.Write($"usage turned on in Windows (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
         {
-            Log.Write("could not turn usage on: " + e.Message);
-            return StatusLineSetup.Message(e, Strings);
+            Log.Write("could not turn usage on in Windows: " + e.Message);
+            errors.Add((Strings.T("settings.environments.windows"), StatusLineSetup.Message(e, Strings)));
         }
+        var distros = KnownWsl().Where(e => e.HooksInstalled && e.Installable && !e.StatusLineInstalled).ToList();
+        if (distros.Count > 0) StatusLine.Update(Prefs, Strings);   // the helper's settings exist before a line first runs
+        foreach (var e in distros)
+        {
+            try
+            {
+                var backup = WslHooks(e).InstallStatusLine();
+                Log.Write($"usage turned on in {e.Distro} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException or InstallerException or InvalidOperationException)
+            {
+                Log.Write($"could not turn usage on in {e.Distro}: {x.Message}");
+                errors.Add((Strings.F("settings.environments.wsl", e.Distro), StatusLineSetup.Message(x, Strings)));
+            }
+        }
+        return FinishUsageChange(on: true, errors, distros.Count > 0);
     }
 
-    /// <summary>Takes Pinch's status line out (the user's own comes back). Returns an error message, or null.</summary>
+    /// <summary>
+    /// Takes Pinch's status line out of every environment that has it (Windows and each WSL distro; the user's own
+    /// comes back in each). Returns the errors, one line per environment, or null.
+    /// </summary>
     public string? TurnOffUsage()
     {
-        try
-        {
-            StatusLine.Uninstall();
-            UsageInstalled = StatusLine.IsInstalled;
-            usage = null;
-            statusLineUsage = null;
-            usageFileTime = null;
-            Log.Write($"usage turned off (installed {UsageInstalled})");
-            PresentCommands([]);
-            return null;
-        }
+        var errors = new List<(string Where, string Message)>();
+        try { StatusLine.Uninstall(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
         {
-            Log.Write("could not turn usage off: " + e.Message);
-            return StatusLineSetup.Message(e, Strings);
+            Log.Write("could not turn usage off in Windows: " + e.Message);
+            errors.Add((Strings.T("settings.environments.windows"), StatusLineSetup.Message(e, Strings)));
         }
+        var distros = KnownWsl().Where(e => e.StatusLineInstalled).ToList();
+        foreach (var e in distros)
+        {
+            try { WslHooks(e).UninstallStatusLine(); }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException or InstallerException)
+            {
+                Log.Write($"could not turn usage off in {e.Distro}: {x.Message}");
+                errors.Add((Strings.F("settings.environments.wsl", e.Distro), StatusLineSetup.Message(x, Strings)));
+            }
+        }
+        usage = null;
+        statusLineUsage = null;
+        usageFileTime = null;
+        return FinishUsageChange(on: false, errors, distros.Count > 0);
+    }
+
+    /// <summary>The distros as last looked at; looked at now (and waited for) when they never were.</summary>
+    IReadOnlyList<WslEnvironment> KnownWsl()
+    {
+        if (Wsl is null && WslAllowed && !WslChecking) Wsl = ProbeWsl();
+        return Wsl ?? [];
+    }
+
+    /// <summary>Re-reads every environment's status line, logs, and joins the errors (named by environment once WSL is involved).</summary>
+    string? FinishUsageChange(bool on, List<(string Where, string Message)> errors, bool wslInvolved)
+    {
+        if (Wsl is not null) Wsl = [.. Wsl.Select(WithState)];
+        UsageInstalled = StatusLine.IsInstalled || (Wsl?.Any(e => e.StatusLineInstalled) ?? false);
+        Log.Write($"usage turned {(on ? "on" : "off")} (installed anywhere {UsageInstalled}, {errors.Count} errors)");
+        WslChanged?.Invoke();
+        PresentCommands([]);
+        if (errors.Count == 0) return null;
+        return string.Join("\n", errors.Select(e => wslInvolved ? e.Where + ": " + e.Message : e.Message));
     }
 
     /// <summary>The menu's "Turn on usage…": asks first, since it changes Claude Code's settings.</summary>
@@ -740,6 +785,13 @@ public sealed class AppModel : IDisposable
 
     public WslHookSetup WslHooks(WslEnvironment e) => new(Paths, e, BundledHelper);
 
+    /// <summary>Self-test: takes these distros as found (their installed state read from their files) instead of asking wsl.exe.</summary>
+    public void UseWslEnvironments(IReadOnlyList<WslEnvironment> found)
+    {
+        Wsl = [.. found.Select(WithState)];
+        WslChanged?.Invoke();
+    }
+
     /// <summary>Looks for the WSL distros off the UI thread (it can take seconds and starts a stopped distro).</summary>
     public void RefreshWsl()
     {
@@ -850,17 +902,19 @@ public sealed class AppModel : IDisposable
     /// <summary>
     /// The settings files Pinch's hooks are taken out of: the file in use and the standard one (only the test file in a
     /// development copy), then every WSL distro whose file mentions this copy's helper (redirected ones only in a
-    /// development copy). Looks into WSL, so it can take a few seconds.
+    /// development copy). Looks into WSL (each distro gets 20 s to start), and returns the distros that still didn't
+    /// answer: any of those stops the uninstall (<see cref="WslStatus.UninstallFiles"/>).
     /// </summary>
-    List<UninstallTarget> UninstallTargets()
+    (List<UninstallTarget> Targets, IReadOnlyList<string> Unanswered) UninstallTargets()
     {
-        var wsl = WslAllowed ? ProbeWsl().Where(e => e.Answered && WslHooks(e).Mentioned).ToList() : [];
-        var byFile = wsl.ToDictionary(e => e.SettingsUncPath, StringComparer.OrdinalIgnoreCase);
+        var probed = WslAllowed ? WslEnvironments.List(environment, WslEnvironments.UninstallProbeTimeout) : [];
+        var decision = WslStatus.UninstallFiles(probed.Select(e => new WslUninstallRow(e.Distro, e.Answered, e.Answered && WslHooks(e).Mentioned, e.SettingsUncPath)));
+        var byFile = probed.Where(e => decision.Files.Contains(e.SettingsUncPath)).ToDictionary(e => e.SettingsUncPath, StringComparer.OrdinalIgnoreCase);
         var files = UsesTestSettings
-            ? [ClaudeSettingsPath, .. wsl.Select(e => e.SettingsUncPath)]
-            : UninstallPlan.SettingsFiles(ClaudeSettingsPath, ClaudeSettingsLocator.Standard(environment), false, wsl.Select(e => e.SettingsUncPath));
+            ? [ClaudeSettingsPath, .. decision.Files]
+            : UninstallPlan.SettingsFiles(ClaudeSettingsPath, ClaudeSettingsLocator.Standard(environment), false, decision.Files);
         var hooksMarker = Hooks.Marker;
-        return [.. files.Select(file => byFile.TryGetValue(file, out var e)
+        List<UninstallTarget> targets = [.. files.Select(file => byFile.TryGetValue(file, out var e)
             ? new UninstallTarget(file, () => WslHooks(e).Uninstall())
             : new UninstallTarget(file, () =>
             {
@@ -869,6 +923,28 @@ public sealed class AppModel : IDisposable
                 var lineBackup = new StatusLineSetup(Paths, file, Home, BundledHelper).Uninstall();
                 return hooksBackup ?? lineBackup;
             }))];
+        return (targets, decision.Unanswered);
+    }
+
+    (List<UninstallTarget> Targets, IReadOnlyList<string> Unanswered) UninstallTargetsWaiting()
+    {
+        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+        try { return UninstallTargets(); }
+        finally { System.Windows.Input.Mouse.OverrideCursor = null; }
+    }
+
+    /// <summary>
+    /// A distro that didn't answer may hold hooks pointing at the helper uninstall deletes: stop before removing
+    /// anything, like a settings file that can't be cleaned (the "Uninstall stopped" alert). True when it stopped.
+    /// </summary>
+    bool StoppedForUnanswered(IReadOnlyList<string> unanswered)
+    {
+        if (unanswered.Count == 0) return false;
+        var names = string.Join(", ", unanswered.Select(d => Strings.F("settings.environments.wsl", d)));
+        Log.Write("uninstall stopped: no answer from " + names);
+        UninstallDialog.Ask(Strings.T("uninstall.failed.title"), Strings.F("uninstall.failed.wsl.windows", names),
+            [Strings.T("onboarding.done")], DialogStyle.Critical);
+        return true;
     }
 
     /// <summary>
@@ -879,10 +955,8 @@ public sealed class AppModel : IDisposable
     {
         if (uninstalling) return;
         Log.Write("uninstall: asking");
-        List<UninstallTarget> targets;
-        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
-        try { targets = UninstallTargets(); }
-        finally { System.Windows.Input.Mouse.OverrideCursor = null; }
+        var (targets, unanswered) = UninstallTargetsWaiting();
+        if (StoppedForUnanswered(unanswered)) return;
         var body = Strings.F("uninstall.body.windows", string.Join("\n", targets.Select(t => DisplayPath(t.File))));
         var answer = UninstallDialog.Ask(Strings.F("uninstall.title", AppPaths.AppName), body,
             [Strings.T("uninstall.confirm"), Strings.T("uninstall.cancel")], DialogStyle.Warning);
@@ -895,7 +969,11 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>Uninstalls without asking (Plan 5's installer calls this through the app): every environment Pinch is installed in.</summary>
-    public void Uninstall() => Uninstall(UninstallTargets());
+    public void Uninstall()
+    {
+        var (targets, unanswered) = UninstallTargetsWaiting();
+        if (!StoppedForUnanswered(unanswered)) Uninstall(targets);
+    }
 
     /// <summary>
     /// Inventory §4's order (<see cref="UninstallPlan"/>): the hooks and status line out of every file (a failure stops

@@ -27,7 +27,8 @@ public sealed record WslEnvironment(string Distro, bool Interop, bool HasClaude,
 
 /// <summary>
 /// Finds the WSL distros (<c>wsl.exe -l -q</c>, UTF-16) and asks each, in a login shell, for its home, <c>claude</c>
-/// and the interop state (<see cref="WslStatus.ProbeScript"/>, 5 s each, in parallel). Read only: nothing is written
+/// and the interop state (<see cref="WslStatus.ProbeScript"/> through <see cref="WslStatus.ProbeLauncher"/>, 5 s each, 20 s
+/// for uninstall, in parallel). Read only: nothing is written
 /// inside a distro here. Probing starts a stopped distro, so it runs only when the user looks (first run, Settings,
 /// uninstall), never at every launch.
 /// </summary>
@@ -45,20 +46,24 @@ public static class WslEnvironments
     public static bool Allowed(IReadOnlyDictionary<string, string> env) =>
         !ClaudeSettingsLocator.UsesTestOverride(env) || !string.IsNullOrWhiteSpace(env.GetValueOrDefault(SettingsDirOverrideKey));
 
-    public static IReadOnlyList<WslEnvironment> List(IReadOnlyDictionary<string, string> env)
+    /// <summary>Uninstall waits longer for a distro to start: one that still doesn't answer stops the uninstall.</summary>
+    public static readonly TimeSpan UninstallProbeTimeout = TimeSpan.FromSeconds(20);
+
+    public static IReadOnlyList<WslEnvironment> List(IReadOnlyDictionary<string, string> env, TimeSpan? probeTimeout = null)
     {
         var overrideDir = env.GetValueOrDefault(SettingsDirOverrideKey);
         var list = Run(["-l", "-q"], Encoding.Unicode, ListTimeout);
         if (list is not { ExitCode: 0 } listed) return [];
         var distros = WslStatus.ParseDistros(listed.Output);
-        var probes = distros.Select(d => Task.Run(() => Probe(d, overrideDir))).ToArray();
+        var probes = distros.Select(d => Task.Run(() => Probe(d, overrideDir, probeTimeout ?? ProbeTimeout))).ToArray();
         Task.WaitAll(probes);
         return [.. probes.Select(p => p.Result)];
     }
 
-    static WslEnvironment Probe(string distro, string? overrideDir)
+    static WslEnvironment Probe(string distro, string? overrideDir, TimeSpan timeout)
     {
-        var result = Run(["-d", distro, "-e", "sh", "-lc", WslStatus.ProbeScript], Encoding.UTF8, ProbeTimeout);
+        // sh -c '<launcher>' probe '<script>': bash -lic when bash is there (sees ~/.bashrc's PATH), else sh -lc.
+        var result = Run(["-d", distro, "-e", "sh", "-c", WslStatus.ProbeLauncher, "pinch-probe", WslStatus.ProbeScript], Encoding.UTF8, timeout);
         var probe = result is null ? null : WslStatus.ParseProbe(result.Output);
         if (probe?.Home is not { } home)
         {

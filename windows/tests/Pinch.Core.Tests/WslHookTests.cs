@@ -78,6 +78,35 @@ public class WslStatusTests
     }
 
     [Fact]
+    public void ClaudeFolderOrLocalBinCountsAsClaude()
+    {
+        // command -v can miss claude (PATH set only in ~/.bashrc or by nvm); ~/.local/bin/claude or ~/.claude/ still count.
+        Assert.True(WslStatus.ParseProbe("home=/home/u\nclaude=\nclaudeHome=yes\ninterop=enabled\n").HasClaude);
+        Assert.False(WslStatus.ParseProbe("home=/home/u\nclaude=\nclaudeHome=\ninterop=enabled\n").HasClaude);
+        Assert.Contains("bash -lic", WslStatus.ProbeLauncher);
+        Assert.Contains("sh -lc", WslStatus.ProbeLauncher);
+        Assert.Contains(".local/bin/claude", WslStatus.ProbeScript);
+        Assert.Contains("$HOME/.claude", WslStatus.ProbeScript);
+    }
+
+    [Fact]
+    public void UninstallStopsOnADistroThatDidNotAnswer()
+    {
+        var rows = new[]
+        {
+            new WslUninstallRow("Ubuntu", Answered: true, Mentioned: true, SettingsFile: @"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"),
+            new WslUninstallRow("Debian", Answered: true, Mentioned: false, SettingsFile: @"\\wsl.localhost\Debian\home\u\.claude\settings.json"),
+        };
+        var ok = WslStatus.UninstallFiles(rows);
+        Assert.Equal([@"\\wsl.localhost\Ubuntu\home\u\.claude\settings.json"], ok.Files);
+        Assert.Empty(ok.Unanswered);
+        var stuck = WslStatus.UninstallFiles([.. rows, new WslUninstallRow("Arch", Answered: false, Mentioned: false, SettingsFile: "")]);
+        Assert.Equal(["Arch"], stuck.Unanswered);
+        Assert.False(stuck.CanProceed);
+        Assert.True(ok.CanProceed);
+    }
+
+    [Fact]
     public void SettingsPathIsUnderWslLocalhost()
     {
         Assert.Equal(@"\\wsl.localhost\Ubuntu-22.04\home\u\.claude\settings.json", WslStatus.SettingsUncPath("Ubuntu-22.04", "/home/u/"));
