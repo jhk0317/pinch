@@ -61,7 +61,7 @@ public static partial class SelfTest
                 model.CheckHealth();
                 return model.Health == HookHealth.NotInstalled;
             });
-            foreach (var part in Shell.Build(model).ToList())
+            foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {
                     part.Dispose();
@@ -78,6 +78,8 @@ public static partial class SelfTest
         Console.WriteLine(failures.Count == 0 ? "self-test: OK" : $"self-test: {failures.Count} failed");
         return failures.Count == 0 ? 0 : 1;
     }
+
+    public static void AttachParentConsole() => AttachConsole(-1);
 
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

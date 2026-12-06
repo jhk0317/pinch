@@ -22,16 +22,32 @@ public partial class App : Application
             Shutdown(SelfTest.Run(Dispatcher));
             return;
         }
+        if (args.Length >= 1 && args[0] == "--taskbar-info")
+        {
+            // Dev aid: what the taskbar locator sees on this PC.
+            SelfTest.AttachParentConsole();
+            Console.WriteLine(Taskbar.TaskbarLocator.Find()?.ToString() ?? "no taskbar found");
+            Shutdown(0);
+            return;
+        }
         if (args.Length >= 3 && args[0] == "--write-dev-settings")
         {
             Shutdown(DevSettings.Write(args[1], args[2]));
+            return;
+        }
+        if (args.Length > 0)
+        {
+            // An unknown switch never starts the real app (it would use the real data folder).
+            SelfTest.AttachParentConsole();
+            Console.Error.WriteLine("Pinch: unknown arguments: " + string.Join(' ', args));
+            Shutdown(2);
             return;
         }
         model = new AppModel(Dispatcher, Environment(), AppContext.BaseDirectory);
         var power = new PowerWatcher();
         power.ScreensAsleepChanged += model.SetScreensAsleep;
         parts.Add(power);
-        foreach (var part in Shell.Build(model)) parts.Add(part);
+        parts.AddRange(Shell.Build(model, Dispatcher, start: true));
         model.Start();
     }
 
