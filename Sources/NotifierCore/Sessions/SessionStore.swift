@@ -54,18 +54,21 @@ public struct SessionStore: Codable, Equatable, Sendable {
         switch e.event {
         case "UserPromptSubmit":
             if let prompt = e.prompt, !prompt.hasPrefix(Self.selfResumePrefix) { session.lastPrompt = prompt }
+            // A prompt the user typed starts a turn: what runs in the background now is not what this
+            // turn will wait for. A self-resume (a task finished) continues the same turn.
+            if !(e.prompt?.hasPrefix(Self.selfResumePrefix) ?? false) { session.taskIDsAtPrompt = session.backgroundTaskIDs }
             move(to: .working)
             if effects.isEmpty { effects.append(.retract(sessionID: id)) }
         case "Stop":
-            // Tasks that were already running when the last turn ended (a dev server) are not what
-            // Claude waits for; only a task started in this turn makes the Stop a background wait.
-            let previous = session.backgroundTaskIDs
+            // Tasks that were already running when the user sent this turn's prompt (a dev server) are not
+            // what Claude waits for; only a task started during the turn makes the Stop a background wait.
+            // A loop wakes up on its own anyway, so it stays "looping" whatever runs in the background.
             session.backgroundTaskIDs = e.backgroundTaskIDs
-            let carriedOver = Self.onlyCarriedOver(e.backgroundTaskIDs, since: previous)
-            if (e.backgroundTaskCount ?? 0) > 0 && !carriedOver {
-                move(to: .backgroundWait)
-            } else if (e.sessionCronCount ?? 0) > 0 {
+            let carriedOver = Self.onlyCarriedOver(e.backgroundTaskIDs, since: session.taskIDsAtPrompt)
+            if (e.sessionCronCount ?? 0) > 0 {
                 move(to: .looping)
+            } else if (e.backgroundTaskCount ?? 0) > 0 && !carriedOver {
+                move(to: .backgroundWait)
             } else {
                 move(to: .done)
                 let delay = e.stopHookActive == true ? Self.stopHookDelay : 0
@@ -139,10 +142,13 @@ public struct SessionStore: Codable, Equatable, Sendable {
     /// A background wait with no event for `after` seconds is a finished turn: whatever runs in the
     /// background isn't waking Claude up (spec §3, 2026-12-07). If Claude does move later, the usual
     /// rule takes the session back to working and the alert line goes away silently.
-    public mutating func settleBackgroundWaits(now: Date, after: TimeInterval = 120) -> [StoreEffect] {
+    /// A session whose claude process is gone is left to `prune` (after a reboot it would otherwise stay
+    /// "done" with a badge, as an unacknowledged done session outlives its process).
+    public mutating func settleBackgroundWaits(now: Date, isAlive: (Int32) -> Bool, after: TimeInterval = 120) -> [StoreEffect] {
         var effects: [StoreEffect] = []
         for (id, session) in sessions.sorted(by: { $0.key < $1.key })
-        where session.state == .backgroundWait && now.timeIntervalSince(session.lastEventAt) >= after {
+        where session.state == .backgroundWait && now.timeIntervalSince(session.lastEventAt) >= after
+            && (session.origin.claudePID.map(isAlive) ?? true) {
             sessions[id]?.state = .done
             sessions[id]?.stateSince = now
             effects.append(.raise(sessionID: id, kind: .done, at: now))
@@ -150,7 +156,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return effects
     }
 
-    /// True when every running task was already running at the last turn end.
+    /// True when every running task was already running when the user sent the turn's prompt.
     static func onlyCarriedOver(_ current: [String]?, since previous: [String]?) -> Bool {
         guard let current, let previous, !current.isEmpty else { return false }
         return Set(current).isSubset(of: Set(previous))

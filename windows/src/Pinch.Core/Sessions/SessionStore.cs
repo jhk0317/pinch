@@ -64,16 +64,19 @@ public sealed class SessionStore
         {
             case "UserPromptSubmit":
                 if (e.Prompt is { } prompt && !prompt.StartsWith(SelfResumePrefix, StringComparison.Ordinal)) session.LastPrompt = prompt;
+                // A prompt the user typed starts a turn: what runs in the background now is not what this turn
+                // will wait for. A self-resume (a task finished) continues the same turn.
+                if (!(e.Prompt?.StartsWith(SelfResumePrefix, StringComparison.Ordinal) ?? false)) session.TaskIdsAtPrompt = session.BackgroundTaskIds;
                 Move(SessionState.Working);
                 if (effects.Count == 0) effects.Add(new StoreEffect.Retract(id));
                 break;
             case "Stop":
-                // Tasks already running when the last turn ended (a dev server) are not what Claude waits
-                // for; only a task started in this turn makes the Stop a background wait.
-                var previous = session.BackgroundTaskIds;
+                // Tasks already running when the user sent this turn's prompt (a dev server) are not what Claude
+                // waits for; only a task started during the turn makes the Stop a background wait. A loop wakes
+                // up on its own anyway, so it stays "looping" whatever runs in the background.
                 session.BackgroundTaskIds = e.BackgroundTaskIds;
-                if ((e.BackgroundTaskCount ?? 0) > 0 && !OnlyCarriedOver(e.BackgroundTaskIds, previous)) Move(SessionState.BackgroundWait);
-                else if ((e.SessionCronCount ?? 0) > 0) Move(SessionState.Looping);
+                if ((e.SessionCronCount ?? 0) > 0) Move(SessionState.Looping);
+                else if ((e.BackgroundTaskCount ?? 0) > 0 && !OnlyCarriedOver(e.BackgroundTaskIds, session.TaskIdsAtPrompt)) Move(SessionState.BackgroundWait);
                 else
                 {
                     Move(SessionState.Done);
@@ -147,14 +150,16 @@ public sealed class SessionStore
 
     /// <summary>
     /// A background wait with no event for <paramref name="after"/> seconds is a finished turn: whatever runs in the
-    /// background isn't waking Claude up (Mac spec §3, 2026-12-07). Mirrors the Mac <c>settleBackgroundWaits</c>.
+    /// background isn't waking Claude up (Mac spec §3, 2026-12-07). A session whose claude process is gone is left
+    /// to <see cref="Prune"/>. Mirrors the Mac <c>settleBackgroundWaits</c>.
     /// </summary>
-    public IReadOnlyList<StoreEffect> SettleBackgroundWaits(DateTimeOffset now, double after = 120)
+    public IReadOnlyList<StoreEffect> SettleBackgroundWaits(DateTimeOffset now, Func<int, bool> isAlive, double after = 120)
     {
         var effects = new List<StoreEffect>();
         foreach (var (id, session) in Sessions.OrderBy(p => p.Key, StringComparer.Ordinal).ToList())
         {
             if (session.State != SessionState.BackgroundWait || (now - session.LastEventAt).TotalSeconds < after) continue;
+            if (session.Origin.ClaudePid is { } pid && !isAlive(pid)) continue;
             session.State = SessionState.Done;
             session.StateSince = now;
             effects.Add(new StoreEffect.Raise(id, AlertKind.Done, now));
@@ -162,7 +167,7 @@ public sealed class SessionStore
         return effects;
     }
 
-    /// <summary>True when every running task was already running at the last turn end.</summary>
+    /// <summary>True when every running task was already running when the user sent the turn's prompt.</summary>
     static bool OnlyCarriedOver(IReadOnlyList<string>? current, IReadOnlyList<string>? previous) =>
         current is { Count: > 0 } && previous is not null && current.All(previous.Contains);
 

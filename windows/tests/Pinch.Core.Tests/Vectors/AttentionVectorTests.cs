@@ -95,7 +95,8 @@ public class AttentionVectorTests
                     }
                     else if (step["settleBackground"] is { } settle)
                     {
-                        effects = store.SettleBackgroundWaits(Time(settle));
+                        var settleAlive = step["alive"]?.AsArray().Select(n => n!.GetValue<int>()).ToHashSet();
+                        effects = store.SettleBackgroundWaits(Time(settle), pid => settleAlive?.Contains(pid) ?? true);
                         Handle(Time(settle), Bool(step["quiet"]));
                     }
                     else if (step["take"] is not null) taken = new JsonArray(center.TakeAcknowledged().Select(id => (JsonNode)id).ToArray());

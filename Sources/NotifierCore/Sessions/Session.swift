@@ -30,9 +30,11 @@ public struct Session: Codable, Equatable, Sendable {
     /// False until the session sends anything besides `SessionStart`. Claude Code keeps pre-warmed
     /// spare sessions alive that only ever send `SessionStart`; they stay out of the menu.
     public var hasActivity = false
-    /// The background tasks still running when this session's last turn ended (`Stop`). A later `Stop`
-    /// with only these is a real turn end: Claude isn't waiting for them, e.g. a dev server.
+    /// The background tasks still running at this session's last `Stop`.
     public var backgroundTaskIDs: [String]?
+    /// `backgroundTaskIDs` as they were when the user last typed a prompt. A `Stop` with only these is a
+    /// real turn end: Claude isn't waiting for them, e.g. a dev server (spec §3, 2026-12-07).
+    public var taskIDsAtPrompt: [String]?
 
     public init(
         id: String, cwd: String, state: SessionState, stateSince: Date, lastEventAt: Date,

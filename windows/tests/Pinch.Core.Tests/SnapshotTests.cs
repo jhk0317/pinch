@@ -47,6 +47,23 @@ public sealed class SnapshotTests : IDisposable
         Assert.Equal(usage, loaded.Usage);
     }
 
+    /// <summary>The background task ids, and those at the user's last prompt, survive a restart, so a dev server
+    /// running before it still counts as carried over (Mac spec §3, 2026-12-07).</summary>
+    [Fact]
+    public void BackgroundTaskIdsSurviveARestart()
+    {
+        var origin = new Origin { Entrypoint = "cli" };
+        HookEvent Prompt(double ts) => new() { Ts = ts, Event = "UserPromptSubmit", SessionId = "s1", Cwd = "/a", Prompt = "go", Origin = origin };
+        HookEvent Stop(double ts) => new() { Ts = ts, Event = "Stop", SessionId = "s1", Cwd = "/a", BackgroundTaskCount = 1, BackgroundTaskIds = ["S"], SessionCronCount = 0, Origin = origin };
+        var store = new SessionStore();
+        store.Apply(Prompt(1000), 5);
+        store.Apply(Stop(1010), 5);
+        store.Apply(Prompt(1100), 5);
+        new Snapshot(store, new AttentionCenter()).Save(path);
+        var loaded = Snapshot.Load(path)!.Store;
+        Assert.Equal([new StoreEffect.Raise("s1", AlertKind.Done, UnixTime.FromSeconds(1110))], loaded.Apply(Stop(1110), 5));
+    }
+
     [Fact]
     public void GarbageOrMissingIsNull()
     {
