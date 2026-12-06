@@ -1,59 +1,56 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using Pinch.Core;
 
 namespace Pinch.App.Menu;
 
+/// <summary>One line of the menu: an action, a greyed note, a submenu, or a separator.</summary>
+public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList<MenuEntry>? Children = null, bool Checked = false)
+{
+    public static readonly MenuEntry Separator = new("-");
+    public bool IsSeparator => ReferenceEquals(this, Separator);
+    public bool Enabled => Action is not null || Children is not null;
+}
+
 /// <summary>
 /// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5): the hooks' health, "go to the
-/// newest" and "dismiss all" while alerts wait, the sessions (those needing a look first), snooze, the taskbar
-/// style, quit. Settings, updates and uninstall come with their plans; the usage section with Plan 4.
+/// newest" and "dismiss all" while alerts wait, the sessions (those needing a look first, with state, time and
+/// terminal on the right), snooze, the taskbar style, quit. Settings, updates and uninstall come with their plans;
+/// the usage section with Plan 4. Shown as a native Windows menu (<see cref="MenuHost"/>).
 /// </summary>
 public static class MenuBuilder
 {
-    public static ContextMenu Build(AppModel model, DateTimeOffset now)
+    public static IReadOnlyList<MenuEntry> Build(AppModel model, DateTimeOffset now)
     {
         var s = model.Strings;
-        var menu = new ContextMenu();
         model.CheckHealth();
-        menu.Items.Add(HealthItem(model, now));
-        if (model.Attention.BadgeCount > 0) menu.Items.Add(Action(s.T("menu.jumpNewest"), model.JumpToNewest));
-        if (model.Attention.BadgeCount > 1) menu.Items.Add(Action(s.T("menu.dismissAll"), model.AcknowledgeAll));
-        menu.Items.Add(new Separator());
+        var menu = new List<MenuEntry> { HealthItem(model, now) };
+        if (model.Attention.BadgeCount > 0) menu.Add(new(s.T("menu.jumpNewest"), model.JumpToNewest));
+        if (model.Attention.BadgeCount > 1) menu.Add(new(s.T("menu.dismissAll"), model.AcknowledgeAll));
+        menu.Add(MenuEntry.Separator);
         var sessions = model.Store.OrderedForMenu;
-        if (sessions.Count == 0) menu.Items.Add(Note(s.T("menu.empty")));
+        if (sessions.Count == 0) menu.Add(new(s.T("menu.empty")));
         foreach (var session in sessions)
         {
             var id = session.Id;
-            var item = new MenuItem { Header = SessionRow(session, model.DisplayName(id), s, now) };
-            item.Click += (_, _) => model.Acknowledge(id);
-            menu.Items.Add(item);
+            menu.Add(new(SessionRow(session, model.DisplayName(id), s, now), () => model.Acknowledge(id)));
         }
-        menu.Items.Add(new Separator());
-        menu.Items.Add(SnoozeItem(model, now));
-        menu.Items.Add(StyleItem(model));
-        menu.Items.Add(Action(s.T("menu.quit"), () => Application.Current.Shutdown()));
+        menu.Add(MenuEntry.Separator);
+        menu.Add(SnoozeItem(model, now));
+        menu.Add(StyleItem(model));
+        menu.Add(new(s.T("menu.quit"), () => Application.Current.Shutdown()));
         return menu;
     }
 
     // MARK: rows
 
-    static UIElement SessionRow(Session session, string name, Strings s, DateTimeOffset now)
+    /// <summary>"✓  name" on the left; "Done · 1m · Windows Terminal" right-aligned (a tab in a native menu item).</summary>
+    public static string SessionRow(Session session, string name, Strings s, DateTimeOffset now)
     {
         var meta = new List<string> { s.T("state." + Camel(session.State)) };
         if (session.State != SessionState.Idle) meta.Add(Elapsed(session.StateSince, now, s));
         meta.Add(AppLabel.For(session.Origin));
-        var grid = new Grid { MinWidth = 360 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new TextBlock { Text = $"{Symbol(session.State)}  {name}", TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 320 };
-        var right = new TextBlock { Text = string.Join(" · ", meta), Margin = new Thickness(24, 0, 0, 0), FontSize = 12, Opacity = 0.6 };
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        return grid;
+        var shown = name.Length > 48 ? name[..47] + "…" : name;
+        return $"{Symbol(session.State)}  {shown}\t{string.Join(" · ", meta)}";
     }
 
     public static string Symbol(SessionState state) => state switch
@@ -82,7 +79,7 @@ public static class MenuBuilder
 
     // MARK: health
 
-    static MenuItem HealthItem(AppModel model, DateTimeOffset now)
+    static MenuEntry HealthItem(AppModel model, DateTimeOffset now)
     {
         var s = model.Strings;
         var key = model.Health switch
@@ -92,29 +89,30 @@ public static class MenuBuilder
             HookHealth.Unreadable => "health.unreadable",
             _ => null,
         };
-        if (key is not null) return Note("⚠️ " + s.T(key));
-        return Note(model.LastEventAt is { } at ? s.F("health.lastEvent", Elapsed(at, now, s)) : s.T("health.noEventYet"));
+        if (key is not null) return new("⚠️ " + s.T(key));
+        return new(model.LastEventAt is { } at ? s.F("health.lastEvent", Elapsed(at, now, s)) : s.T("health.noEventYet"));
     }
 
     // MARK: snooze
 
-    static MenuItem SnoozeItem(AppModel model, DateTimeOffset now)
+    static MenuEntry SnoozeItem(AppModel model, DateTimeOffset now)
     {
         var s = model.Strings;
-        var root = new MenuItem { Header = s.T("menu.snooze") };
+        var items = new List<MenuEntry>();
         if (model.Prefs.IsSnoozed(now) && model.Prefs.SnoozeUntil is { } until)
         {
-            root.Items.Add(Note(s.F("menu.snooze.active", until.ToLocalTime().ToString("t", model.Culture))));
-            root.Items.Add(Action(s.T("menu.snooze.end"), model.EndSnooze));
-            root.Items.Add(new Separator());
+            items.Add(new(s.F("menu.snooze.active", until.ToLocalTime().ToString("t", model.Culture))));
+            items.Add(new(s.T("menu.snooze.end"), model.EndSnooze));
+            items.Add(MenuEntry.Separator);
         }
-        root.Items.Add(Action(s.T("menu.snooze.soundOnly"), () => model.Snooze(SnoozeMode.SoundOnly, DateTimeOffset.Now.AddHours(1))));
-        var jump = new MenuItem { Header = s.T("menu.snooze.soundAndJump") };
-        jump.Items.Add(Action(s.T("menu.snooze.30m"), () => model.Snooze(SnoozeMode.SoundAndJump, DateTimeOffset.Now.AddMinutes(30))));
-        jump.Items.Add(Action(s.T("menu.snooze.1h"), () => model.Snooze(SnoozeMode.SoundAndJump, DateTimeOffset.Now.AddHours(1))));
-        jump.Items.Add(Action(s.T("menu.snooze.morning"), () => model.Snooze(SnoozeMode.SoundAndJump, NextMorning(DateTimeOffset.Now))));
-        root.Items.Add(jump);
-        return root;
+        items.Add(new(s.T("menu.snooze.soundOnly"), () => model.Snooze(SnoozeMode.SoundOnly, DateTimeOffset.Now.AddHours(1))));
+        items.Add(new(s.T("menu.snooze.soundAndJump"), Children:
+        [
+            new(s.T("menu.snooze.30m"), () => model.Snooze(SnoozeMode.SoundAndJump, DateTimeOffset.Now.AddMinutes(30))),
+            new(s.T("menu.snooze.1h"), () => model.Snooze(SnoozeMode.SoundAndJump, DateTimeOffset.Now.AddHours(1))),
+            new(s.T("menu.snooze.morning"), () => model.Snooze(SnoozeMode.SoundAndJump, NextMorning(DateTimeOffset.Now))),
+        ]));
+        return new(s.T("menu.snooze"), Children: items);
     }
 
     /// <summary>The next 09:00 local time.</summary>
@@ -127,26 +125,12 @@ public static class MenuBuilder
 
     // MARK: taskbar style (until the settings window in Plan 3)
 
-    static MenuItem StyleItem(AppModel model)
+    static MenuEntry StyleItem(AppModel model)
     {
         var s = model.Strings;
-        var root = new MenuItem { Header = s.T("menu.style") };
-        foreach (var (style, key) in new[] { (TaskbarStyle.Detailed, "menu.style.detailed"), (TaskbarStyle.Compact, "menu.style.compact") })
-        {
-            var item = Action(s.T(key), () => model.Preferences.UpdateWindows(w => w.TaskbarStyle = style));
-            item.IsCheckable = true;
-            item.IsChecked = model.Preferences.Windows.TaskbarStyle == style;
-            root.Items.Add(item);
-        }
-        return root;
+        var current = model.Preferences.Windows.TaskbarStyle;
+        MenuEntry Option(TaskbarStyle style, string key) =>
+            new(s.T(key), () => model.Preferences.UpdateWindows(w => w.TaskbarStyle = style), Checked: current == style);
+        return new(s.T("menu.style"), Children: [Option(TaskbarStyle.Detailed, "menu.style.detailed"), Option(TaskbarStyle.Compact, "menu.style.compact")]);
     }
-
-    static MenuItem Action(string title, Action action)
-    {
-        var item = new MenuItem { Header = title };
-        item.Click += (_, _) => action();
-        return item;
-    }
-
-    static MenuItem Note(string title) => new() { Header = title, IsEnabled = false };
 }

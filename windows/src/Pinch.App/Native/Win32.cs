@@ -131,6 +131,21 @@ public static partial class Win32
     [LibraryImport("user32.dll")]
     public static partial IntPtr GetForegroundWindow();
 
+    public const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02, VK_MBUTTON = 0x04;
+
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int key);
+
+    public static bool ButtonDown(int key) => (GetAsyncKeyState(key) & 0x8000) != 0;
+
+    /// <summary>The process that owns the window under a screen point.</summary>
+    public static uint ProcessAt(POINT point)
+    {
+        var window = WindowFromPoint(point);
+        GetWindowThreadProcessId(window, out var process);
+        return process;
+    }
+
     [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SystemParametersInfo(uint action, uint param, out int value, uint winIni);

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows.Threading;
 using Pinch.App.Menu;
 using Pinch.App.Overlay;
@@ -14,36 +13,45 @@ public static class Shell
     public static IReadOnlyList<IDisposable> Build(AppModel model, Dispatcher dispatcher, bool start)
     {
         var skin = Skin.Load(model.SkinPath);
-        var widget = new WidgetController(model, skin, dispatcher);
+        // The widget runs on a thread of its own (see WidgetThread); the rest of the UI stays on this one.
+        var widget = new WidgetThread(skin, attach: start);
+        var tray = new TrayIcon(skin);
         var menus = new MenuHost(dispatcher);
-        widget.MenuRequested += (view, trayPoint) => OpenMenu(menus, model, view, trayPoint is not null);
         var overlay = new OverlayController(model, skin, widget, dispatcher);
+
+        void Refresh()
+        {
+            var state = WidgetState.From(model);
+            widget.Apply(state);
+            tray.SetFrame(state.Broken ? "worried" : "idle");
+            tray.SetTooltip(WidgetController.Tooltip(state, DateTimeOffset.Now));
+        }
+        model.StateChanged += Refresh;
+        model.ScreensAsleepChanged += _ => Refresh();
+        Refresh();
+
+        widget.Clicked += rect => dispatcher.BeginInvoke(() => OpenMenu(menus, model, rect));
+        tray.MenuRequested += _ => OpenMenu(menus, model, null);
         overlay.Selected += model.Acknowledge;
         model.Present += overlay.Perform;
         model.RestingMoodChanged += overlay.SetRestingMood;
         model.ScreensAsleepChanged += overlay.SetScreensAsleep;
-        if (!start) return [menus, overlay, widget];
-        widget.Start();
-        // Dev aid: NOTIFIER_OPEN=menu opens the menu once the widget is up (with PINCH_SNAPSHOT, also a picture of it).
+        IReadOnlyList<IDisposable> parts = [menus, overlay, tray, widget];
+        if (!start) return parts;
+        // Dev aid: NOTIFIER_OPEN=menu opens the menu once the widget is up.
         if (Environment.GetEnvironmentVariable("NOTIFIER_OPEN") == "menu")
         {
             var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(3) };
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
-                OpenMenu(menus, model, widget.View, atPointer: false);
+                OpenMenu(menus, model, null);
             };
             timer.Start();
         }
-        return [menus, overlay, widget];
+        return parts;
     }
 
-    static void OpenMenu(MenuHost menus, AppModel model, WidgetView view, bool atPointer) => menus.Open(() =>
-    {
-        var menu = MenuBuilder.Build(model, DateTimeOffset.Now);
-        if (Environment.GetEnvironmentVariable("PINCH_SNAPSHOT") is { Length: > 0 } folder)
-            menu.Opened += (_, _) => menu.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-                () => Snapshots.Save(menu, Path.Combine(folder, "menu.png")));
-        return menu;
-    }, view, atPointer);
+    /// <param name="widget">The widget's rectangle in physical screen pixels (the menu opens above it), or null for the tray icon (at the pointer).</param>
+    static void OpenMenu(MenuHost menus, AppModel model, RectD? widget) => menus.Open(() => MenuBuilder.Build(model, DateTimeOffset.Now), widget);
 }

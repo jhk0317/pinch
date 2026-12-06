@@ -31,7 +31,7 @@ public sealed class OverlayController : IDisposable
     enum Performance { Bow, Dance }
 
     readonly AppModel model;
-    readonly WidgetController widget;
+    readonly WidgetThread widget;
     readonly Dispatcher dispatcher;
     readonly Skin skin;
     readonly SpriteImages images;
@@ -64,7 +64,7 @@ public sealed class OverlayController : IDisposable
     /// <summary>A session was clicked (Clawd for the newest, or its bubble row).</summary>
     public event Action<string>? Selected;
 
-    public OverlayController(AppModel model, Skin skin, WidgetController widget, Dispatcher dispatcher)
+    public OverlayController(AppModel model, Skin skin, WidgetThread widget, Dispatcher dispatcher)
     {
         this.model = model;
         this.skin = skin;
@@ -518,10 +518,10 @@ public sealed class OverlayController : IDisposable
         RectD Dip(RECT r) => new(r.Left / scale, r.Top / scale, r.Width / scale, r.Height / scale);
         var screen = Dip(info.Monitor);
         RectD? anchor = null;
-        if (widget.Host.ClawdScreenRect() is { } clawd && clawd.MidX >= info.Monitor.Left && clawd.MidX < info.Monitor.Right
+        if (widget.ClawdScreenRect is { } clawd && clawd.MidX >= info.Monitor.Left && clawd.MidX < info.Monitor.Right
             && clawd.MidY >= info.Monitor.Top && clawd.MidY < info.Monitor.Bottom)
             anchor = new RectD(clawd.X / scale, clawd.Y / scale, clawd.Width / scale, clawd.Height / scale);
-        startScale = anchor is null ? MotionPhases.MenuScale : MotionPhases.StartScale(widget.View.SpriteWidth);
+        startScale = anchor is null ? MotionPhases.MenuScale : MotionPhases.StartScale(widget.SpriteWidth);
         var layout = TaskbarGeometry.Compute(screen, Dip(info.Work), anchor);
         panelPhysical = new RectD(layout.Panel.X * scale, layout.Panel.Y * scale, layout.Panel.Width * scale, layout.Panel.Height * scale);
         window.Place(panelPhysical);
