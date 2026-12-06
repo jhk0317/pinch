@@ -15,13 +15,14 @@ public static class Shell
     {
         var skin = Skin.Load(model.SkinPath);
         var widget = new WidgetController(model, skin, dispatcher);
-        widget.MenuRequested += (view, trayPoint) => OpenMenu(model, view, trayPoint is not null);
+        var menus = new MenuHost(dispatcher);
+        widget.MenuRequested += (view, trayPoint) => OpenMenu(menus, model, view, trayPoint is not null);
         var overlay = new OverlayController(model, skin, widget, dispatcher);
         overlay.Selected += model.Acknowledge;
         model.Present += overlay.Perform;
         model.RestingMoodChanged += overlay.SetRestingMood;
         model.ScreensAsleepChanged += overlay.SetScreensAsleep;
-        if (!start) return [overlay, widget];
+        if (!start) return [menus, overlay, widget];
         widget.Start();
         // Dev aid: NOTIFIER_OPEN=menu opens the menu once the widget is up (with PINCH_SNAPSHOT, also a picture of it).
         if (Environment.GetEnvironmentVariable("NOTIFIER_OPEN") == "menu")
@@ -30,19 +31,19 @@ public static class Shell
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
-                OpenMenu(model, widget.View, atPointer: false);
+                OpenMenu(menus, model, widget.View, atPointer: false);
             };
             timer.Start();
         }
-        return [overlay, widget];
+        return [menus, overlay, widget];
     }
 
-    static void OpenMenu(AppModel model, WidgetView view, bool atPointer)
+    static void OpenMenu(MenuHost menus, AppModel model, WidgetView view, bool atPointer) => menus.Open(() =>
     {
         var menu = MenuBuilder.Build(model, DateTimeOffset.Now);
         if (Environment.GetEnvironmentVariable("PINCH_SNAPSHOT") is { Length: > 0 } folder)
             menu.Opened += (_, _) => menu.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
                 () => Snapshots.Save(menu, Path.Combine(folder, "menu.png")));
-        MenuBuilder.Open(menu, view, atPointer);
-    }
+        return menu;
+    }, view, atPointer);
 }

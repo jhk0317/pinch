@@ -38,20 +38,6 @@ public static class MenuBuilder
         return menu;
     }
 
-    /// <summary>Opens the menu above the widget, or at the pointer for the tray icon, and takes the keyboard so Esc and the arrows work.</summary>
-    public static void Open(ContextMenu menu, UIElement anchor, bool atPointer)
-    {
-        menu.PlacementTarget = anchor;
-        menu.Placement = atPointer ? PlacementMode.MousePoint : PlacementMode.Top;
-        menu.Opened += (_, _) =>
-        {
-            if (PresentationSource.FromVisual(menu) is System.Windows.Interop.HwndSource source)
-                Native.Win32Focus.Bring(source.Handle);
-            menu.Focus();
-        };
-        menu.IsOpen = true;
-    }
-
     // MARK: rows
 
     static UIElement SessionRow(Session session, string name, Strings s, DateTimeOffset now)
