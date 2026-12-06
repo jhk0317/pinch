@@ -13,13 +13,23 @@ enum SessionMarkerImage {
     private static let dotPitch = 6.0      // 3.5 pt dot + 2.5 pt gap
     private static let restingY = 3.0
 
+    /// One 7 pt dot where the orange "waiting on you" dot goes: also the hook warning row's red dot
+    /// (§5.5), so its text starts where session names start.
+    static func dot(_ color: NSColor) -> NSImage {
+        NSImage(size: size, flipped: false) { _ in
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 2, y: (size.height - 7) / 2, width: 7, height: 7)).fill()
+            return true
+        }
+    }
+
     /// `lifts`: how high each working dot is, left first (`TypingDots.lifts`).
     static func image(_ marker: SessionMarker, lifts: [Double]) -> NSImage {
-        NSImage(size: size, flipped: false) { _ in
+        if marker == .waitingOnYou { return dot(orange) }
+        return NSImage(size: size, flipped: false) { _ in
             switch marker {
             case .waitingOnYou:
-                orange.setFill()
-                NSBezierPath(ovalIn: NSRect(x: 2, y: (size.height - 7) / 2, width: 7, height: 7)).fill()
+                break
             case .working:
                 NSColor.secondaryLabelColor.setFill()
                 for (index, lift) in lifts.prefix(3).enumerated() {

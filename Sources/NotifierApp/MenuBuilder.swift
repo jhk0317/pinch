@@ -182,7 +182,15 @@ final class MenuBuilder: NSObject {
         case .disabled: key = "health.disabled"
         case .unreadable: key = "health.unreadable"
         }
-        return action("⚠️ " + L10n.t(key), #selector(openSettings))
+        let text = L10n.t(key)
+        let item = action(text, #selector(openSettings))
+        let mark = NSTextAttachment()
+        mark.image = SessionMarkerImage.dot(StatusDotImage.color(.warning))
+        mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
+        let title = NSMutableAttributedString(attachment: mark)
+        title.append(NSAttributedString(string: " " + text, attributes: [.font: NSFont.menuFont(ofSize: 0)]))
+        item.attributedTitle = title
+        return item
     }
 
     // MARK: snooze
