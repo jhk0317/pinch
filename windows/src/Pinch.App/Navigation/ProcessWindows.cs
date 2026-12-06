@@ -79,13 +79,16 @@ public static partial class ProcessWindows
         return 1;
     }
 
-    /// <summary>The console window of the process or of its nearest ancestor that owns one (a console window reports the process that opened the console).</summary>
+    /// <summary>
+    /// The console window that hosts the process: that of the nearest of it and its ancestors that owns one (a console
+    /// window reports the process that opened the console; <see cref="Pinch.Core.FocusRules.HostConsoleWindow"/>).
+    /// </summary>
     public static TopWindow? ConsoleWindowFor(int pid)
     {
         var consoles = TopLevelWindows().Where(w => w.ClassName == ConsoleClass).ToList();
-        foreach (var p in SelfAndAncestors(pid))
-            if (consoles.FirstOrDefault(w => w.ProcessId == p) is { } found) return found;
-        return null;
+        var host = Pinch.Core.FocusRules.HostConsoleWindow(SelfAndAncestors(pid),
+            p => consoles.FirstOrDefault(w => w.ProcessId == p)?.Handle.ToInt64());
+        return host is { } handle ? consoles.First(w => w.Handle.ToInt64() == handle) : null;
     }
 
     /// <summary>The front window of the nearest of the process and its ancestors that has one (skipping Explorer, which owns the desktop).</summary>

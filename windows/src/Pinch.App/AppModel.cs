@@ -36,7 +36,6 @@ public sealed class AppModel : IDisposable
     readonly FocusReader focus;
     /// <summary>The sessions last logged as looked at (the log says when this changes, not every tick).</summary>
     readonly HashSet<string> lookedAt = [];
-    readonly Dictionary<int, List<int>> consoleChains = [];
     DispatcherTimer? saveTimer;
     SpoolWatcher? watcher;
     DateTimeOffset lastPrune = DateTimeOffset.MinValue;
@@ -546,7 +545,7 @@ public sealed class AppModel : IDisposable
         var snapshot = focus.Latest;
         var state = snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
         if (target is NavigationTarget.Console console)
-            state = state with { ForegroundConsolePid = ConsoleInFront(state.ForegroundConsolePid, console.ClaudePid) ? console.ClaudePid : null };
+            state = state with { ForegroundConsolePid = ConsoleInFront(snapshot, console.ClaudePid) ? console.ClaudePid : null };
         var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), DisplayName(id));
         if (looking ? lookedAt.Add(id) : lookedAt.Remove(id))
             Log.Write(looking
@@ -558,16 +557,16 @@ public sealed class AppModel : IDisposable
     /// <summary>Sessions whose tab is in Windows Terminal (WSL ones there too): with more than one, a Claude Code tab alone doesn't say which.</summary>
     int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s => !string.IsNullOrEmpty(s.Origin.WtSession));
 
-    /// <summary>The front console window belongs to the claude process or one of its ancestors (a console window reports the process that opened it).</summary>
-    bool ConsoleInFront(int? frontConsolePid, int claudePid)
+    /// <summary>
+    /// The front window is the console window that hosts claude (the nearest console in its ancestry,
+    /// FocusRules.IsHostConsoleInFront), not just any console of an ancestor. Looked up only while a console is in front.
+    /// </summary>
+    static bool ConsoleInFront(FocusSnapshot snapshot, int claudePid)
     {
-        if (frontConsolePid is not { } front) return false;
-        if (!consoleChains.TryGetValue(claudePid, out var chain))
-        {
-            if (consoleChains.Count > 64) consoleChains.Clear();
-            consoleChains[claudePid] = chain = ProcessWindows.SelfAndAncestors(claudePid);
-        }
-        return chain.Contains(front);
+        if (snapshot.State.ForegroundConsolePid is null) return false;
+        var consoles = ProcessWindows.TopLevelWindows().Where(w => w.ClassName == ProcessWindows.ConsoleClass).ToList();
+        return FocusRules.IsHostConsoleInFront(snapshot.ForegroundWindow.ToInt64(), ProcessWindows.SelfAndAncestors(claudePid),
+            pid => consoles.FirstOrDefault(w => w.ProcessId == pid)?.Handle.ToInt64());
     }
 
     // MARK: actions

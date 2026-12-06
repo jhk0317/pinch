@@ -15,8 +15,9 @@ public static class FocusRules
         {
             case NavigationTarget.WindowsTerminal:
                 if (!IsWindowsTerminal(focus.ForegroundProcess)) return false;
-                var picked = TerminalTabs.PickByName(focus.ForegroundTabs, sessionName);
-                if (picked is { Selected: true }) return true;
+                // Only an exact title counts here (a task summary that merely mentions the name is another session's).
+                var named = focus.ForegroundTabs.Where(t => TerminalTabs.IsExactly(t.Title, sessionName)).ToList();
+                if (named is [{ Selected: true }]) return true;
                 return claudeSessionsInWindowsTerminal == 1
                     && focus.ForegroundTabs.Any(t => t.Selected && TerminalTabs.IsClaudeTitle(t.Title));
             case NavigationTarget.Console c:
@@ -25,6 +26,22 @@ public static class FocusRules
                 return false;
         }
     }
+
+    /// <summary>
+    /// The console window that hosts claude: the window of the nearest process in <paramref name="chain"/> (claude,
+    /// then its ancestors, nearest first) that owns one. A console further up the chain is another window (e.g. the
+    /// cmd that ran <c>start pwsh</c>), so only this one counts.
+    /// </summary>
+    public static long? HostConsoleWindow(IReadOnlyList<int> chain, Func<int, long?> consoleWindowOf)
+    {
+        foreach (var pid in chain)
+            if (consoleWindowOf(pid) is { } window) return window;
+        return null;
+    }
+
+    /// <summary>The foreground window is the console window that hosts claude.</summary>
+    public static bool IsHostConsoleInFront(long foregroundWindow, IReadOnlyList<int> chain, Func<int, long?> consoleWindowOf) =>
+        foregroundWindow != 0 && HostConsoleWindow(chain, consoleWindowOf) == foregroundWindow;
 
     static bool IsWindowsTerminal(string? process) =>
         process is not null && Path.GetFileNameWithoutExtension(process).Equals("WindowsTerminal", StringComparison.OrdinalIgnoreCase);

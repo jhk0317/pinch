@@ -71,4 +71,30 @@ public class NavigationTests
         Assert.False(FocusRules.IsLookingAt(Wt, new FocusState(60, "WindowsTerminal", sel, null), 1, "my task"));
         Assert.False(FocusRules.IsLookingAt(new NavigationTarget.Console(9), new FocusState(120, "conhost", [], 9), 0));
     }
+
+    [Fact]
+    public void AnotherSessionsTaskSummaryMentioningTheNameIsNotLooking()
+    {
+        // Session A (folder "pinch") alerts while the user reads session B's tab, whose summary mentions "pinch".
+        var tabs = new[] { Tab(0, "◑ fix pinch hook path", true), Tab(1, "✳ Claude Code") };
+        Assert.False(FocusRules.IsLookingAt(Wt, new FocusState(1, "WindowsTerminal", tabs, null), 2, "pinch"));
+        // The exact title (alone or after a glyph) still counts.
+        Assert.True(FocusRules.IsLookingAt(Wt, new FocusState(1, "WindowsTerminal", [Tab(0, "✳ pinch", true), Tab(1, "◑ fix pinch")], null), 2, "pinch"));
+        Assert.True(TerminalTabs.IsExactly("✳ Alpha", "alpha"));
+        Assert.False(TerminalTabs.IsExactly("✳ Alpha reply", "alpha"));
+        Assert.False(TerminalTabs.IsExactly("✳ Alpha", " "));
+    }
+
+    [Fact]
+    public void OnlyTheConsoleThatHostsClaudeCounts()
+    {
+        // claude (1) runs in pwsh (2, window Y = 200), started from cmd (3, window X = 300) with "start pwsh".
+        int[] chain = [1, 2, 3];
+        long? WindowOf(int pid) => pid switch { 2 => 200, 3 => 300, _ => null };
+        Assert.Equal(200, FocusRules.HostConsoleWindow(chain, WindowOf));
+        Assert.True(FocusRules.IsHostConsoleInFront(200, chain, WindowOf));
+        Assert.False(FocusRules.IsHostConsoleInFront(300, chain, WindowOf));
+        Assert.False(FocusRules.IsHostConsoleInFront(0, chain, _ => null));
+        Assert.False(FocusRules.IsHostConsoleInFront(300, chain, _ => null));
+    }
 }

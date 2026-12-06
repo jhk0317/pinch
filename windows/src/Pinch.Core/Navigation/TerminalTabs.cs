@@ -25,6 +25,16 @@ public static class TerminalTabs
         return claude.Count == 1 ? claude[0] : null;
     }
 
+    /// <summary>The title is the name itself, alone or after one spinner glyph and a space ("✳ alpha"); never a title that only contains it.</summary>
+    public static bool IsExactly(string title, string sessionName)
+    {
+        var name = sessionName.Trim();
+        if (name.Length == 0) return false;
+        var t = title.Trim();
+        if (t.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        return t.Length > 2 && IsSpinner(t[0]) && t[1] == ' ' && t[2..].Trim().Equals(name, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// A spinner or ✳ first, then "Claude Code" (idle) or, after one of Claude Code's own glyphs (✳ ✻ ✶ ✢, the
     /// circle spinner ◐◓◑◒ or a braille spinner), any task name, e.g. "◑ fix login bug" (seen on Windows, 2026-12-07).
