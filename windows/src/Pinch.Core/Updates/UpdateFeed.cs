@@ -92,6 +92,19 @@ public static partial class UpdateFeed
         return yPre is null ? -1 : string.CompareOrdinal(xPre, yPre);
     }
 
+    /// <summary>
+    /// Whether a downloaded installer may install: its own version (<paramref name="fileVersion"/>, the ProductVersion
+    /// inside the signed file; Inno's <c>AppVersion</c>, from VERSION) is the feed's <paramref name="feedVersion"/> and
+    /// above <paramref name="currentVersion"/>. The feed's <c>sparkle:version</c> isn't covered by the signature, so this
+    /// stops an older, genuinely signed installer relabelled as a newer one (a downgrade, repeated every day).
+    /// </summary>
+    public static bool AcceptVersion(string feedVersion, string? fileVersion, string currentVersion)
+    {
+        var own = fileVersion?.Trim();
+        return !string.IsNullOrEmpty(own) && VersionPattern().IsMatch(own)
+            && CompareVersions(own, feedVersion) == 0 && CompareVersions(own, currentVersion) > 0;
+    }
+
     /// <summary>Base64 of a raw 32-byte Ed25519 public key (Config/app.env <c>SPARKLE_PUBLIC_KEY</c>, Sparkle's format).</summary>
     public static bool IsPublicKey(string publicKeyBase64) => Decode(publicKeyBase64) is { Length: PublicKeySize };
 

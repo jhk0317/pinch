@@ -146,6 +146,23 @@ public class UpdateFeedTests
         Assert.False(UpdateFeed.VerifySignature(installer, signature, ""));
     }
 
+    [Theory]
+    // The signed installer's own version (Inno's ProductVersion, from VERSION) must be the feed's and above this copy's:
+    // the feed's sparkle:version isn't signed, so an older signed installer relabelled "99.0" is refused.
+    [InlineData("0.5.0", "0.5.0", "0.4.4", true)]
+    [InlineData("0.5.0", "0.5", "0.4.4", true)]
+    [InlineData("99.0", "0.4.3", "0.4.4", false)]
+    [InlineData("99.0", "0.5.0", "0.4.4", false)]
+    [InlineData("0.4.4", "0.4.4", "0.4.4", false)]
+    [InlineData("0.5.0", "0.4.0", "0.4.4", false)]
+    [InlineData("0.5.0", null, "0.4.4", false)]
+    [InlineData("0.5.0", "", "0.4.4", false)]
+    [InlineData("0.5.0", " 0.5.0 ", "0.4.4", true)]
+    public void AcceptsOnlyTheSignedFilesOwnNewerVersion(string feedVersion, string? fileVersion, string currentVersion, bool expected)
+    {
+        Assert.Equal(expected, UpdateFeed.AcceptVersion(feedVersion, fileVersion, currentVersion));
+    }
+
     [Fact]
     public void TheMacsPublicKeyHasTheRightShape()
     {

@@ -34,20 +34,27 @@ public sealed class Updater : IDisposable
     /// <summary>The installer's switches: silent, no reboot, close Pinch and start it again afterwards.</summary>
     public static readonly string[] InstallerSwitches = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"];
     const long MaxDownload = 512L * 1024 * 1024;
+    /// <summary>The feed is read whole into memory: the same cap as <see cref="UpdateFeed.PickWindowsItem"/>'s parser.</summary>
+    const long MaxFeed = 16L * 1024 * 1024;
 
     readonly PreferencesStore preferences;
     readonly Strings strings;
-    readonly HttpClient http;
+    readonly HttpClient feedHttp;
+    readonly HttpClient downloadHttp;
     readonly UpdateInstallGate gate = new();
     readonly HashSet<string> loggedProblems = [];
     string? readyFile;
     string? readySignature;
+    string? readyFeedVersion;
     bool busy;
 
     public string FeedUrl { get; }
     public string PublicKey { get; }
     public string CurrentVersion { get; }
-    /// <summary>Log the installer's command instead of running it (a copy that isn't installed, or <c>PINCH_UPDATE_DRY_RUN=1</c>).</summary>
+    /// <summary>
+    /// Log the installer's command instead of running it: a copy that isn't installed, <c>PINCH_UPDATE_DRY_RUN=1</c>, or an
+    /// installed copy given <c>PINCH_FEED_URL</c> / <c>PINCH_PUBLIC_KEY</c> (a test feed never installs over a real install).
+    /// </summary>
     public bool DryRun { get; }
     /// <summary>A newer version found while automatic installs are off: the menu offers it until the user looks.</summary>
     public string? WaitingUpdate { get; private set; }
@@ -68,12 +75,21 @@ public sealed class Updater : IDisposable
         PublicKey = publicKey;
         CurrentVersion = currentVersion;
         DryRun = dryRun;
-        http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        feedHttp = Client(currentVersion, MaxFeed, TimeSpan.FromMinutes(1));
+        downloadHttp = Client(currentVersion, MaxDownload, TimeSpan.FromMinutes(10));
+    }
+
+    /// <summary>A client that never buffers more than <paramref name="maxBytes"/> of a response.</summary>
+    static HttpClient Client(string currentVersion, long maxBytes, TimeSpan timeout)
+    {
+        var client = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
         {
-            Timeout = TimeSpan.FromMinutes(5),
+            Timeout = timeout,
+            MaxResponseContentBufferSize = maxBytes,
         };
         // Only Pinch's version, like the Mac's Sparkle request (no system profile).
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Pinch/{currentVersion}");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Pinch/{currentVersion}");
+        return client;
     }
 
     /// <summary>The Config/app.env value embedded at build (Pinch.App.csproj's AssemblyMetadata).</summary>
@@ -107,7 +123,9 @@ public sealed class Updater : IDisposable
             Log.Write($"{StartFailure}: the public key isn't a base64 Ed25519 key");
             return null;
         }
-        var dryRun = !installed || environment.GetValueOrDefault("PINCH_UPDATE_DRY_RUN") == "1";
+        var overridden = testFeed is not null || environment.GetValueOrDefault("PINCH_PUBLIC_KEY") is { Length: > 0 };
+        if (installed && overridden) Log.Write("updates: PINCH_FEED_URL / PINCH_PUBLIC_KEY on an installed copy: dry run, the installer is never run");
+        var dryRun = !installed || overridden || environment.GetValueOrDefault("PINCH_UPDATE_DRY_RUN") == "1";
         Log.Write($"updates: feed {feedUrl}{(testFeed is not null ? " (PINCH_FEED_URL)" : "")}, version {currentVersion}{(dryRun ? ", dry run (the installer is not run)" : "")}");
         return new Updater(preferences, strings, feedUrl, key, currentVersion, dryRun);
     }
@@ -187,7 +205,7 @@ public sealed class Updater : IDisposable
     {
         try
         {
-            using var response = await http.GetAsync(FeedUrl, HttpCompletionOption.ResponseContentRead);
+            using var response = await feedHttp.GetAsync(FeedUrl, HttpCompletionOption.ResponseContentRead);
             // A private repository's release files need credentials: 404 (or 401/403) is "nothing new".
             if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
@@ -211,9 +229,9 @@ public sealed class Updater : IDisposable
         try
         {
             if (item.Length > MaxDownload) throw new IOException($"the installer is too large ({item.Length} bytes)");
-            using var response = await http.GetAsync(item.Url, HttpCompletionOption.ResponseHeadersRead);
+            // Read whole by the client, so its MaxResponseContentBufferSize (MaxDownload) stops anything larger.
+            using var response = await downloadHttp.GetAsync(item.Url, HttpCompletionOption.ResponseContentRead);
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxDownload) throw new IOException("the installer is too large");
             var bytes = await response.Content.ReadAsByteArrayAsync();
             if (item.Length > 0 && bytes.LongLength != item.Length)
             {
@@ -227,15 +245,17 @@ public sealed class Updater : IDisposable
             }
             var folder = Path.Combine(Path.GetTempPath(), "pinch-update");
             Directory.CreateDirectory(folder);
-            foreach (var old in Directory.EnumerateFiles(folder, "Pinch-*-setup.exe"))
-            {
-                try { File.Delete(old); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
+            foreach (var old in Directory.EnumerateFiles(folder, "Pinch-*-setup.exe")) TryDelete(old);
             var file = Path.Combine(folder, $"Pinch-{item.Version}-setup.exe");
             await File.WriteAllBytesAsync(file, bytes);
+            if (!OwnVersionAccepted(file, item.Version))
+            {
+                TryDelete(file);
+                return false;
+            }
             readyFile = file;
             readySignature = item.EdSignature;
+            readyFeedVersion = item.Version;
             gate.Ready(item.Version, DateTimeOffset.Now);
             WaitingUpdate = null;
             Log.Write($"updates: {item.Version} downloaded and verified ({bytes.LongLength} bytes); waiting for a quiet moment");
@@ -261,42 +281,77 @@ public sealed class Updater : IDisposable
 
     void Install(DateTimeOffset now)
     {
-        if (!gate.MayAttempt(now) || readyFile is not { } file || readySignature is not { } signature) return;
+        if (!gate.MayAttempt(now) || readyFile is not { } file || readySignature is not { } signature || readyFeedVersion is not { } version) return;
         gate.Attempted(now);
-        // Checked again right before it runs: the file sat in %TEMP% while it waited.
+        // Checked again right before it runs (the file sat in %TEMP% while it waited), through a handle that lets others
+        // only read it, kept open until the installer has started: nothing can change or replace it in between.
+        FileStream handle;
         byte[] bytes;
-        try { bytes = File.ReadAllBytes(file); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Problem($"the downloaded update is gone ({e.Message}); it downloads again");
-            Forget();
-            return;
-        }
-        if (!UpdateFeed.VerifySignature(bytes, signature, PublicKey))
-        {
-            Problem("refused to run the downloaded update: its file changed since it was verified");
-            Forget();
-            return;
-        }
-        var command = $"\"{file}\" {string.Join(' ', InstallerSwitches)}";
-        if (DryRun)
-        {
-            LogOnce("dry run " + command, $"updates: dry run: would mark the relaunch and run {command}");
-            return;
-        }
-        Log.Write($"updates: installing {ReadyVersion} and relaunching: {command}");
-        preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = now);
         try
         {
-            var info = new ProcessStartInfo(file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file)! };
-            foreach (var argument in InstallerSwitches) info.ArgumentList.Add(argument);
-            Process.Start(info)?.Dispose();
+            handle = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            bytes = new byte[handle.Length];
+            handle.ReadExactly(bytes);
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
-            Problem("could not run the installer: " + e.Message);
+            Problem($"the downloaded update can't be opened ({e.Message}); it downloads again");
+            Forget();
+            return;
         }
+        using (handle)
+        {
+            if (!UpdateFeed.VerifySignature(bytes, signature, PublicKey))
+            {
+                Problem("refused to run the downloaded update: its file changed since it was verified");
+                Forget();
+                return;
+            }
+            if (!OwnVersionAccepted(file, version))
+            {
+                Forget();
+                return;
+            }
+            var command = $"\"{file}\" {string.Join(' ', InstallerSwitches)}";
+            if (DryRun)
+            {
+                LogOnce("dry run " + command, $"updates: dry run: would mark the relaunch and run {command}");
+                return;
+            }
+            Log.Write($"updates: installing {ReadyVersion} and relaunching: {command}");
+            preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = now);
+            try
+            {
+                var info = new ProcessStartInfo(file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file)! };
+                foreach (var argument in InstallerSwitches) info.ArgumentList.Add(argument);
+                Process.Start(info)?.Dispose();
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                preferences.UpdateWindows(p => p.UpdateRelaunchMarkedAt = null);
+                Problem("could not run the installer: " + e.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The signed installer's own version (its ProductVersion: Inno's <c>AppVersion</c>, from VERSION) must be the feed's
+    /// and newer than this copy (<see cref="UpdateFeed.AcceptVersion"/>): the feed's version isn't signed.
+    /// </summary>
+    bool OwnVersionAccepted(string file, string feedVersion)
+    {
+        string? own;
+        try { own = FileVersionInfo.GetVersionInfo(file).ProductVersion; }
+        catch (Exception e) when (e is FileNotFoundException or IOException) { own = null; }
+        if (UpdateFeed.AcceptVersion(feedVersion, own, CurrentVersion)) return true;
+        Problem($"refused the {feedVersion} download: the installer itself is version \"{own ?? "none"}\" (this copy is {CurrentVersion})");
+        return false;
+    }
+
+    static void TryDelete(string file)
+    {
+        try { File.Delete(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     void Forget()
@@ -304,6 +359,7 @@ public sealed class Updater : IDisposable
         gate.Clear();
         readyFile = null;
         readySignature = null;
+        readyFeedVersion = null;
         Changed?.Invoke();
     }
 
@@ -328,5 +384,9 @@ public sealed class Updater : IDisposable
 
     void Tell(string title, string body) => UninstallDialog.Ask(title, body, [strings.T("onboarding.done")], DialogStyle.Informational);
 
-    public void Dispose() => http.Dispose();
+    public void Dispose()
+    {
+        feedHttp.Dispose();
+        downloadHttp.Dispose();
+    }
 }
