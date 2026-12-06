@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -33,8 +34,8 @@ public sealed class InstallTarget(string name, Func<string> settingsPath, Func<(
 /// The first run (Mac <c>OnboardingView</c>, inventory §2; Windows spec §5.6): 1 install the hooks with consent (where,
 /// which file, a backup first; usage too, on by default), 2 pick a sound, 3 what to hold back while the screen is
 /// shared, 4 wait for a real signal from Claude Code, a test alert and "Open at login", Done. Shown at every launch until
-/// Done; the close box only hides it until the next launch (Esc does nothing, like the Mac). One window, 540 wide, as
-/// tall as its step; Enter presses the step's main button.
+/// Done; Esc or the close box only hide it until the next launch (<c>OnboardingDone</c> stays false; the Mac's ⌘W).
+/// One window, 540 wide, as tall as its step; Enter presses the step's main button.
 /// </summary>
 public sealed class OnboardingWindow : Window
 {
@@ -121,6 +122,13 @@ public sealed class OnboardingWindow : Window
             if (!model.Prefs.OnboardingDone) Log.Write("onboarding closed before Done; it comes back at the next launch");
         };
         SizeChanged += (_, _) => KeepOnScreen();
+        // Esc closes it like the close box (after a control that took its own Esc, e.g. an open drop-down; as Settings).
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || e.Handled) return;
+            e.Handled = true;
+            Close();
+        };
     }
 
     public int Step => step;

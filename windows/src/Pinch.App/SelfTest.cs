@@ -219,7 +219,14 @@ public static partial class SelfTest
                     view.Arrange(new System.Windows.Rect(view.DesiredSize));
                     ok &= window.Step == step && view.DesiredSize.Height > 150;
                 }
-                window.Close();
+                // Esc closes it like the close box, and the first run isn't finished by that.
+                var closed = false;
+                window.Closed += (_, _) => closed = true;
+                using (var source = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("selftest")))
+                    window.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.Escape)
+                        { RoutedEvent = System.Windows.Input.Keyboard.KeyDownEvent });
+                ok &= closed;
+                if (!closed) window.Close();
                 // Building it never finishes the first run or touches the login item.
                 return ok && !model.Prefs.OnboardingDone && model.LoginItem.ValueName == LoginItem.DevName;
             });
