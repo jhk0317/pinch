@@ -21,7 +21,7 @@ public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList
 /// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5, §5.11): the usage section (or the
 /// offer to turn it on) with the claude.ai link, the hooks' health, "go to the newest" and "dismiss all" while alerts
 /// wait, the sessions (those needing a look first, a drawn marker at the left, state, time and terminal on the right),
-/// the sharing note, snooze, Settings…, quit. Updates and uninstall come with their plans. Shown in Pinch's own window
+/// the sharing note, snooze, Settings…, uninstall, quit. Updates come with Plan 5. Shown in Pinch's own window
 /// (<see cref="MenuWindow"/>).
 /// </summary>
 public static class MenuBuilder
@@ -52,6 +52,7 @@ public static class MenuBuilder
         if (model.IsQuietForSharing) menu.Add(new(s.T("menu.sharingQuiet")));
         menu.Add(SnoozeItem(model, now));
         menu.Add(new(s.T("menu.settings"), () => model.OpenSettings()));
+        menu.Add(new(s.F("menu.uninstall", AppPaths.AppName), model.ConfirmUninstall));
         menu.Add(new(s.T("menu.quit"), () => Application.Current.Shutdown()));
         return menu;
     }

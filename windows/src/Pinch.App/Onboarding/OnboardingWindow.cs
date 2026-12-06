@@ -12,8 +12,8 @@ using Pinch.Core;
 namespace Pinch.App.Onboarding;
 
 /// <summary>
-/// One place Pinch can install its hooks (and the usage status line) in: Windows now; Task 6 adds a row per WSL distro
-/// (unavailable ones shown, with the reason, and not chosen).
+/// One place Pinch can install its hooks (and the usage status line) in: Windows, and a row per WSL distro (unavailable
+/// ones shown, with the reason, and not chosen).
 /// </summary>
 public sealed class InstallTarget(string name, Func<string> settingsPath, Func<(bool Installed, string? Message)> install)
 {
@@ -50,6 +50,9 @@ public sealed class OnboardingWindow : Window
     readonly ContentControl stepHost = new() { Focusable = false };
     readonly (SettingsForm Form, FrameworkElement View)[] steps;
     readonly List<InstallTarget> targets = [];
+    readonly StackPanel targetRows = new();
+    readonly List<Action> targetRefreshers = [];
+    bool refreshingRows;
     readonly DispatcherTimer timer;
 
     int step = 1;
@@ -115,10 +118,15 @@ public sealed class OnboardingWindow : Window
         timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh(), Dispatcher);
         timer.Start();
         model.StateChanged += Refresh;
+        // The WSL distros are looked for now (seconds; their rows come in when they answer).
+        model.WslChanged += OnWslChanged;
+        if (model.Wsl is not null) OnWslChanged();
+        model.RefreshWsl();
         Closed += (_, _) =>
         {
             timer.Stop();
             model.StateChanged -= Refresh;
+            model.WslChanged -= OnWslChanged;
             if (!model.Prefs.OnboardingDone) Log.Write("onboarding closed before Done; it comes back at the next launch");
         };
         SizeChanged += (_, _) => KeepOnScreen();
@@ -202,35 +210,15 @@ public sealed class OnboardingWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(Paragraph(s.T("onboarding.step1.body"), colors.Text));
 
-        // Where to install: one row per environment (Task 6 adds the WSL distros).
+        // Where to install: one row per environment (Windows, then each WSL distro once it has been looked for).
         panel.Children.Add(new TextBlock { Text = s.T("onboarding.environments"), FontWeight = FontWeights.SemiBold, Foreground = colors.Text, Margin = new Thickness(0, 12, 0, 2) });
-        foreach (var target in targets)
+        panel.Children.Add(targetRows);
+        BuildTargetRows(form);
+        form.OnRefresh(() =>
         {
-            var box = new CheckBox { Content = target.Name, Margin = new Thickness(0, 4, 0, 0), IsEnabled = target.Available };
-            box.Checked += (_, _) => { target.Chosen = true; form.Refresh(); };
-            box.Unchecked += (_, _) => { target.Chosen = false; form.Refresh(); };
-            form.OnRefresh(() =>
-            {
-                var on = target.Chosen && target.Available;
-                if (box.IsChecked != on) box.IsChecked = on;
-                var enabled = target.Available && !installed;
-                if (box.IsEnabled != enabled) box.IsEnabled = enabled;
-            });
-            panel.Children.Add(box);
-            var details = new StackPanel { Margin = new Thickness(28, 0, 0, 0) };
-            var file = SettingsForm.SelectableText();
-            file.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-            file.Foreground = colors.Text;
-            form.OnRefresh(() =>
-            {
-                var text = s.F("onboarding.step1.file", target.SettingsPath());
-                if (file.Text != text) file.Text = text;
-            });
-            if (target.Available) details.Children.Add(file);
-            details.Children.Add(form.Caption(target.Note, () => colors.Secondary));
-            if (!target.Available && target.Reason is { } reason) details.Children.Add(Paragraph("⚠ " + reason, colors.Warning, 12));
-            panel.Children.Add(details);
-        }
+            foreach (var refresh in targetRefreshers) refresh();
+        });
+        panel.Children.Add(Spaced(form.Caption(() => model.WslChecking ? "⏳ " + s.T("settings.environments.wsl.checking") : null, () => colors.Secondary), 4));
         panel.Children.Add(Spaced(form.Caption(() => targets.Any(t => t.Chosen && t.Available) || installed ? null : s.T("onboarding.environments.none"),
             () => colors.Warning, warningSign: true), 6));
 
@@ -261,19 +249,92 @@ public sealed class OnboardingWindow : Window
         return (form, panel);
     }
 
+    /// <summary>The environment rows (checkbox, file, note or reason), rebuilt when the WSL distros come in.</summary>
+    void BuildTargetRows(SettingsForm form)
+    {
+        var s = model.Strings;
+        targetRows.Children.Clear();
+        targetRefreshers.Clear();
+        foreach (var target in targets)
+        {
+            var box = new CheckBox { Content = target.Name, Margin = new Thickness(0, 4, 0, 0), IsEnabled = target.Available };
+            box.Checked += (_, _) => { if (!refreshingRows) { target.Chosen = true; form.Refresh(); } };
+            box.Unchecked += (_, _) => { if (!refreshingRows) { target.Chosen = false; form.Refresh(); } };
+            targetRows.Children.Add(box);
+            var details = new StackPanel { Margin = new Thickness(28, 0, 0, 0) };
+            var file = SettingsForm.SelectableText();
+            file.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+            file.Foreground = colors.Text;
+            if (target.Available) details.Children.Add(file);
+            var note = Paragraph("", colors.Secondary, 12);
+            details.Children.Add(note);
+            if (!target.Available && target.Reason is { } reason) details.Children.Add(Paragraph("⚠ " + reason, colors.Warning, 12));
+            targetRows.Children.Add(details);
+            targetRefreshers.Add(() =>
+            {
+                refreshingRows = true;
+                try
+                {
+                    var on = target.Chosen && target.Available;
+                    if (box.IsChecked != on) box.IsChecked = on;
+                    var enabled = target.Available && !installed;
+                    if (box.IsEnabled != enabled) box.IsEnabled = enabled;
+                }
+                finally { refreshingRows = false; }
+                var text = s.F("onboarding.step1.file", target.SettingsPath());
+                if (file.Text != text) file.Text = text;
+                var line = target.Note();
+                if (note.Text != (line ?? "")) note.Text = line ?? "";
+                SettingsForm.Show(note, line is not null);
+            });
+        }
+    }
+
+    /// <summary>
+    /// The WSL distros came in (or changed): a row each, after Windows. An installable one is chosen unless the user
+    /// unticked it already; one that can't run the hooks shows why and can't be chosen.
+    /// </summary>
+    void OnWslChanged()
+    {
+        var s = model.Strings;
+        var before = targets.Skip(1).ToDictionary(t => t.Name, t => t.Chosen);
+        targets.RemoveRange(1, targets.Count - 1);
+        foreach (var e in model.Wsl ?? [])
+        {
+            var name = s.F("settings.environments.wsl", e.Distro);
+            var distro = e;
+            targets.Add(new InstallTarget(name, () => distro.SettingsUncPath, () =>
+            {
+                var current = model.Wsl?.FirstOrDefault(x => x.Distro == distro.Distro) ?? distro;
+                var message = model.InstallWsl(current, alsoUsage, out var done);
+                return (done, message);
+            })
+            {
+                Available = e.Installable,
+                Reason = e.ReasonKey is { } key ? s.T(key) : null,
+                Chosen = e.Installable && before.GetValueOrDefault(name, true),
+            });
+        }
+        BuildTargetRows(steps[0].Form);
+        Refresh();
+    }
+
     void Install()
     {
         var messages = new List<string>();
         var any = false;
-        foreach (var target in targets.Where(t => t.Chosen && t.Available))
+        var windows = false;
+        foreach (var target in targets.Where(t => t.Chosen && t.Available).ToList())
         {
             var (done, message) = target.Install();
             any |= done;
+            if (ReferenceEquals(target, targets[0])) windows = done;
             if (message is not null) messages.Add(targets.Count > 1 ? target.Name + ": " + message : message);
         }
         installed = any;
         hookMessage = messages.Count == 0 ? null : string.Join(Environment.NewLine, messages);
-        if (installed && alsoUsage) usageMessage = model.TurnOnUsage();
+        // Windows' status line goes in with Windows' hooks (each WSL distro got its own with its hooks).
+        if (windows && alsoUsage) usageMessage = model.TurnOnUsage();
         Log.Write($"onboarding install: installed {installed}, usage {(installed && alsoUsage ? (usageMessage is null ? "on" : "failed") : "not asked")}");
         model.CheckHealth();
         Refresh();

@@ -132,3 +132,74 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
     /// <summary>The words for a failed install or removal: <c>error.invalidJSON</c>, <c>error.shape</c>, else <c>error.generic</c>.</summary>
     public static string Message(Exception error, Strings strings) => StatusLineSetup.Message(error, strings);
 }
+
+/// <summary>
+/// Pinch's hooks and status line in one WSL distro's settings file (Windows spec §6.3), through the same
+/// <see cref="SettingsFile"/> rules as Windows (backup, line ends and key order kept, UTF-8 without BOM), read and
+/// written at its <c>\\wsl.localhost\…</c> path. The entries are <see cref="WslHookCommand"/>'s shell form, which runs
+/// this copy's helper through <c>/mnt/&lt;drive&gt;/…</c>; they are recognised by that path.
+/// </summary>
+public sealed class WslHookSetup(AppPaths paths, WslEnvironment environment, string? bundledHelper = null)
+{
+    public WslEnvironment Environment { get; } = environment;
+    public string SettingsPath => Environment.SettingsUncPath;
+    public WslHookCommand Form { get; } = new(environment.Distro, paths.HelperExecutable);
+
+    public bool IsInstalled => Check(text => HookInstaller.IsInstalled(text, Form.Command));
+    public bool IsStatusLineInstalled => Check(text => StatusLineInstaller.IsInstalled(text, Form.Marker, Form));
+
+    /// <summary>The file mentions this copy's helper (hooks or status line, even in a file that no longer parses): uninstall cleans it.</summary>
+    public bool Mentioned => Check(text => text.Contains($"'{Form.Marker}'", StringComparison.Ordinal), raw: true);
+
+    bool Check(Func<string, bool> test, bool raw = false)
+    {
+        if (SettingsPath.Length == 0) return false;
+        try { return new SettingsFile(SettingsPath).Read() is { } current && test(current.Text); }
+        catch (InstallerException) when (raw)
+        {
+            try { return test(File.ReadAllText(SettingsPath)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException) { return false; }
+    }
+
+    /// <summary>Puts the helper in place (as Windows), then the hooks. Returns the backup, if any. Refuses a distro that can't run them.</summary>
+    public string? Install()
+    {
+        if (!Environment.Installable) throw new InvalidOperationException("WSL distro " + Environment.Distro + " can't run Pinch's hooks: " + Environment.ReasonKey);
+        new HookSetup(paths, SettingsPath, bundledHelper).EnsureHelper();
+        var file = new SettingsFile(SettingsPath);
+        var current = file.Read();
+        var updated = HookInstaller.Install(current?.Text, Form.Entry(""));
+        return file.Write(updated, current, DateTimeOffset.Now);
+    }
+
+    /// <summary>Adds Pinch's status line (carrying the distro's own). Returns the backup, if any.</summary>
+    public string? InstallStatusLine()
+    {
+        if (!Environment.Installable) throw new InvalidOperationException("WSL distro " + Environment.Distro + " can't run Pinch's status line: " + Environment.ReasonKey);
+        new HookSetup(paths, SettingsPath, bundledHelper).EnsureHelper();
+        var file = new SettingsFile(SettingsPath);
+        var current = file.Read();
+        var updated = StatusLineInstaller.Install(current?.Text, paths.HelperExecutable, Form);
+        return file.Write(updated, current, DateTimeOffset.Now);
+    }
+
+    /// <summary>
+    /// This copy's hooks and status line out (the distro's own status line comes back): the hooks' backup, else the
+    /// status line's, else null when nothing changed. Works whether or not the distro can run Windows programs now.
+    /// </summary>
+    public string? Uninstall()
+    {
+        if (SettingsPath.Length == 0) return null;
+        var hooksBackup = HookSetup.RemoveHooks(SettingsPath, Form.Marker);
+        string? lineBackup = null;
+        var file = new SettingsFile(SettingsPath);
+        if (file.Read() is { } current)
+        {
+            var updated = StatusLineInstaller.Uninstall(current.Text, Form.Marker, Form);
+            if (updated != current.Text) lineBackup = file.Write(updated, current, DateTimeOffset.Now);
+        }
+        return hooksBackup ?? lineBackup;
+    }
+}

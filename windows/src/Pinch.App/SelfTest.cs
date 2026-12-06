@@ -125,6 +125,26 @@ public static partial class SelfTest
                 return !setup.IsInstalled && File.ReadAllText(settings) == original
                     && Directory.GetFiles(root, "no-helper-hooks-settings*").Length == 1;
             });
+            Check("WSL hooks and status line round-trip a CRLF settings file byte for byte", () =>
+            {
+                var paths = new AppPaths(Path.Combine(root, "wsl"));
+                var settings = Path.Combine(root, "wsl-settings.json");
+                var original = "{\r\n  \"model\": \"opus\",\r\n  \"statusLine\": {\r\n    \"type\": \"command\",\r\n    \"command\": \"echo mine\"\r\n  }\r\n}\r\n";
+                File.WriteAllText(settings, original);
+                var fakeHelper = Path.Combine(root, "fake-wsl-helper.exe");
+                File.WriteAllText(fakeHelper, "helper");
+                var setup = new WslHookSetup(paths, new WslEnvironment("Test-Distro", true, true, settings), fakeHelper);
+                setup.Install();
+                setup.InstallStatusLine();
+                var text = File.ReadAllText(settings);
+                var installed = setup.IsInstalled && setup.IsStatusLineInstalled && setup.Mentioned && text.Contains("\r\n", StringComparison.Ordinal)
+                    && text.Contains("PINCH_WSL_DISTRO", StringComparison.Ordinal) && text.Contains("'/mnt/", StringComparison.Ordinal);
+                var refused = false;
+                try { new WslHookSetup(paths, new WslEnvironment("Off", false, true, settings), fakeHelper).Install(); }
+                catch (InvalidOperationException) { refused = true; }
+                setup.Uninstall();
+                return installed && refused && File.ReadAllText(settings) == original && !setup.IsInstalled;
+            });
             Check("hook setup round-trips a settings file", () =>
             {
                 var paths = new AppPaths(Path.Combine(root, "hooks"));

@@ -43,6 +43,24 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        if (args.Length >= 1 && args[0] == "--wsl-info")
+        {
+            // Dev aid: the WSL distros as Pinch sees them (read only: probes inside each distro, reads its settings file).
+            SelfTest.AttachParentConsole();
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            var env = Environment();
+            Console.WriteLine(WslEnvironments.Describe(env, AppPaths.Default(env)));
+            Shutdown(0);
+            return;
+        }
+        if (args.Length >= 1 && args[0] == "--wsl-dev-install")
+        {
+            // Dev aid: Pinch's hooks and status line into every installable distro's redirected settings file. Only a
+            // development copy (NOTIFIER_ROOT) with NOTIFIER_WSL_SETTINGS_DIR set: never a distro's real file.
+            SelfTest.AttachParentConsole();
+            Shutdown(DevSettings.InstallWsl(Environment()));
+            return;
+        }
         if (args.Length >= 3 && args[0] == "--write-dev-settings")
         {
             Shutdown(DevSettings.Write(args[1], args[2]));
@@ -70,6 +88,11 @@ public partial class App : Application
         }
         if (args.Length == 1) Log.Write("started at login");
         model = new AppModel(Dispatcher, environment, AppContext.BaseDirectory);
+        model.ReleaseInstanceLock = () =>
+        {
+            instanceLock?.Dispose();
+            instanceLock = null;
+        };
         // A bug in one corner of the UI is logged and survived: the app's job is to keep watching sessions.
         DispatcherUnhandledException += (_, ex) =>
         {

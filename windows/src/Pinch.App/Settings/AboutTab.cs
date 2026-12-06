@@ -5,7 +5,7 @@ namespace Pinch.App.Settings;
 
 /// <summary>
 /// About (inventory §1.5, §9): the version, the About sentence, the coffee link, and Advanced (a test alert, the
-/// character folder). Updates come with Plan 5's updater and "Uninstall Pinch…" with Task 6; both stay hidden until then.
+/// character folder, "Uninstall Pinch…"). Updates come with Plan 5's updater and stay hidden until then.
 /// </summary>
 public sealed class AboutTab : ISettingsTab
 {
@@ -33,6 +33,7 @@ public sealed class AboutTab : ISettingsTab
         var advanced = form.AddSection(s.T("settings.advanced"));
         advanced.Add(SettingsForm.Buttons(form.Button(() => s.T("settings.test"), () => model.InjectTestAlert(s.T("onboarding.testSession")))));
         advanced.Add(SettingsForm.Buttons(form.Button(() => s.T("settings.skin"), model.OpenSkinFolder)));
+        advanced.Add(SettingsForm.Buttons(form.Button(() => s.T("settings.uninstall"), model.ConfirmUninstall)));
     }
 
     public void Opened() { }

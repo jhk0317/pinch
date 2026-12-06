@@ -27,6 +27,12 @@ public static class Log
         }
     }
 
+    /// <summary>Stops writing the file (uninstall, before the data folder goes); lines still reach the debugger.</summary>
+    public static void Close()
+    {
+        lock (Gate) file = null;
+    }
+
     public static void Write(string message)
     {
         var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}";

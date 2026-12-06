@@ -47,3 +47,40 @@ public class WslHookTests
         Assert.Equal("my-line", (string)JsonNode.Parse(back)!["statusLine"]!["command"]!);
     }
 }
+
+public class WslStatusTests
+{
+    [Fact]
+    public void InteropOffSkipsDistro()
+    {
+        Assert.Equal((false, "settings.environments.wsl.noInterop"), WslStatus.Installable(interop: false, hasClaude: true));
+        Assert.Equal((false, "settings.environments.wsl.noInterop"), WslStatus.Installable(interop: false, hasClaude: false));
+        Assert.Equal((false, "settings.environments.wsl.noClaude"), WslStatus.Installable(interop: true, hasClaude: false));
+        Assert.Equal((true, (string?)null), WslStatus.Installable(interop: true, hasClaude: true));
+    }
+
+    [Fact]
+    public void ParsesTheDistroList()
+    {
+        // wsl.exe -l -q prints UTF-16 with CRLF; stray NULs and blank lines are dropped.
+        Assert.Equal(["Ubuntu-22.04", "Debian"], WslStatus.ParseDistros("Ubuntu-22.04\r\n\0Debian\r\n\r\n"));
+        Assert.Empty(WslStatus.ParseDistros(""));
+    }
+
+    [Fact]
+    public void ParsesTheProbe()
+    {
+        var probe = WslStatus.ParseProbe("motd banner\nhome=/home/u\nclaude=/home/u/.local/bin/claude\ninterop=enabled\n");
+        Assert.Equal(("/home/u", true, true), (probe.Home, probe.HasClaude, probe.Interop));
+        var off = WslStatus.ParseProbe("home=/root\nclaude=\ninterop=\n");
+        Assert.Equal(("/root", false, false), (off.Home, off.HasClaude, off.Interop));
+        Assert.Null(WslStatus.ParseProbe("garbage").Home);
+    }
+
+    [Fact]
+    public void SettingsPathIsUnderWslLocalhost()
+    {
+        Assert.Equal(@"\\wsl.localhost\Ubuntu-22.04\home\u\.claude\settings.json", WslStatus.SettingsUncPath("Ubuntu-22.04", "/home/u/"));
+        Assert.Equal(@"D:\t\Ubuntu-22.04\settings.json", WslStatus.SettingsUncPath("Ubuntu-22.04", "/home/u", @"D:\t"));
+    }
+}

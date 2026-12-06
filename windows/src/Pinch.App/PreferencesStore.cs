@@ -27,6 +27,8 @@ public sealed class PreferencesStore
 {
     readonly string path;
 
+    /// <summary>preferences.json (uninstall deletes it).</summary>
+    public string FilePath => path;
     public AppPreferences Value { get; private set; } = new();
     public WindowsPreferences Windows { get; private set; } = new();
     public event Action? Changed;

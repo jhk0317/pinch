@@ -261,6 +261,18 @@
 "settings.environments" = "Installed environments";
 "settings.environments.windows" = "Windows";
 "settings.environments.installed" = "Installed";
+"settings.environments.wsl" = "%@ (WSL)";
+"settings.environments.wsl.checking" = "Looking for WSL distros…";
+"settings.environments.wsl.noInterop" = "Windows programs can't run in this distro (WSL interop is off), so Pinch's hooks couldn't reach Pinch.";
+"settings.environments.wsl.noClaude" = "Claude Code isn't installed in this distro.";
+"settings.environments.wsl.unreachable" = "This distro didn't answer in time.";
+
+/* Windows: uninstall */
+"uninstall.body.windows" = "This takes Pinch's hooks out of:\n%@\n(a backup of each file is kept next to it), turns off Open at login, deletes Pinch's data and preferences, and removes the app.\n\nYour other Claude Code settings stay as they are.";
+"uninstall.problem.loginItem.windows" = "Turn Pinch off in Settings → Apps → Startup.";
+"uninstall.problem.preferences.windows" = "Delete the file %@.";
+"uninstall.problem.data.windows" = "Delete the folder %@.";
+"uninstall.problem.app.windows" = "Delete the folder %@ (Pinch.exe is in it).";
 
 /* Windows: first run */
 "onboarding.environments" = "Install for";

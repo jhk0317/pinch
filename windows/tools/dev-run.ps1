@@ -11,17 +11,22 @@
   Settings tab as settings-<n>.png; with -Open onboarding, every first-run step as onboarding-<n>.png).
   -FirstRun makes it a first run: the copy's preferences are forgotten (so the first-run window shows) and the
   development settings file starts without Pinch's hooks or status line, for the first-run "Install" to add them.
+  -Wsl lets the copy see the WSL distros, with each distro's settings file redirected to
+  %TEMP%\pinch-dev\wsl\<distro>\settings.json (NOTIFIER_WSL_SETTINGS_DIR); without it a development copy leaves WSL out.
+  -Open uninstall shows "Uninstall Pinch…"; -Open uninstall:auto also presses each dialog's first button (saving the
+  dialogs' text and PNGs to PINCH_SNAPSHOT, else %TEMP%\pinch-uninstall-dialogs).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|onboarding|onboarding:<step 1-4>|activate:<session id>] [-Fresh] [-FirstRun] [-Stop]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|onboarding|onboarding:<step 1-4>|activate:<session id>|uninstall|uninstall:auto] [-Fresh] [-FirstRun] [-Wsl] [-Stop]
 #>
 param(
   [switch]$Build,
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
-  [ValidatePattern('^(menu|settings(:[0-4])?|onboarding(:[1-4])?|activate:.+)$')][string]$Open,
+  [ValidatePattern('^(menu|settings(:[0-4])?|onboarding(:[1-4])?|activate:.+|uninstall(:auto)?)$')][string]$Open,
   [switch]$Fresh,
-  [switch]$FirstRun
+  [switch]$FirstRun,
+  [switch]$Wsl
 )
 $ErrorActionPreference = 'Stop'
 
@@ -92,8 +97,9 @@ if (-not $FirstRun) {
   if ($write.ExitCode) { throw 'could not write the development settings' }
 }
 
-$saved = @{ NOTIFIER_ROOT = $env:NOTIFIER_ROOT; NOTIFIER_CLAUDE_SETTINGS = $env:NOTIFIER_CLAUDE_SETTINGS; NOTIFIER_OPEN = $env:NOTIFIER_OPEN }
+$saved = @{ NOTIFIER_ROOT = $env:NOTIFIER_ROOT; NOTIFIER_CLAUDE_SETTINGS = $env:NOTIFIER_CLAUDE_SETTINGS; NOTIFIER_OPEN = $env:NOTIFIER_OPEN; NOTIFIER_WSL_SETTINGS_DIR = $env:NOTIFIER_WSL_SETTINGS_DIR }
 try {
+  $env:NOTIFIER_WSL_SETTINGS_DIR = if ($Wsl) { Join-Path $dev 'wsl' } else { $null }
   $env:NOTIFIER_ROOT = $root
   $env:NOTIFIER_CLAUDE_SETTINGS = $settings
   $env:NOTIFIER_OPEN = if ($TestAlert) { 'test-alert' } elseif ($Open) { $Open } else { $null }

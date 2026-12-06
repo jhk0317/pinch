@@ -20,12 +20,14 @@ public interface ISettingsTab
 
 /// <summary>
 /// General (inventory §1.1): open at login, the shortcut, Claude Code's hooks (where, health, settings file, install /
-/// remove with the helper self-test, the result line), and the environments Pinch is installed in (Windows; Task 6 adds
-/// each WSL distro).
+/// remove with the helper self-test, the result line), and the environments Pinch is installed in: Windows, and each WSL
+/// distro (looked for when Settings opens) with its own Install / Remove, or why it can't have Pinch's hooks.
 /// </summary>
-public sealed class GeneralTab : ISettingsTab
+public sealed class GeneralTab : ISettingsTab, IDisposable
 {
     readonly AppModel model;
+    readonly System.Windows.Controls.StackPanel wslRows = new();
+    string? wslMessage;
     bool hooksInstalled;
     bool loginEnabled;
     string? hookMessage;
@@ -69,12 +71,70 @@ public sealed class GeneralTab : ISettingsTab
         var environments = form.AddSection(s.T("settings.environments"));
         environments.Add(form.Row(s.T("settings.environments.windows"),
             Bound(form, () => hooksInstalled ? s.T("settings.environments.installed") : s.T("settings.hooks.missing"), colors)));
+        environments.Add(wslRows, () => model.WslAllowed && wslRows.Children.Count > 0);
+        model.WslChanged += BuildWslRows;
+        BuildWslRows();
     }
 
     public void Opened()
     {
         hooksInstalled = model.Hooks.IsInstalled;
         loginEnabled = model.LoginItem.IsEnabled;
+        model.RefreshWsl();
+    }
+
+    public void Dispose() => model.WslChanged -= BuildWslRows;
+
+    /// <summary>
+    /// A row per distro: installed or not, and Install (with the usage status line when it is on for Windows) or Remove;
+    /// a distro that can't run the hooks shows why instead of a button. Rebuilt whenever the WSL state changes.
+    /// </summary>
+    void BuildWslRows()
+    {
+        var s = model.Strings;
+        var colors = Form.Colors;
+        wslRows.Children.Clear();
+        System.Windows.Controls.TextBlock Line(string text, System.Windows.Media.Brush brush) => new()
+        {
+            Text = text, Foreground = brush, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+        };
+        System.Windows.Controls.Button Act(string label, Action click)
+        {
+            var button = new System.Windows.Controls.Button { Content = label, Margin = new Thickness(10, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
+            button.Click += (_, _) =>
+            {
+                click();
+                BuildWslRows();
+                RefreshHookState();
+            };
+            return button;
+        }
+        foreach (var e in model.Wsl ?? [])
+        {
+            var right = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+            right.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = e.HooksInstalled ? s.T("settings.environments.installed") : s.T("settings.hooks.missing"),
+                Foreground = colors.Secondary, VerticalAlignment = VerticalAlignment.Center,
+            });
+            if (e.HooksInstalled || e.StatusLineInstalled) right.Children.Add(Act(s.T("settings.hooks.remove"), () => wslMessage = model.RemoveWsl(e)));
+            else if (e.Installable) right.Children.Add(Act(s.T("onboarding.install"), () => wslMessage = model.InstallWsl(e, model.UsageInstalled, out _)));
+            var row = Form.Row(s.F("settings.environments.wsl", e.Distro), right);
+            row.Margin = new Thickness(0, wslRows.Children.Count == 0 ? 0 : 8, 0, 0);
+            wslRows.Children.Add(row);
+            if (e.ReasonKey is { } reason && !e.HooksInstalled) wslRows.Children.Add(Line("⚠ " + s.T(reason), colors.Warning));
+        }
+        if (model.WslChecking) wslRows.Children.Add(Line("⏳ " + s.T("settings.environments.wsl.checking"), colors.Secondary));
+        if (wslMessage is not null)
+        {
+            var message = SettingsForm.SelectableText();
+            message.Text = wslMessage;
+            message.Foreground = colors.Secondary;
+            message.FontSize = 12;
+            message.Margin = new Thickness(0, 6, 0, 0);
+            wslRows.Children.Add(message);
+        }
+        Form.Refresh();
     }
 
     /// <summary>The Mac's HealthLine: the last signal, or an orange warning.</summary>

@@ -218,6 +218,24 @@ public sealed class AppModel : IDisposable
             };
             timer.Start();
         }
+        if (environment.GetValueOrDefault("NOTIFIER_OPEN") is "uninstall" or "uninstall:auto")
+        {
+            // Dev aid: "Uninstall Pinch…" once the rest is up. uninstall:auto (a development copy only: NOTIFIER_ROOT and
+            // NOTIFIER_CLAUDE_SETTINGS) presses each dialog's first button itself and saves the dialogs' text (and PNGs) to
+            // PINCH_SNAPSHOT, else %TEMP%\pinch-uninstall-dialogs.
+            var auto = environment["NOTIFIER_OPEN"] == "uninstall:auto";
+            if (auto && (UsesTestSettings && !string.IsNullOrEmpty(environment.GetValueOrDefault(AppPaths.RootOverrideKey))))
+                UninstallDialog.AutoAnswer = environment.GetValueOrDefault("PINCH_SNAPSHOT") is { Length: > 0 } folder
+                    ? folder : Path.Combine(Path.GetTempPath(), "pinch-uninstall-dialogs");
+            else if (auto) Log.Write("dev aid uninstall:auto refused: not a development copy");
+            var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(2) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                ConfirmUninstall();
+            };
+            timer.Start();
+        }
         PresentCommands([]);
     }
 
@@ -710,6 +728,276 @@ public sealed class AppModel : IDisposable
         }
     }
 
+    // MARK: WSL (Windows spec §6.3)
+
+    /// <summary>False in a development copy without <c>NOTIFIER_WSL_SETTINGS_DIR</c>: then no distro is ever looked at or changed.</summary>
+    public bool WslAllowed => WslEnvironments.Allowed(environment);
+    /// <summary>The distros found by the last look (<see cref="RefreshWsl"/>); null before the first.</summary>
+    public IReadOnlyList<WslEnvironment>? Wsl { get; private set; }
+    public bool WslChecking { get; private set; }
+    /// <summary>The WSL list or a distro's state changed (the first-run window and Settings rebuild their rows).</summary>
+    public event Action? WslChanged;
+
+    public WslHookSetup WslHooks(WslEnvironment e) => new(Paths, e, BundledHelper);
+
+    /// <summary>Looks for the WSL distros off the UI thread (it can take seconds and starts a stopped distro).</summary>
+    public void RefreshWsl()
+    {
+        if (WslChecking) return;
+        if (!WslAllowed)
+        {
+            if (Wsl is not null) return;
+            Wsl = [];
+            Log.Write("wsl: left out (a development copy without " + WslEnvironments.SettingsDirOverrideKey + ")");
+            WslChanged?.Invoke();
+            return;
+        }
+        WslChecking = true;
+        WslChanged?.Invoke();
+        Task.Run(ProbeWsl).ContinueWith(task => dispatcher.BeginInvoke(() =>
+        {
+            Wsl = task.IsCompletedSuccessfully ? task.Result : [];
+            WslChecking = false;
+            Log.Write("wsl: " + (Wsl.Count == 0 ? "no distros" : string.Join(", ", Wsl.Select(e =>
+                $"{e.Distro} ({(e.Installable ? "installable" : e.ReasonKey)}, hooks {e.HooksInstalled}, status line {e.StatusLineInstalled})"))));
+            CheckHealth();
+            WslChanged?.Invoke();
+            StateChanged?.Invoke();
+        }));
+    }
+
+    IReadOnlyList<WslEnvironment> ProbeWsl() => [.. WslEnvironments.List(environment).Select(WithState)];
+
+    WslEnvironment WithState(WslEnvironment e)
+    {
+        if (!e.Answered) return e;
+        var setup = WslHooks(e);
+        return e with { HooksInstalled = setup.IsInstalled, StatusLineInstalled = setup.IsStatusLineInstalled };
+    }
+
+    void Reread(WslEnvironment e)
+    {
+        if (Wsl is null) return;
+        var fresh = WithState(e);
+        Wsl = [.. Wsl.Select(x => x.Distro == e.Distro ? fresh : x)];
+        CheckHealth();
+        WslChanged?.Invoke();
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Pinch's hooks into one distro (with a backup), and its status line too when <paramref name="withUsage"/>. The line
+    /// to show (the backups, or the error); <paramref name="installed"/> says whether the hooks went in.
+    /// </summary>
+    public string? InstallWsl(WslEnvironment e, bool withUsage, out bool installed)
+    {
+        installed = false;
+        var setup = WslHooks(e);
+        try
+        {
+            var backup = setup.Install();
+            installed = true;
+            string? lineBackup = null;
+            if (withUsage)
+            {
+                StatusLine.Update(Prefs, Strings);   // the helper's settings exist before the line first runs
+                lineBackup = setup.InstallStatusLine();
+            }
+            var first = backup ?? lineBackup;
+            Log.Write($"wsl: installed in {e.Distro} ({e.SettingsUncPath}; usage {withUsage}; backup {(first is null ? "none" : Path.GetFileName(first))})");
+            return first is null ? null : Strings.F("settings.hooks.backup", first);
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or InstallerException or InvalidOperationException)
+        {
+            Log.Write($"wsl: could not install in {e.Distro}: {x.Message}");
+            return x is InvalidOperationException && e.ReasonKey is { } reason ? Strings.T(reason) : HookSetup.Message(x, Strings);
+        }
+        finally
+        {
+            Reread(e);
+        }
+    }
+
+    /// <summary>This copy's hooks and status line out of one distro (its own status line comes back). The line to show, or null.</summary>
+    public string? RemoveWsl(WslEnvironment e)
+    {
+        try
+        {
+            var backup = WslHooks(e).Uninstall();
+            Log.Write($"wsl: removed from {e.Distro} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            return backup is null ? null : Strings.F("settings.hooks.backup", backup);
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write($"wsl: could not remove from {e.Distro}: {x.Message}");
+            return HookSetup.Message(x, Strings);
+        }
+        finally
+        {
+            Reread(e);
+        }
+    }
+
+    // MARK: uninstall (inventory §4)
+
+    bool uninstalling;
+    /// <summary>Lets go of the instance lock so the data folder can go (set by <see cref="App"/>).</summary>
+    public Action? ReleaseInstanceLock { get; set; }
+
+    /// <summary>One settings file "Uninstall" cleans, and how (Windows form, or a distro's WSL form).</summary>
+    sealed record UninstallTarget(string File, Func<string?> Remove);
+
+    /// <summary>
+    /// The settings files Pinch's hooks are taken out of: the file in use and the standard one (only the test file in a
+    /// development copy), then every WSL distro whose file mentions this copy's helper (redirected ones only in a
+    /// development copy). Looks into WSL, so it can take a few seconds.
+    /// </summary>
+    List<UninstallTarget> UninstallTargets()
+    {
+        var wsl = WslAllowed ? ProbeWsl().Where(e => e.Answered && WslHooks(e).Mentioned).ToList() : [];
+        var byFile = wsl.ToDictionary(e => e.SettingsUncPath, StringComparer.OrdinalIgnoreCase);
+        var files = UsesTestSettings
+            ? [ClaudeSettingsPath, .. wsl.Select(e => e.SettingsUncPath)]
+            : UninstallPlan.SettingsFiles(ClaudeSettingsPath, ClaudeSettingsLocator.Standard(environment), false, wsl.Select(e => e.SettingsUncPath));
+        var hooksMarker = Hooks.Marker;
+        return [.. files.Select(file => byFile.TryGetValue(file, out var e)
+            ? new UninstallTarget(file, () => WslHooks(e).Uninstall())
+            : new UninstallTarget(file, () =>
+            {
+                // The status line too, putting back the user's own (Mac spec §5.11).
+                var hooksBackup = HookSetup.RemoveHooks(file, hooksMarker);
+                var lineBackup = new StatusLineSetup(Paths, file, Home, BundledHelper).Uninstall();
+                return hooksBackup ?? lineBackup;
+            }))];
+    }
+
+    /// <summary>
+    /// "Uninstall Pinch…" (menu and Settings › About): asks first (the Mac's warning alert with every settings file),
+    /// then <see cref="Uninstall"/>.
+    /// </summary>
+    public void ConfirmUninstall()
+    {
+        if (uninstalling) return;
+        Log.Write("uninstall: asking");
+        List<UninstallTarget> targets;
+        System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+        try { targets = UninstallTargets(); }
+        finally { System.Windows.Input.Mouse.OverrideCursor = null; }
+        var body = Strings.F("uninstall.body.windows", string.Join("\n", targets.Select(t => DisplayPath(t.File))));
+        var answer = UninstallDialog.Ask(Strings.F("uninstall.title", AppPaths.AppName), body,
+            [Strings.T("uninstall.confirm"), Strings.T("uninstall.cancel")], DialogStyle.Warning);
+        if (answer != 0)
+        {
+            Log.Write("uninstall: cancelled");
+            return;
+        }
+        Uninstall(targets);
+    }
+
+    /// <summary>Uninstalls without asking (Plan 5's installer calls this through the app): every environment Pinch is installed in.</summary>
+    public void Uninstall() => Uninstall(UninstallTargets());
+
+    /// <summary>
+    /// Inventory §4's order (<see cref="UninstallPlan"/>): the hooks and status line out of every file (a failure stops
+    /// everything else, the app keeps running), then open at login, the preferences, the data folder and the app, each
+    /// tried even when an earlier one failed. Then the report, and Pinch quits.
+    /// </summary>
+    void Uninstall(List<UninstallTarget> targets)
+    {
+        Log.Write("uninstall: " + string.Join(", ", targets.Select(t => t.File)));
+        var report = UninstallPlan.Run(new UninstallActions(this, targets), e => HookSetup.Message(e, Strings));
+        if (!report.Finished)
+        {
+            Log.Write($"uninstall stopped at {report.FailedFile}: {report.FailedMessage}");
+            UninstallDialog.Ask(Strings.T("uninstall.failed.title"), Strings.F("uninstall.failed.body", DisplayPath(report.FailedFile!), report.FailedMessage!),
+                [Strings.T("onboarding.done")], DialogStyle.Critical);
+            return;
+        }
+        var parts = new List<string>();
+        if (report.Backups.Count > 0) parts.Add(Strings.F("uninstall.done.backup", string.Join("\n", report.Backups.Select(DisplayPath))));
+        if (report.Problems.Count > 0)
+            parts.Add(Strings.T("uninstall.done.problems") + "\n" + string.Join("\n", report.Problems.Select(p => "• " + ProblemText(p))));
+        UninstallDialog.Ask(Strings.F("uninstall.done.title", AppPaths.AppName), string.Join("\n\n", parts), [Strings.T("onboarding.done")],
+            DialogStyle.Informational);
+        System.Windows.Application.Current?.Shutdown();
+    }
+
+    /// <summary>The Windows wording of what's left to do by hand (the Mac's <c>uninstall.problem.*</c> name macOS places).</summary>
+    string ProblemText(UninstallStep step) => step switch
+    {
+        UninstallStep.LoginItem => Strings.T("uninstall.problem.loginItem.windows"),
+        UninstallStep.Preferences => Strings.F("uninstall.problem.preferences.windows", Preferences.FilePath),
+        UninstallStep.Data => Strings.F("uninstall.problem.data.windows", Paths.Root),
+        _ => Strings.F("uninstall.problem.app.windows", AppDirectory.TrimEnd('\\')),
+    };
+
+    /// <summary>Stops everything that writes the data folder (the Mac's <c>isUninstalling</c>), once the hooks are out.</summary>
+    void StopForUninstall()
+    {
+        if (uninstalling) return;
+        uninstalling = true;
+        tickTimer?.Stop();
+        saveTimer?.Stop();
+        saveTimer = null;
+        watcher?.Dispose();
+        watcher = null;
+    }
+
+    /// <summary>The installer's uninstaller (Plan 5's Inno Setup) next to Pinch.exe.</summary>
+    string InstalledUninstaller => Path.Combine(AppDirectory, "unins000.exe");
+
+    /// <summary>
+    /// The app itself: an installed Pinch runs its installer's uninstaller (silently, once Pinch has quit), which takes
+    /// the app folder and the "Installed apps" entry. A copy without one (a development or unpacked copy) removes nothing
+    /// of the app: the report says which folder to delete.
+    /// </summary>
+    void RemoveApp()
+    {
+        if (!string.IsNullOrEmpty(environment.GetValueOrDefault(AppPaths.RootOverrideKey)) || !File.Exists(InstalledUninstaller))
+            throw new IOException("no installer's uninstaller next to Pinch.exe; the app folder stays");
+        var script = $"Wait-Process -Id {System.Environment.ProcessId} -ErrorAction SilentlyContinue; Start-Process -FilePath '{InstalledUninstaller.Replace("'", "''")}' -ArgumentList '/SILENT'";
+        var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) info.ArgumentList.Add(a);
+        Process.Start(info)?.Dispose();
+        Log.Write("uninstall: the installer's uninstaller runs once Pinch has quit");
+    }
+
+    sealed class UninstallActions(AppModel model, List<UninstallTarget> targets) : IUninstallActions
+    {
+        public IReadOnlyList<string> SettingsFiles { get; } = [.. targets.Select(t => t.File)];
+
+        public string? RemoveHooks(string file)
+        {
+            var backup = targets.First(t => t.File == file).Remove();
+            Log.Write($"uninstall: cleaned {file} (backup {backup ?? "none"})");
+            return backup;
+        }
+
+        public void DisableLoginItem()
+        {
+            model.StopForUninstall();
+            model.LoginItem.Disable();
+            if (model.LoginItem.IsEnabled) throw new IOException("the login item is still there");
+        }
+
+        public void DeletePreferences()
+        {
+            if (File.Exists(model.Preferences.FilePath)) File.Delete(model.Preferences.FilePath);
+        }
+
+        public void DeleteData()
+        {
+            Log.Write("uninstall: deleting the data folder " + model.Paths.Root);
+            Log.Close();
+            model.ReleaseInstanceLock?.Invoke();
+            var log = Path.Combine(model.Paths.Root, "pinch.log");
+            if (File.Exists(log)) File.Delete(log);
+            model.Paths.RemoveOwnedItems();
+        }
+
+        public void MoveAppAway() => model.RemoveApp();
+    }
+
     /// <summary>"Settings file…" (a path) or "Use ~/.claude/settings.json" (null): the <c>claudeSettingsPath</c> preference, then a health check.</summary>
     public void UseClaudeSettingsFile(string? path)
     {
@@ -798,7 +1086,8 @@ public sealed class AppModel : IDisposable
         lastHealthCheck = DateTimeOffset.Now;
         userConfigDir = ClaudeSettingsLocator.UserConfigDir();
         Health = HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable));
-        var installed = StatusLine.IsInstalled;
+        // A status line in a WSL distro counts too (as last looked at: reading WSL files would start the distro).
+        var installed = StatusLine.IsInstalled || (Wsl?.Any(e => e.StatusLineInstalled) ?? false);
         if (installed != UsageInstalled) Log.Write("usage installed: " + installed);
         UsageInstalled = installed;
         UpdateStatusLineConfig();   // e.g. labels in a new language
@@ -821,7 +1110,7 @@ public sealed class AppModel : IDisposable
     /// <summary>Writes state.json a second after it changes, and only when it would change.</summary>
     void ScheduleSave()
     {
-        if (saveTimer is not null || SnapshotKey() == lastSaved) return;
+        if (uninstalling || saveTimer is not null || SnapshotKey() == lastSaved) return;
         saveTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
         {
             saveTimer?.Stop();
@@ -833,6 +1122,7 @@ public sealed class AppModel : IDisposable
 
     public void SaveNow()
     {
+        if (uninstalling) return;   // the data folder is being deleted
         var key = SnapshotKey();
         if (key == lastSaved) return;
         try

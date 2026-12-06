@@ -91,7 +91,11 @@ public sealed class SettingsWindow : Window
         foreach (var tab in tabs) tab.Opened();
         Refresh();
         model.StateChanged += Refresh;
-        Closed += (_, _) => model.StateChanged -= Refresh;
+        Closed += (_, _) =>
+        {
+            model.StateChanged -= Refresh;
+            foreach (var tab in tabs.OfType<IDisposable>()) tab.Dispose();
+        };
         // Esc closes (after an open drop-down has taken its own Esc).
         KeyDown += (_, e) =>
         {
