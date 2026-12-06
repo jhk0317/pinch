@@ -10,12 +10,8 @@ import Foundation
 import NotifierCore
 
 func helperPaths() -> AppPaths? {
-    let environment = ProcessInfo.processInfo.environment
-    if let override = environment[AppPaths.rootOverrideKey], !override.isEmpty {
-        return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))
-    }
     guard let executable = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return nil }
-    return AppPaths(helperExecutable: executable)
+    return AppPaths.forHelper(executable: executable, environment: ProcessInfo.processInfo.environment)
 }
 
 func runHook() throws {

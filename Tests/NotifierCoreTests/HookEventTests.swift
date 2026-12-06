@@ -49,6 +49,25 @@ func interactivity(origin: Origin, expected: Bool) {
     #expect(p.stateFile.lastPathComponent == "state.json")
 }
 
+// 2026-12-07: a dev test opened iTerm with NOTIFIER_ROOT set, every shell in it inherited the
+// variable, and a real session's events went to a scratch folder instead of the menu.
+@Test func installedHelperIgnoresLeakedRoot() {
+    let helper = URL(fileURLWithPath: "/Users/me/Library/Application Support/Pinch/bin/notifier-hook")
+    let p = AppPaths.forHelper(executable: helper, environment: ["NOTIFIER_ROOT": "/tmp/scratch/devroot"])
+    #expect(p.root.path == "/Users/me/Library/Application Support/Pinch")
+}
+
+@Test func helperOutsideDataFolderUsesOverride() {
+    let helper = URL(fileURLWithPath: "/repo/.build/arm64-apple-macosx/release/notifier-hook")
+    #expect(AppPaths.forHelper(executable: helper, environment: ["NOTIFIER_ROOT": "/tmp/x"]).root.path == "/tmp/x")
+}
+
+@Test func helperWithoutOverrideUsesItsFolder() {
+    let helper = URL(fileURLWithPath: "/tmp/r oot/bin/notifier-hook")
+    #expect(AppPaths.forHelper(executable: helper, environment: [:]).root.path == "/tmp/r oot")
+    #expect(AppPaths.forHelper(executable: helper, environment: ["NOTIFIER_ROOT": ""]).root.path == "/tmp/r oot")
+}
+
 @Test func rootOverride() {
     #expect(AppPaths.default(appName: "Pinch", environment: ["NOTIFIER_ROOT": "/tmp/x"]).root.path == "/tmp/x")
 }

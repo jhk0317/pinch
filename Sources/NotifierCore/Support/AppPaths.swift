@@ -16,6 +16,18 @@ public struct AppPaths: Equatable, Sendable {
         self.root = helperExecutable.deletingLastPathComponent().deletingLastPathComponent()
     }
 
+    /// The data folder a hook helper writes to. A helper installed in a data folder (`<root>/bin/`)
+    /// always writes there: `NOTIFIER_ROOT` can leak into a long-lived terminal (a dev test once
+    /// opened iTerm with it) and must not send a real session's events elsewhere. The override only
+    /// steers a helper run from outside a data folder, such as a build folder in tests.
+    public static func forHelper(executable: URL, environment: [String: String]) -> AppPaths {
+        let installed = executable.deletingLastPathComponent().lastPathComponent == "bin"
+        if !installed, let override = environment[rootOverrideKey], !override.isEmpty {
+            return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))
+        }
+        return AppPaths(helperExecutable: executable)
+    }
+
     public static func `default`(appName: String, environment: [String: String]) -> AppPaths {
         if let override = environment[rootOverrideKey], !override.isEmpty {
             return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))

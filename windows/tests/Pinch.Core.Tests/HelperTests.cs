@@ -117,6 +117,30 @@ public sealed class HelperTests : IDisposable
         Assert.Single(Events(home));
     }
 
+    /// <summary>Mac 2026-12-07: a dev test opened a terminal with NOTIFIER_ROOT set, and a real session's
+    /// events went to a scratch folder. An installed helper (in <c>&lt;root&gt;\bin</c>) writes to its own root.</summary>
+    [Fact]
+    public void InstalledHelperIgnoresLeakedRoot()
+    {
+        var home = Path.Combine(root, "home");
+        var leaked = Path.Combine(root, "leaked");
+        var exe = Path.Combine(home, "bin", AppPaths.HelperFileName);
+        var (code, _) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")),
+            env: new() { [AppPaths.RootOverrideKey] = leaked }, exe: exe);
+        Assert.Equal(0, code);
+        Assert.Single(Events(home));
+        Assert.Empty(Events(leaked));
+    }
+
+    [Fact]
+    public void HelperOutsideDataFolderUsesOverride()
+    {
+        var exe = Path.Combine(root, "build", "hook", AppPaths.HelperFileName);
+        var (code, _) = Run([], File.ReadAllBytes(Fixture("payload-stop.json")), exe: exe);
+        Assert.Equal(0, code);
+        Assert.Single(Events(root));
+    }
+
     [Fact]
     public void PreviousCommandIsKilledWithItsChildren()
     {
