@@ -32,5 +32,8 @@
     <Content Include="../../../Resources/ko.lproj/Localizable.strings" Link="ko.lproj/Localizable.strings" CopyToOutputDirectory="PreserveNewest" />
     <!-- Rendered by tools/sounds (node render.mjs with the wav flag); absent until then. -->
     <Content Include="../../../build/win/Sounds/**/*.wav" LinkBase="Sounds" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The hook helper (dotnet publish src/Pinch.Hook to build/win/hook): HookSetup.RefreshHelper copies it into the data folder. -->
+    <Content Include="../../../build/win/hook/notifier-hook.exe" Link="notifier-hook.exe" CopyToOutputDirectory="PreserveNewest"
+             Condition="Exists('../../../build/win/hook/notifier-hook.exe')" />
   </ItemGroup>
 </Project>

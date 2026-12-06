@@ -58,15 +58,14 @@ public static class ProcessLiveness
     }
 }
 
-/// <summary>Claude Code's settings file Pinch checks: <c>NOTIFIER_CLAUDE_SETTINGS</c> (development copies), else the user's.</summary>
+/// <summary>
+/// Claude Code's settings file Pinch checks: <c>NOTIFIER_CLAUDE_SETTINGS</c> (development copies) &gt; the
+/// <c>claudeSettingsPath</c> preference &gt; <c>CLAUDE_CONFIG_DIR</c> (own, else user environment) &gt; the default
+/// (<see cref="ClaudeSettingsLocator"/>).
+/// </summary>
 public static class ClaudeSettings
 {
-    public static string Path(IReadOnlyDictionary<string, string> env)
-    {
-        if (env.TryGetValue("NOTIFIER_CLAUDE_SETTINGS", out var custom) && custom.Length > 0) return custom;
-        var home = env.GetValueOrDefault("USERPROFILE") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return ClaudeConfig.SettingsPath(env.GetValueOrDefault("CLAUDE_CONFIG_DIR"), home);
-    }
+    public static string Path(IReadOnlyDictionary<string, string> env, AppPreferences? prefs = null) => ClaudeSettingsLocator.Path(env, prefs);
 
     /// <summary>The file's text, or null when it doesn't exist or can't be read (read only, never written here).</summary>
     public static string? Read(string path)

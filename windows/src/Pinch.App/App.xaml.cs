@@ -1,16 +1,20 @@
 using System.Collections;
+using System.Globalization;
 using System.Windows;
+using Pinch.Core;
 
 namespace Pinch.App;
 
 /// <summary>
 /// Entry point. <c>--self-test</c> checks that everything the app needs loads and exits with 0 (CI);
 /// <c>--write-dev-settings &lt;settings&gt; &lt;helper&gt;</c> writes Pinch's hooks and status line into a
-/// development copy of Claude Code's settings (windows/tools/dev-run.ps1). Otherwise it runs.
+/// development copy of Claude Code's settings (windows/tools/dev-run.ps1); <c>--login</c> is how the login item starts
+/// it. Otherwise it runs, one copy per data folder.
 /// </summary>
 public partial class App : Application
 {
     AppModel? model;
+    InstanceLock? instanceLock;
     readonly List<IDisposable> parts = [];
 
     protected override void OnStartup(StartupEventArgs e)
@@ -35,7 +39,7 @@ public partial class App : Application
             Shutdown(DevSettings.Write(args[1], args[2]));
             return;
         }
-        if (args.Length > 0)
+        if (args.Length > 0 && !(args.Length == 1 && args[0] == "--login"))
         {
             // An unknown switch never starts the real app (it would use the real data folder).
             SelfTest.AttachParentConsole();
@@ -43,7 +47,20 @@ public partial class App : Application
             Shutdown(2);
             return;
         }
-        model = new AppModel(Dispatcher, Environment(), AppContext.BaseDirectory);
+        var environment = Environment();
+        var paths = AppPaths.Default(environment);
+        Log.Open(paths.Root);
+        if (!TakeLock(paths))
+        {
+            // Another copy runs on this data folder: say so and leave before anything reads or drains the spool.
+            Log.Write($"another copy is running (pid {System.Environment.ProcessId}); exit code 0");
+            var strings = Strings.Load(AppContext.BaseDirectory, CultureInfo.CurrentUICulture);
+            MessageBox.Show(strings.F("alert.alreadyRunning", AppPaths.AppName), AppPaths.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+        if (args.Length == 1) Log.Write("started at login");
+        model = new AppModel(Dispatcher, environment, AppContext.BaseDirectory);
         // A bug in one corner of the UI is logged and survived: the app's job is to keep watching sessions.
         DispatcherUnhandledException += (_, ex) =>
         {
@@ -58,10 +75,29 @@ public partial class App : Application
         model.Start();
     }
 
+    /// <summary>
+    /// The instance lock (Mac <c>InstanceLock</c>). False only when another copy truly holds it; an unexpected error
+    /// (e.g. no access to the lock file) is logged and the app runs rather than not starting at all.
+    /// </summary>
+    bool TakeLock(AppPaths paths)
+    {
+        try
+        {
+            instanceLock = InstanceLock.Acquire(paths.LockFile);
+            return instanceLock is not null;
+        }
+        catch (Exception e)
+        {
+            Log.Write("could not take the instance lock (" + e.GetType().Name + ": " + e.Message + "); running without it");
+            return true;
+        }
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         foreach (var part in parts) part.Dispose();
         model?.Dispose();
+        instanceLock?.Dispose();
         base.OnExit(e);
     }
 

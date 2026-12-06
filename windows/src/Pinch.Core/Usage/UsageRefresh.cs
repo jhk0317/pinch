@@ -178,6 +178,24 @@ public static class ClaudeConfig
     }
 }
 
+/// <summary>Which Claude Code settings file Pinch uses (Plan 4 Global Constraints).</summary>
+public static class ClaudeSettingsPaths
+{
+    /// <summary>
+    /// <c>NOTIFIER_CLAUDE_SETTINGS</c> (development and tests) &gt; the preference <c>claudeSettingsPath</c> &gt;
+    /// <c>CLAUDE_CONFIG_DIR</c> from Pinch's own environment, else from the user environment (<c>HKCU\Environment</c>,
+    /// which a copy started before the variable was set doesn't see) &gt; <c>%USERPROFILE%\.claude\settings.json</c>.
+    /// </summary>
+    public static string Choose(string? overridePath, string? pref, string? processConfigDir, string? userConfigDir, string home)
+    {
+        if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
+        if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        var dir = !string.IsNullOrWhiteSpace(processConfigDir) ? processConfigDir
+            : !string.IsNullOrWhiteSpace(userConfigDir) ? userConfigDir : null;
+        return ClaudeConfig.SettingsPath(dir?.Trim(), home);
+    }
+}
+
 /// <summary>Where <c>claude</c> is on Windows (native installer first, then npm, then PATH). Plan 4 settles this from the probe report.</summary>
 public static class ClaudeLocator
 {

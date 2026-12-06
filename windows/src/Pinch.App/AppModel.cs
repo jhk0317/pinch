@@ -10,7 +10,8 @@ namespace Pinch.App;
 /// <summary>
 /// Owns the session store and the attention policy, feeds them spool events and timer ticks, and tells the
 /// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow and its usage parts (status line,
-/// Claude Code's state file, the /usage refresh); navigation, sharing quiet, the hot key and settings come in later plans.
+/// Claude Code's state file, the /usage refresh), the app plumbing of Plan 4 (helper copy, hook upgrade, the shortcut,
+/// sharing quiet, open at login, the helper self-test); navigation and the settings window come in later tasks.
 /// </summary>
 public sealed class AppModel : IDisposable
 {
@@ -47,13 +48,29 @@ public sealed class AppModel : IDisposable
     /// <summary>Where <c>claude</c> was found last; kept while the file is there.</summary>
     string? claudeLocation;
     bool locked;
+    /// <summary><c>CLAUDE_CONFIG_DIR</c> in the user environment, read at start and with each health check.</summary>
+    string? userConfigDir;
+    GlobalHotKey? hotKey;
+    HotKeyChoice? registeredHotKey;
 
     public AppPaths Paths { get; }
     public string AppDirectory { get; }
     public Strings Strings { get; }
     public CultureInfo Culture { get; } = CultureInfo.CurrentCulture;
     public PreferencesStore Preferences { get; }
-    public string ClaudeSettingsPath { get; }
+    /// <summary>Claude Code's settings file in use (<see cref="ClaudeSettingsLocator"/>; follows the <c>claudeSettingsPath</c> preference).</summary>
+    public string ClaudeSettingsPath => ClaudeSettingsLocator.Path(environment, Prefs, userConfigDir);
+    /// <summary>True when <c>NOTIFIER_CLAUDE_SETTINGS</c> points at a test file (then only that file is changed).</summary>
+    public bool UsesTestSettings => ClaudeSettingsLocator.UsesTestOverride(environment);
+    /// <summary>False when Windows refused the chosen shortcut (another app owns it; shown in Settings).</summary>
+    public bool HotKeyAvailable { get; private set; } = true;
+    /// <summary>The screen is mirrored (Duplicate) or in presentation mode, read each tick.</summary>
+    public bool Sharing { get; private set; }
+    /// <summary>Shown in the menu so the quiet isn't a mystery.</summary>
+    public bool IsQuietForSharing => Sharing && Prefs.QuietWhileSharing;
+    public HelperSelfTest HelperSelfTest { get; } = new();
+    /// <summary>"Open at login" (a development copy uses its own value name).</summary>
+    public LoginItem LoginItem { get; }
 
     public AppPreferences Prefs => Preferences.Value;
     public SessionStore Store => store;
@@ -85,10 +102,12 @@ public sealed class AppModel : IDisposable
         Log.Open(Paths.Root);
         Strings = Strings.Load(appDirectory, CultureInfo.CurrentUICulture);
         Preferences = new PreferencesStore(Path.Combine(Paths.Root, "preferences.json"));
-        ClaudeSettingsPath = ClaudeSettings.Path(environment);
-        Home = environment.GetValueOrDefault("USERPROFILE") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        userConfigDir = ClaudeSettingsLocator.UserConfigDir();
+        Home = ClaudeSettingsLocator.Home(environment);
+        LoginItem = LoginItem.For(environment, Environment.ProcessPath ?? Path.Combine(appDirectory, "Pinch.exe"));
         Preferences.Changed += () =>
         {
+            ApplyHotKey();
             UpdateStatusLineConfig();
             StateChanged?.Invoke();
         };
@@ -104,11 +123,44 @@ public sealed class AppModel : IDisposable
 
     public string SkinPath => Path.Combine(AppDirectory, "Skins", "clawd", "skin.json");
     public string SoundsDirectory => Path.Combine(AppDirectory, "Sounds");
+    /// <summary>The helper shipped next to Pinch.exe.</summary>
+    public string BundledHelper => Path.Combine(AppDirectory, AppPaths.HelperFileName);
+    /// <summary>Pinch's hooks in the settings file in use.</summary>
+    public HookSetup Hooks => new(Paths, ClaudeSettingsPath, BundledHelper);
 
-    /// <summary>Catches up on events from while the app was not running without a jump storm, then starts the watcher and the 1 s tick.</summary>
+    /// <summary>
+    /// The Mac's <c>start()</c> order: the shortcut, the helper copy, the hook upgrade, (onboarding, Task 5), then a quiet
+    /// catch-up on events from while the app was not running (no jump storm), the watcher and the 1 s tick.
+    /// </summary>
     public void Start()
     {
         Log.Write($"start: root {Paths.Root}, settings {ClaudeSettingsPath}");
+        hotKey = new GlobalHotKey();
+        hotKey.Pressed += JumpToNewest;
+        ApplyHotKey();
+        var hooks = Hooks;
+        try { Log.Write("helper: " + hooks.RefreshHelper() switch
+        {
+            HelperRefresh.Copied => "copied to " + Paths.HelperExecutable,
+            HelperRefresh.UpToDate => "up to date",
+            HelperRefresh.NoBundledHelper => "none next to Pinch.exe",
+            var other => other.ToString().ToLowerInvariant(),
+        }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write("could not install the hook helper: " + e.Message);
+        }
+        try
+        {
+            if (hooks.UpgradeIfNeeded() is { } backup) Log.Write("rewrote the hooks in the current command form; backup " + backup);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write("could not upgrade the hooks: " + e.Message);
+        }
+        // Task 5: if (!Prefs.OnboardingDone) show the first-run window.
+        Sharing = ScreenShareDetector.IsActive();
+        Log.Write("sharing " + Sharing.ToString().ToLowerInvariant());
         CheckHealth();
         Drain(quiet: true);
         watcher = new SpoolWatcher(Paths.Events, dispatcher, () => Drain(quiet: false));
@@ -141,6 +193,7 @@ public sealed class AppModel : IDisposable
         }
         if (events.Count == 0) return;
         LastEventAt = DateTimeOffset.Now;
+        HelperSelfTest.Record(events);
         var commands = new List<PresentationCommand>();
         foreach (var e in events)
         {
@@ -156,6 +209,15 @@ public sealed class AppModel : IDisposable
     {
         var now = DateTimeOffset.Now;
         var commands = new List<PresentationCommand>();
+        var sharing = ScreenShareDetector.IsActive();
+        if (sharing != Sharing)
+        {
+            Sharing = sharing;
+            Log.Write("sharing " + sharing.ToString().ToLowerInvariant());
+        }
+        // Sharing starting while Clawd is out sends him back (AttentionCenter.Tick, HeldBack); when it ends with
+        // alerts waiting, Tick jumps once.
+        if (HelperSelfTest.Expire(now)) StateChanged?.Invoke();
         if (now - lastHealthCheck >= HealthCheckInterval) CheckHealth();
         var fullPass = now - lastPrune >= PruneInterval;
         if (fullPass)
@@ -360,7 +422,7 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>Pinch's status line, in the same settings file as the hooks.</summary>
-    public StatusLineSetup StatusLine => new(Paths, ClaudeSettingsPath, Home);
+    public StatusLineSetup StatusLine => new(Paths, ClaudeSettingsPath, Home, BundledHelper);
 
     void UpdateStatusLineConfig()
     {
@@ -449,8 +511,7 @@ public sealed class AppModel : IDisposable
         return commands;
     }
 
-    // Plan 3 detects screen sharing and which session the user is looking at; until then neither quiets anything.
-    static bool Sharing => false;
+    // Task 3 knows which session the user is looking at; until then it quiets nothing.
     static bool IsLookingAt(string id) => false;
 
     // MARK: actions
@@ -479,6 +540,41 @@ public sealed class AppModel : IDisposable
     public void JumpToNewest()
     {
         if (attention.NewestLine is { } line) Acknowledge(line.SessionId);
+    }
+
+    /// <summary>Registers the chosen shortcut (at start and on every preference change; skipped when unchanged).</summary>
+    void ApplyHotKey()
+    {
+        if (hotKey is null || registeredHotKey == Prefs.HotKey) return;
+        registeredHotKey = Prefs.HotKey;
+        HotKeyAvailable = hotKey.Register(Prefs.HotKey);
+        Log.Write($"hotkey {Prefs.HotKey} ({HotKeys.For(Prefs.HotKey)?.Label ?? "off"}) registered={HotKeyAvailable}");
+    }
+
+    /// <summary>The Settings window on a tab (Task 4 builds it; until then only logged).</summary>
+    public void OpenSettings(int? tab = null) => Log.Write($"open settings (tab {tab?.ToString(CultureInfo.InvariantCulture) ?? "-"}): not built yet");
+
+    /// <summary>Runs the installed helper once and watches the spool for its event (Settings and onboarding show the result).</summary>
+    public void RunHelperSelfTest()
+    {
+        HelperSelfTest.Run(Paths);
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Turns "Open at login" on or off; the preference mirrors the real state. Returns an error message, or null.</summary>
+    public string? SetLaunchAtLogin(bool enabled)
+    {
+        string? error = null;
+        try { LoginItem.Set(enabled); }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            Log.Write("could not change open at login: " + e.Message);
+            error = Strings.F("error.generic", e.Message);
+        }
+        var actual = LoginItem.IsEnabled;
+        Log.Write($"open at login {(enabled ? "on" : "off")} requested, now {actual} ({LoginItem.ValueName})");
+        Preferences.Update(p => p.LaunchAtLogin = actual);
+        return error;
     }
 
     public void Snooze(SnoozeMode mode, DateTimeOffset until)
@@ -516,6 +612,7 @@ public sealed class AppModel : IDisposable
     public void CheckHealth()
     {
         lastHealthCheck = DateTimeOffset.Now;
+        userConfigDir = ClaudeSettingsLocator.UserConfigDir();
         Health = HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable));
         var installed = StatusLine.IsInstalled;
         if (installed != UsageInstalled) Log.Write("usage installed: " + installed);
@@ -527,8 +624,8 @@ public sealed class AppModel : IDisposable
     // MARK: what the widget and the menu show
 
     public bool IsAnySessionWorking => store.Sessions.Values.Any(s => s.HasActivity && s.State == SessionState.Working);
-    /// <summary>Plan 2 has no onboarding yet, so a broken hook setup always shows (Plan 3 adds the Mac's onboarding gate).</summary>
-    public bool HooksBroken => Health != HookHealth.Ok;
+    /// <summary>The warning look (Mac): only once onboarding is done, so a first run isn't greeted by a warning.</summary>
+    public bool HooksBroken => Prefs.OnboardingDone && Health != HookHealth.Ok;
     public bool JumpSnoozed => Prefs.StopsJump(DateTimeOffset.Now, Sharing);
     public string DisplayName(string id) => store.DisplayName(id);
 
@@ -586,6 +683,7 @@ public sealed class AppModel : IDisposable
     {
         tickTimer?.Stop();
         watcher?.Dispose();
+        hotKey?.Dispose();
         SaveNow();
     }
 }

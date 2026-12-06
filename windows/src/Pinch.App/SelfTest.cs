@@ -68,7 +68,9 @@ public static partial class SelfTest
                 var settings = Path.Combine(root, "setup-settings.json");
                 const string original = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"echo mine\"\n  }\n}\n";
                 File.WriteAllText(settings, original);
-                var setup = new StatusLineSetup(paths, settings, @"C:\Users\someone");
+                var fakeHelper = Path.Combine(root, "fake-helper.exe");
+                File.WriteAllText(fakeHelper, "helper");
+                var setup = new StatusLineSetup(paths, settings, @"C:\Users\someone", fakeHelper);
                 if (setup.IsInstalled) return false;
                 var backup = setup.Install(new AppPreferences(), model.Strings);
                 var installed = setup.IsInstalled && backup is not null && File.Exists(backup) && File.Exists(paths.StatusLineConfig)
@@ -78,6 +80,77 @@ public static partial class SelfTest
                 return installed && !setup.IsInstalled && File.ReadAllText(settings).Contains("echo mine", StringComparison.Ordinal)
                     && !File.Exists(paths.StatusLineConfig) && !File.Exists(paths.UsageFile);
             });
+            Check("status line is not installed without a helper, settings untouched", () =>
+            {
+                var paths = new AppPaths(Path.Combine(root, "no-helper"));
+                var settings = Path.Combine(root, "no-helper-settings.json");
+                const string original = "{\n  \"model\": \"opus\"\n}\n";
+                File.WriteAllText(settings, original);
+                var setup = new StatusLineSetup(paths, settings, @"C:\Users\someone", Path.Combine(root, "missing", "notifier-hook.exe"));
+                try
+                {
+                    setup.Install(new AppPreferences(), model.Strings);
+                    return false;
+                }
+                catch (FileNotFoundException) { }
+                return !setup.IsInstalled && File.ReadAllText(settings) == original
+                    && Directory.GetFiles(root, "no-helper-settings*").Length == 1;
+            });
+            Check("hook setup round-trips a settings file", () =>
+            {
+                var paths = new AppPaths(Path.Combine(root, "hooks"));
+                var settings = Path.Combine(root, "hooks-settings.json");
+                const string original = "{\r\n  \"hooks\": {\r\n    \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"echo mine\" } ] } ]\r\n  }\r\n}\r\n";
+                File.WriteAllText(settings, original);
+                var fakeHelper = Path.Combine(root, "hooks-helper.exe");
+                File.WriteAllText(fakeHelper, "v1");
+                var setup = new HookSetup(paths, settings, fakeHelper);
+                if (setup.IsInstalled || setup.Uninstall() is not null) return false;
+                var backup = setup.Install();
+                var installed = setup.IsInstalled && backup is not null && File.Exists(backup)
+                    && File.ReadAllText(paths.HelperExecutable) == "v1" && setup.UpgradeIfNeeded() is null;
+                var same = setup.RefreshHelper() == HelperRefresh.UpToDate;
+                File.WriteAllText(fakeHelper, "v2");
+                var copied = setup.RefreshHelper() == HelperRefresh.Copied && File.ReadAllText(paths.HelperExecutable) == "v2"
+                    && Directory.GetFiles(paths.Bin).Length == 1;
+                var removed = setup.Uninstall() is not null && !setup.IsInstalled;
+                var text = File.ReadAllText(settings);
+                return installed && same && copied && removed && text.Contains("echo mine", StringComparison.Ordinal)
+                    && !text.Contains("notifier-hook", StringComparison.Ordinal) && text.Contains("\r\n", StringComparison.Ordinal);
+            });
+            Check("a second instance lock fails", () =>
+            {
+                var file = Path.Combine(root, "lock", ".lock");
+                using var first = InstanceLock.Acquire(file);
+                return first is not null && InstanceLock.Acquire(file) is null;
+            });
+            Check("settings path follows the override", () =>
+                ClaudeSettingsLocator.Path(env, new AppPreferences { ClaudeSettingsPath = @"X:\picked.json" }) == env["NOTIFIER_CLAUDE_SETTINGS"]);
+            Check("screen share detector reads", () =>
+            {
+                Console.WriteLine($"self-test: sharing {ScreenShareDetector.IsActive()} (duplicate {ScreenShareDetector.IsDuplicated()}, presenting {ScreenShareDetector.IsPresenting()})");
+                return true;
+            });
+            Check("login item reads", () => !new LoginItem("Pinch (self-test)", Path.Combine(appDir, "Pinch.exe")).IsEnabled);
+            var bundled = Path.Combine(appDir, AppPaths.HelperFileName);
+            if (File.Exists(bundled))
+                Check("helper self-test passes through the spool", () =>
+                {
+                    var paths = new AppPaths(Path.Combine(root, "helper"));
+                    if (new HookSetup(paths, Path.Combine(root, "helper-settings.json"), bundled).RefreshHelper() != HelperRefresh.Copied) return false;
+                    var test = new HelperSelfTest();
+                    test.Run(paths);
+                    var spool = new EventSpool(paths.Events);
+                    var deadline = DateTimeOffset.Now + HelperSelfTest.Limit;
+                    while (test.State == HelperSelfTestState.Running && DateTimeOffset.Now < deadline)
+                    {
+                        if (Directory.Exists(paths.Events)) test.Record(spool.Drain());
+                        Thread.Sleep(100);
+                    }
+                    return test.State == HelperSelfTestState.Passed;
+                });
+            else
+                Console.WriteLine("self-test: no notifier-hook.exe next to Pinch.exe (publish src/Pinch.Hook first); helper self-test skipped");
             Check("menu builds", () =>
             {
                 var now = DateTimeOffset.Now;

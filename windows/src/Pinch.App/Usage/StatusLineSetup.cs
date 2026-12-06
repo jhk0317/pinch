@@ -8,7 +8,7 @@ namespace Pinch.App;
 /// after the user agrees, with the §6.4 backups. A status line the user already had travels inside Pinch's command
 /// (<see cref="StatusLineInstaller"/>), so it keeps running and comes back on removal.
 /// </summary>
-public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string userProfile)
+public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string userProfile, string? bundledHelper = null)
 {
     readonly WindowsStatusLineCommand form = new(userProfile);
 
@@ -24,9 +24,16 @@ public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string 
         }
     }
 
-    /// <summary>Writes the helper's settings first (they exist before it first runs), then the status line. Returns the backup, if any.</summary>
+    /// <summary>Puts the helper in place, writes the helper's settings first (they exist before it first runs), then the status line. Returns the backup, if any.</summary>
+    /// <remarks>
+    /// Like the Mac's <c>StatusLineSetup.install</c>, the helper is put in place first (<see cref="HookSetup.RefreshHelper"/>):
+    /// a status line pointing at a missing helper would break Claude Code's status line. Without one, nothing is written.
+    /// </remarks>
     public string? Install(AppPreferences prefs, Strings strings)
     {
+        new HookSetup(paths, SettingsPath, bundledHelper).RefreshHelper();
+        if (!File.Exists(paths.HelperExecutable))
+            throw new FileNotFoundException("The hook helper (notifier-hook.exe) is missing next to Pinch.exe.", paths.HelperExecutable);
         Update(prefs, strings);
         var file = new SettingsFile(SettingsPath);
         var current = file.Read();
