@@ -52,6 +52,8 @@ public sealed class OverlayController : IDisposable
     TaskbarGeometry? geometry;
     RectD panelPhysical;
     double scale = 1;
+    /// <summary>The taskbar Clawd's size relative to the landed one, so the leap starts and ends at the size it has there.</summary>
+    double startScale = MotionPhases.MenuScale;
     RectD spriteHitRect;
     IReadOnlyList<AttentionLine> lines = [];
     int overflow;
@@ -334,7 +336,7 @@ public sealed class OverlayController : IDisposable
         window.ClickThrough = true;
         sequencer.Stop();
         bubble.Visibility = Visibility.Hidden;
-        SetSprite(FrameName("idle"), start, new SizeD(MotionPhases.MenuScale, MotionPhases.MenuScale));
+        SetSprite(FrameName("idle"), start, new SizeD(startScale, startScale));
         sprite.Opacity = 1;
         window.ShowFront();
         widget.SetHiddenForJump(true);
@@ -347,7 +349,7 @@ public sealed class OverlayController : IDisposable
             sprite.Fade(1, () => Land(done));
             return;
         }
-        sprite.Run(MotionPhases.Crouch(start), () => sprite.Run(MotionPhases.Leap(start, landing), () => Land(done)));
+        sprite.Run(MotionPhases.Crouch(start, startScale), () => sprite.Run(MotionPhases.Leap(start, landing, startScale), () => Land(done)));
     }
 
     void Land(Action done)
@@ -497,7 +499,7 @@ public sealed class OverlayController : IDisposable
             return;
         }
         SetSprite(FrameName("idle"), landing, new SizeD(1, 1));
-        sprite.Run(MotionPhases.LeapBack(landing, start), Finish);
+        sprite.Run(MotionPhases.LeapBack(landing, start, startScale), Finish);
     }
 
     // MARK: layout
@@ -519,6 +521,7 @@ public sealed class OverlayController : IDisposable
         if (widget.Host.ClawdScreenRect() is { } clawd && clawd.MidX >= info.Monitor.Left && clawd.MidX < info.Monitor.Right
             && clawd.MidY >= info.Monitor.Top && clawd.MidY < info.Monitor.Bottom)
             anchor = new RectD(clawd.X / scale, clawd.Y / scale, clawd.Width / scale, clawd.Height / scale);
+        startScale = anchor is null ? MotionPhases.MenuScale : MotionPhases.StartScale(widget.View.SpriteWidth);
         var layout = TaskbarGeometry.Compute(screen, Dip(info.Work), anchor);
         panelPhysical = new RectD(layout.Panel.X * scale, layout.Panel.Y * scale, layout.Panel.Width * scale, layout.Panel.Height * scale);
         window.Place(panelPhysical);

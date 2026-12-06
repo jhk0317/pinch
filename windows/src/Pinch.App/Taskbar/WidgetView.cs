@@ -35,6 +35,9 @@ public sealed class WidgetView : Border
     readonly TranslateTransform shakeOffset = new();
     TaskbarTheme theme = new(false);
     bool hovering;
+    SizeD spriteSize = WidgetLayout.ClawdSize;
+    int slotBadge;
+    bool slotBang;
 
     public event Action? Clicked;
 
@@ -86,13 +89,18 @@ public sealed class WidgetView : Border
         SizeSprite();
     }
 
-    /// <summary>A whole number of physical pixels per art pixel, so Clawd stays crisp at every display scale.</summary>
+    /// <summary>Clawd's width in the taskbar in DIPs (whole physical pixels per art pixel, so it varies a little with the display scale).</summary>
+    public double SpriteWidth => spriteSize.Width;
+
+    /// <summary>A whole number of physical pixels per art pixel, so Clawd stays crisp at every display scale; the slot grows with it.</summary>
     void SizeSprite()
     {
         if (sprite.Source is not BitmapSource source) return;
-        var pixel = SpritePixel.Physical(SpritePixel.Taskbar, Scale) / Scale;
-        sprite.Width = source.PixelWidth * pixel;
-        sprite.Height = source.PixelHeight * pixel;
+        spriteSize = WidgetLayout.TaskbarSpriteSize(source.PixelWidth, source.PixelHeight, Scale);
+        sprite.Width = spriteSize.Width;
+        sprite.Height = spriteSize.Height;
+        slot.Height = WidgetLayout.SlotHeight(spriteSize.Height);
+        slot.Width = WidgetLayout.ClawdSlotWidth(slotBadge > 0, slotBang, spriteSize.Width);
     }
 
     /// <summary>The slot keeps its width while Clawd is out (Mac: the menu-bar spot is left empty).</summary>
@@ -100,7 +108,9 @@ public sealed class WidgetView : Border
     {
         sprite.Visibility = spriteHidden ? Visibility.Hidden : Visibility.Visible;
         var showBang = badge == 0 && broken;
-        slot.Width = WidgetLayout.ClawdSlotWidth(badge > 0, showBang);
+        slotBadge = badge;
+        slotBang = showBang;
+        slot.Width = WidgetLayout.ClawdSlotWidth(badge > 0, showBang, spriteSize.Width);
         marks.Children.Clear();
         if (badge > 0)
         {

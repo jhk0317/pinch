@@ -17,6 +17,25 @@ public sealed record TaskbarInfo(IntPtr Handle, RECT Bounds, int NotifyLeft, int
 
 public static class TaskbarLocator
 {
+    /// <summary>
+    /// A cheap Win32 view of the taskbar (its rectangle and every visible child window's): when it changes, the
+    /// expensive UI Automation walk in <see cref="Find"/> is due again (<see cref="TaskbarRecheck"/>).
+    /// </summary>
+    public static string CheapSignature()
+    {
+        var taskbar = Win32.FindWindow("Shell_TrayWnd", null);
+        if (taskbar == IntPtr.Zero || !Win32.GetWindowRect(taskbar, out var bounds)) return "none";
+        var parts = new List<string> { taskbar.ToString(), bounds.ToString() };
+        var self = (uint)Environment.ProcessId;
+        for (var child = Win32.GetWindow(taskbar, Win32.GW_CHILD); child != IntPtr.Zero; child = Win32.GetWindow(child, Win32.GW_HWNDNEXT))
+        {
+            Win32.GetWindowThreadProcessId(child, out var owner);
+            if (owner == self || !Win32.IsWindowVisible(child) || !Win32.GetWindowRect(child, out var r)) continue;
+            parts.Add(r.ToString());
+        }
+        return string.Join('|', parts);
+    }
+
     /// <summary>Reads the taskbar (UI Automation walks it, so this can take ~100 ms: call it off the UI thread).</summary>
     public static TaskbarInfo? Find()
     {

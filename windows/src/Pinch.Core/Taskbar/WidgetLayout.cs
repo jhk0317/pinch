@@ -6,6 +6,22 @@ public enum TaskbarStyle { Detailed, Compact }
 /// <summary>What the widget actually shows: the picked style when it fits, else something smaller.</summary>
 public enum WidgetForm { Detailed, Compact, ClawdOnly }
 
+/// <summary>Where the taskbar is docked (Windows' ABE_* order).</summary>
+public enum TaskbarEdge { Left = 0, Top = 1, Right = 2, Bottom = 3 }
+
+/// <summary>How the widget is shown: inside the taskbar, as a floating window at the same spot, or not at all (the tray icon remains).</summary>
+public enum WidgetPlacement { Attach, Float, TrayOnly }
+
+/// <summary>When to walk the taskbar's UI Automation tree again (it costs cross-process calls into Explorer).</summary>
+public static class TaskbarRecheck
+{
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
+
+    /// <param name="lastSignature">The cheap Win32 view (taskbar, tray and child window rectangles) at the last walk, null before the first.</param>
+    public static bool Due(string? lastSignature, string signature, TimeSpan sinceWalk) =>
+        lastSignature != signature || sinceWalk >= Interval;
+}
+
 /// <summary>The widths the app measured for each form (text widths depend on the font, so the app measures them).</summary>
 public readonly record struct WidgetWidths(double Detailed, double Compact, double ClawdOnly);
 
@@ -29,10 +45,31 @@ public static class WidgetLayout
     public static double BarWidth => Segments * SegmentSize.Width + (Segments - 1) * SegmentGap;
 
     /// <summary>
+    /// The taskbar Clawd's size in DIPs at a display scale: whole physical pixels per art pixel, so at 125% it is
+    /// 3 px (2.4 DIP) per art pixel, a little bigger than at 100%.
+    /// </summary>
+    public static SizeD TaskbarSpriteSize(int artWidth, int artHeight, double dpiScale)
+    {
+        var pixel = SpritePixel.Physical(SpritePixel.Taskbar, dpiScale) / dpiScale;
+        return new SizeD(artWidth * pixel, artHeight * pixel);
+    }
+
+    /// <summary>
     /// Clawd's slot: the sprite plus room for the red count badge or the pixel "!" on its top right (the Mac
     /// adds 8 and 4.5 pt at 1.5 pt per art pixel; here art pixels are 2 DIPs).
     /// </summary>
-    public static double ClawdSlotWidth(bool badge, bool bang) => ClawdSize.Width + (badge ? 11 : bang ? 6 : 0);
+    public static double ClawdSlotWidth(bool badge, bool bang, double spriteWidth) => spriteWidth + (badge ? 11 : bang ? 6 : 0);
+
+    /// <summary>The slot's height: the sprite, 2 DIPs under its feet and 2 above for the badge, within the taskbar.</summary>
+    public static double SlotHeight(double spriteHeight) => Math.Min(MaxHeight, spriteHeight + 4);
+
+    /// <summary>Inside a bottom taskbar; floating under a top one (Windows 10); a side taskbar gets the tray icon only.</summary>
+    public static WidgetPlacement Placement(TaskbarEdge edge) => edge switch
+    {
+        TaskbarEdge.Bottom => WidgetPlacement.Attach,
+        TaskbarEdge.Top => WidgetPlacement.Float,
+        _ => WidgetPlacement.TrayOnly,
+    };
 
     /// <summary>The preferred style if it fits in <paramref name="freeWidth"/>, else compact, else Clawd alone (which always stays).</summary>
     public static WidgetForm Choose(TaskbarStyle preferred, double freeWidth, WidgetWidths widths)

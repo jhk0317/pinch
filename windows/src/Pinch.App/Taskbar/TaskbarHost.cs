@@ -25,6 +25,8 @@ public sealed class TaskbarHost : IDisposable
     bool locating;
     bool forceFloating;
     DateTime lastLocate = DateTime.MinValue;
+    string? lastSignature;
+    bool walkTimed;
     string? lastLogged;
 
     public HostMode Mode { get; private set; }
@@ -64,8 +66,10 @@ public sealed class TaskbarHost : IDisposable
     {
         // Explorer restarted (new taskbar window) or our child went with the old one.
         var taskbar = Win32.FindWindow("Shell_TrayWnd", null);
-        var stale = info is null || taskbar != info.Handle || source is null || source.IsDisposed || !Win32.IsWindow(source.Handle);
-        if (stale || DateTime.UtcNow - lastLocate > TimeSpan.FromSeconds(3)) Locate();
+        var stale = info is null || taskbar != info.Handle
+            || (Mode != HostMode.None && (source is null || source.IsDisposed || !Win32.IsWindow(source.Handle)));
+        // The UI Automation walk costs calls into Explorer: only when the cheap Win32 view moved, or every 30 s.
+        if (stale || TaskbarRecheck.Due(lastSignature, TaskbarLocator.CheapSignature(), DateTime.UtcNow - lastLocate)) Locate();
         else if (Mode == HostMode.Floating) UpdateFloatingVisibility();
     }
 
@@ -74,16 +78,25 @@ public sealed class TaskbarHost : IDisposable
         if (locating) return;
         locating = true;
         lastLocate = DateTime.UtcNow;
+        lastSignature = TaskbarLocator.CheapSignature();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         Task.Run(TaskbarLocator.Find).ContinueWith(t =>
         {
             locating = false;
+            if (!walkTimed)
+            {
+                walkTimed = true;
+                Log.Write($"taskbar walk took {clock.ElapsedMilliseconds} ms");
+            }
             var found = t.IsCompletedSuccessfully ? t.Result : null;
             if (found is null)
             {
                 LogOnce("no taskbar found");
                 return;
             }
-            var rebuild = info is null || found.Handle != info.Handle || source is null || source.IsDisposed || !Win32.IsWindow(source.Handle);
+            var rebuild = info is null || found.Handle != info.Handle || found.Edge != info.Edge
+                || (Mode != HostMode.None && (source is null || source.IsDisposed || !Win32.IsWindow(source.Handle)))
+                || (Mode == HostMode.None && WidgetLayout.Placement((TaskbarEdge)found.Edge) != WidgetPlacement.TrayOnly);
             info = found;
             if (rebuild) Build(found);
             Located?.Invoke();
@@ -116,7 +129,14 @@ public sealed class TaskbarHost : IDisposable
     {
         DisposeSource();
         Mode = HostMode.None;
-        if (!forceFloating && found.AtBottom)
+        var placement = WidgetLayout.Placement((TaskbarEdge)found.Edge);
+        if (placement == WidgetPlacement.TrayOnly)
+        {
+            // A side taskbar (Windows 10): a horizontal widget doesn't fit; the tray icon is the way in.
+            LogOnce("taskbar on the side: no widget, tray icon only");
+            return;
+        }
+        if (!forceFloating && placement == WidgetPlacement.Attach)
         {
             try
             {

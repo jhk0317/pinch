@@ -21,6 +21,48 @@ public class TaskbarTests
     [Fact]
     public void SpritePixelIsNeverZero() => Assert.Equal(1, SpritePixel.Physical(2, 0.1));
 
+    /// <summary>Final review: at 125% the 3-px art pixel made Clawd 38.4 DIP wide in a 32-DIP slot, cutting its right side off.</summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(1.75)]
+    [InlineData(2.0)]
+    public void TaskbarSpriteFitsItsSlotAtEveryScale(double scale)
+    {
+        var sprite = WidgetLayout.TaskbarSpriteSize(16, 10, scale);
+        Assert.Equal(16 * SpritePixel.Physical(2, scale) / scale, sprite.Width, 9);
+        foreach (var (badge, bang) in new[] { (false, false), (true, false), (false, true) })
+            Assert.True(WidgetLayout.ClawdSlotWidth(badge, bang, sprite.Width) >= sprite.Width);
+        Assert.True(WidgetLayout.SlotHeight(sprite.Height) >= sprite.Height + 2);
+        Assert.True(WidgetLayout.SlotHeight(sprite.Height) <= WidgetLayout.MaxHeight);
+        // The leap starts at the size Clawd has in the taskbar, so it doesn't jump in size when it leaves.
+        Assert.Equal(sprite.Width / TaskbarGeometry.LandedSize.Width, MotionPhases.StartScale(sprite.Width), 9);
+        Assert.Equal(new SizeD(MotionPhases.StartScale(sprite.Width), MotionPhases.StartScale(sprite.Width)),
+            MotionPhases.Crouch(new PointD(0, 0), MotionPhases.StartScale(sprite.Width)).Scales[0]);
+    }
+
+    /// <summary>Final review: a side taskbar (Windows 10) made the floating widget a screen-tall invisible column that ate clicks.</summary>
+    [Fact]
+    public void WidgetGoesInTheTaskbarOnlyWhereItFits()
+    {
+        Assert.Equal(WidgetPlacement.Attach, WidgetLayout.Placement(TaskbarEdge.Bottom));
+        Assert.Equal(WidgetPlacement.Float, WidgetLayout.Placement(TaskbarEdge.Top));
+        Assert.Equal(WidgetPlacement.TrayOnly, WidgetLayout.Placement(TaskbarEdge.Left));
+        Assert.Equal(WidgetPlacement.TrayOnly, WidgetLayout.Placement(TaskbarEdge.Right));
+    }
+
+    /// <summary>Final review: the UI Automation walk of the taskbar ran every 3 s for good; now only when the cheap Win32 view changed, or every 30 s.</summary>
+    [Fact]
+    public void TaskbarIsWalkedAgainOnlyWhenSomethingMoved()
+    {
+        Assert.True(TaskbarRecheck.Due(null, "a", TimeSpan.Zero));
+        Assert.False(TaskbarRecheck.Due("a", "a", TimeSpan.FromSeconds(29)));
+        Assert.True(TaskbarRecheck.Due("a", "b", TimeSpan.FromSeconds(1)));
+        Assert.True(TaskbarRecheck.Due("a", "a", TaskbarRecheck.Interval));
+        Assert.Equal(TimeSpan.FromSeconds(30), TaskbarRecheck.Interval);
+    }
+
     [Fact]
     public void DetailedWidgetFitsTaskbarHeight()
     {
@@ -31,9 +73,9 @@ public class TaskbarTests
     [Fact]
     public void ClawdSlotMakesRoomForTheBadgeOrTheBang()
     {
-        Assert.Equal(32, WidgetLayout.ClawdSlotWidth(badge: false, bang: false));
-        Assert.True(WidgetLayout.ClawdSlotWidth(badge: true, bang: false) > WidgetLayout.ClawdSlotWidth(badge: false, bang: true));
-        Assert.True(WidgetLayout.ClawdSlotWidth(badge: false, bang: true) > 32);
+        Assert.Equal(32, WidgetLayout.ClawdSlotWidth(badge: false, bang: false, 32));
+        Assert.True(WidgetLayout.ClawdSlotWidth(badge: true, bang: false, 32) > WidgetLayout.ClawdSlotWidth(badge: false, bang: true, 32));
+        Assert.True(WidgetLayout.ClawdSlotWidth(badge: false, bang: true, 32) > 32);
     }
 
     [Fact]

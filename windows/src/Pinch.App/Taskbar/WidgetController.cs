@@ -54,11 +54,8 @@ public sealed class WidgetController : IDisposable
             sequencer.IsDark = asleep;
             Refresh();
         };
-        host.Located += () =>
-        {
-            usageKey = null;
-            Refresh();
-        };
+        // The usage key includes the free width, so only a real change of room rebuilds the usage.
+        host.Located += Refresh;
     }
 
     public void Start()
@@ -89,10 +86,11 @@ public sealed class WidgetController : IDisposable
         var tooltip = Tooltip(now);
         tray.SetTooltip(tooltip);
         view.ToolTip = tooltip;
-        view.UpdateLayout();
-        if (Math.Abs(view.ActualWidth - lastWidth) > 0.5)
+        // The window is as wide as it was placed, so compare what the content now wants (badge, usage, style).
+        view.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        if (Math.Abs(view.DesiredSize.Width - lastWidth) > 0.5)
         {
-            lastWidth = view.ActualWidth;
+            lastWidth = view.DesiredSize.Width;
             host.Place();
         }
     }

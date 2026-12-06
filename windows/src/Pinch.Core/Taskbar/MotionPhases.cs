@@ -42,21 +42,25 @@ public static class MotionPhases
 
     static SizeD Scaled(double s, double sx = 1, double sy = 1) => new(s * sx, s * sy);
 
-    public static MotionPhase Crouch(PointD at) => new(
-        CrouchDuration, [0, 1], [at, at], [Scaled(MenuScale), Scaled(MenuScale, 1.25, 0.68)], [StandardEaseOut]);
+    /// <summary>The taskbar Clawd's size relative to the landed one (0.5 at 100%; a little more at 125%).</summary>
+    public static double StartScale(double taskbarSpriteWidth) => taskbarSpriteWidth / TaskbarGeometry.LandedSize.Width;
 
-    public static MotionPhase Leap(PointD start, PointD landing)
+    /// <param name="startScale">The taskbar Clawd's size relative to the landed one (<see cref="StartScale"/>).</param>
+    public static MotionPhase Crouch(PointD at, double startScale = MenuScale) => new(
+        CrouchDuration, [0, 1], [at, at], [Scaled(startScale), Scaled(startScale, 1.25, 0.68)], [StandardEaseOut]);
+
+    public static MotionPhase Leap(PointD start, PointD landing, double startScale = MenuScale)
     {
         var peak = new PointD(start.X + (landing.X - start.X) * 0.35, landing.Y - LeapRise);
         return new MotionPhase(LeapDuration, [0, 0.55, 1], [start, peak, landing],
-            [Scaled(MenuScale, 1.25, 0.68), Scaled(MenuScale * 1.5, 0.9, 1.15), Scaled(1, 1.22, 0.78)], [EaseOut, EaseIn]);
+            [Scaled(startScale, 1.25, 0.68), Scaled(startScale * 1.5, 0.9, 1.15), Scaled(1, 1.22, 0.78)], [EaseOut, EaseIn]);
     }
 
-    public static MotionPhase LeapBack(PointD landing, PointD start)
+    public static MotionPhase LeapBack(PointD landing, PointD start, double startScale = MenuScale)
     {
         var peak = new PointD(landing.X + (start.X - landing.X) * 0.45, landing.Y - LeapBackRise);
         return new MotionPhase(LeapDuration, [0, 0.4, 1], [landing, peak, start],
-            [Scaled(1, 1.22, 0.78), Scaled(MenuScale * 1.5, 0.9, 1.12), Scaled(MenuScale)], [EaseOut, EaseIn]);
+            [Scaled(1, 1.22, 0.78), Scaled(startScale * 1.5, 0.9, 1.12), Scaled(startScale)], [EaseOut, EaseIn]);
     }
 
     /// <summary>Dock-style bounce in place: squash on each landing, stretch at each peak.</summary>
