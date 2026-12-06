@@ -190,6 +190,22 @@ public static partial class SelfTest
                 window.Close();
                 return entries.Count > 3;
             });
+            Check("settings window builds every tab", () =>
+            {
+                var window = new Settings.SettingsWindow(model);
+                var ok = window.TabCount == 5 && Settings.AboutTab.Version != "?" && AppModel.SettingsDevAid("settings:3") == 3
+                    && AppModel.SettingsDevAid("settings") == 0 && AppModel.SettingsDevAid("settings:9") is null;
+                for (var i = 0; i < window.TabCount; i++)
+                {
+                    window.Select(i);
+                    var view = window.TabView(i);
+                    view.Measure(new System.Windows.Size(Settings.SettingsForm.Width, double.PositiveInfinity));
+                    view.Arrange(new System.Windows.Rect(view.DesiredSize));
+                    ok &= window.SelectedTab == i && view.DesiredSize.Height > 100 && view.Children.Count >= 1;
+                }
+                window.Close();
+                return ok;
+            });
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {

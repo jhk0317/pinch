@@ -47,7 +47,9 @@ public class TextTests
     public void NewWindowsKeysExistInBothLanguages()
     {
         foreach (var key in new[] { "taskbar.session", "taskbar.weekly", "duration.d", "duration.dh", "duration.h", "duration.hm", "duration.m",
-                                    "tray.tooltip", "menu.style", "menu.style.detailed", "menu.style.compact" })
+                                    "tray.tooltip", "settings.taskbarStyle", "settings.taskbarStyle.detailed", "settings.taskbarStyle.compact",
+                                    "settings.sharing.windowsNote", "settings.environments", "settings.environments.windows",
+                                    "settings.environments.installed" })
         {
             Assert.NotEqual(key, En.T(key));
             Assert.NotEqual(key, Ko.T(key));

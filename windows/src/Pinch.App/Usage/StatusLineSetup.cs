@@ -24,6 +24,16 @@ public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string 
         }
     }
 
+    /// <summary>Pinch's status line runs one the user had (Settings then offers "a usage line under your own").</summary>
+    public bool ChainsAnother
+    {
+        get
+        {
+            try { return new SettingsFile(SettingsPath).Read() is { } current && StatusLineInstaller.Previous(current.Text, form) is not null; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException) { return false; }
+        }
+    }
+
     /// <summary>Puts the helper in place, writes the helper's settings first (they exist before it first runs), then the status line. Returns the backup, if any.</summary>
     /// <remarks>
     /// Like the Mac's <c>StatusLineSetup.install</c>, the helper is put in place first (<see cref="HookSetup.RefreshHelper"/>):

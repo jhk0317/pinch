@@ -246,12 +246,18 @@
 "duration.hm" = "%1$dh %2$dm";
 "duration.m" = "%dm";
 "tray.tooltip" = "%@";
-"menu.style" = "Taskbar";
-"menu.style.detailed" = "Detailed";
-"menu.style.compact" = "Compact";
+"settings.taskbarStyle" = "Taskbar display";
+"settings.taskbarStyle.detailed" = "Detailed";
+"settings.taskbarStyle.compact" = "Compact";
 "ago.minutes" = "%d min ago";
 "ago.hours" = "%d hr ago";
 "ago.days" = "%d days ago";
 
 /* Windows: setup */
 "error.helperMissing" = "Pinch's hook helper (notifier-hook.exe) is missing next to Pinch.exe, so nothing was changed. Reinstall Pinch and try again.";
+
+/* Windows: settings */
+"settings.sharing.windowsNote" = "Pinch notices a duplicated display (Win+P) and presentation mode. Sharing your screen in a meeting app alone isn't detected.";
+"settings.environments" = "Installed environments";
+"settings.environments.windows" = "Windows";
+"settings.environments.installed" = "Installed";

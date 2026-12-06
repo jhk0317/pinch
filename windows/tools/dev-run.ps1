@@ -7,15 +7,17 @@
   %TEMP%\pinch-dev\claude-settings.json (NOTIFIER_CLAUDE_SETTINGS). Start Claude Code with the printed
   `claude --settings ...` command to send that copy events. Running the script again replaces the copy it
   started before (found by the PID it saved, and only if that process is this Pinch.exe).
+  With PINCH_SNAPSHOT=<folder> set, the copy renders its own windows to PNGs there (with -Open settings, every
+  Settings tab as settings-<n>.png).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|activate:<session id>] [-Fresh] [-Stop]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|activate:<session id>] [-Fresh] [-Stop]
 #>
 param(
   [switch]$Build,
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
-  [ValidatePattern('^(menu|activate:.+)$')][string]$Open,
+  [ValidatePattern('^(menu|settings(:[0-4])?|activate:.+)$')][string]$Open,
   [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'

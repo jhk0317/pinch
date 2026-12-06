@@ -1,0 +1,175 @@
+using System.IO;
+using System.Windows;
+using Microsoft.Win32;
+using Pinch.App.Menu;
+using Pinch.Core;
+
+namespace Pinch.App.Settings;
+
+/// <summary>One of the Settings window's tabs.</summary>
+public interface ISettingsTab
+{
+    /// <summary>Localizable key of the tab's title (also the window's title while it is selected).</summary>
+    string TitleKey { get; }
+    /// <summary>Segoe Fluent Icons glyph (the Mac's SF Symbol).</summary>
+    string Glyph { get; }
+    SettingsForm Form { get; }
+    /// <summary>Re-reads what lives in files (hooks installed, the login item, the status line) when Settings opens.</summary>
+    void Opened();
+}
+
+/// <summary>
+/// General (inventory §1.1): open at login, the shortcut, Claude Code's hooks (where, health, settings file, install /
+/// remove with the helper self-test, the result line), and the environments Pinch is installed in (Windows; Task 6 adds
+/// each WSL distro).
+/// </summary>
+public sealed class GeneralTab : ISettingsTab
+{
+    readonly AppModel model;
+    bool hooksInstalled;
+    bool loginEnabled;
+    string? hookMessage;
+    /// <summary>The helper self-test line shows once Install ran it from here.</summary>
+    bool selfTestStarted;
+
+    public string TitleKey => "settings.general";
+    public string Glyph => "";
+    public SettingsForm Form { get; }
+
+    public GeneralTab(AppModel model, SettingsColors colors)
+    {
+        this.model = model;
+        var s = model.Strings;
+        var form = Form = new SettingsForm(colors);
+
+        form.AddSection().Add(form.Toggle(s.T("settings.login"), () => loginEnabled, SetLogin));
+
+        var shortcut = form.AddSection(s.T("settings.shortcut"));
+        HotKeyChoice[] choices = [HotKeyChoice.ControlOptionSpace, HotKeyChoice.ControlOptionJ, HotKeyChoice.CommandShiftJ, HotKeyChoice.Off];
+        shortcut.Add(SettingsForm.Stack(
+            form.Picker(s.T("settings.shortcut.jump"), [.. choices.Select(c => (c, HotKeys.For(c)?.Label ?? s.T("settings.shortcut.off")))],
+                () => model.Prefs.HotKey, choice => model.Preferences.Update(p => p.HotKey = choice)),
+            form.Caption(() => model.HotKeyAvailable ? null : s.T("settings.shortcut.taken"), () => colors.Warning, warningSign: true)));
+
+        var hooks = form.AddSection(s.T("settings.hooks"));
+        hooks.Add(SettingsForm.Stack(
+            form.Caption(() => hooksInstalled ? s.F("settings.hooks.installed", model.ClaudeSettingsPath) : s.T("settings.hooks.missing"),
+                () => colors.Secondary, selectable: true),
+            form.Caption(() => HealthText(DateTimeOffset.Now), () => model.Health == HookHealth.Ok ? colors.Secondary : colors.Warning)));
+        hooks.Add(SettingsForm.Buttons(
+            form.Button(() => s.T("settings.hooks.choose"), ChooseSettingsFile),
+            Visible(form, form.Button(() => s.T("settings.hooks.default"), UseDefaultSettingsFile), () => model.Prefs.ClaudeSettingsPath is not null)));
+        hooks.Add(SettingsForm.Stack(
+            SettingsForm.Buttons(
+                form.Button(() => s.T(hooksInstalled ? "settings.hooks.install" : "onboarding.install"), Install),
+                form.Button(() => s.T("settings.hooks.remove"), Remove, () => hooksInstalled)),
+            form.Caption(SelfTestText, SelfTestBrush),
+            form.Caption(() => hookMessage, () => colors.Secondary, selectable: true)));
+
+        var environments = form.AddSection(s.T("settings.environments"));
+        environments.Add(form.Row(s.T("settings.environments.windows"),
+            Bound(form, () => hooksInstalled ? s.T("settings.environments.installed") : s.T("settings.hooks.missing"), colors)));
+    }
+
+    public void Opened()
+    {
+        hooksInstalled = model.Hooks.IsInstalled;
+        loginEnabled = model.LoginItem.IsEnabled;
+    }
+
+    /// <summary>The Mac's HealthLine: the last signal, or an orange warning.</summary>
+    string HealthText(DateTimeOffset now)
+    {
+        var s = model.Strings;
+        return model.Health switch
+        {
+            HookHealth.NotInstalled => "⚠ " + s.T("health.notInstalled"),
+            HookHealth.Disabled => "⚠ " + s.T("health.disabled"),
+            HookHealth.Unreadable => "⚠ " + s.T("health.unreadable"),
+            _ => model.LastEventAt is { } at ? s.F("health.lastEvent", MenuBuilder.Elapsed(at, now, s)) : s.T("health.noEventYet"),
+        };
+    }
+
+    string? SelfTestText() => !selfTestStarted ? null : model.HelperSelfTest.State switch
+    {
+        HelperSelfTestState.Running => "⏳ " + model.Strings.T("onboarding.selfTest.running"),
+        HelperSelfTestState.Passed => "✓ " + model.Strings.T("onboarding.selfTest.passed"),
+        HelperSelfTestState.Failed => "⚠ " + model.Strings.T("onboarding.selfTest.failed"),
+        _ => null,
+    };
+
+    System.Windows.Media.Brush SelfTestBrush() => model.HelperSelfTest.State switch
+    {
+        HelperSelfTestState.Passed => Form.Colors.Success,
+        HelperSelfTestState.Failed => Form.Colors.Warning,
+        _ => Form.Colors.Secondary,
+    };
+
+    void SetLogin(bool on)
+    {
+        // Like the Mac: a failure shows in the hooks' result line; the toggle shows the real state after.
+        if (model.SetLaunchAtLogin(on) is { } error) hookMessage = error;
+        loginEnabled = model.LoginItem.IsEnabled;
+        Form.Refresh();
+    }
+
+    void Install()
+    {
+        hookMessage = model.InstallHooks(out var installed);
+        if (installed) selfTestStarted = true;
+        RefreshHookState();
+    }
+
+    void Remove()
+    {
+        hookMessage = model.RemoveHooks();
+        RefreshHookState();
+    }
+
+    void RefreshHookState()
+    {
+        hooksInstalled = model.Hooks.IsInstalled;
+        model.CheckHealth();
+        Form.Refresh();
+    }
+
+    /// <summary>"Settings file…": a settings file, or a folder (its settings.json is used). Hidden files show.</summary>
+    void ChooseSettingsFile()
+    {
+        var current = Path.GetDirectoryName(model.ClaudeSettingsPath);
+        var dialog = new OpenFileDialog
+        {
+            Title = model.Strings.T("settings.hooks.choose.message"), ShowHiddenItems = true, CheckFileExists = false, CheckPathExists = true,
+            FileName = "settings.json", Filter = "settings.json|*.json|*.*|*.*", ValidateNames = false,
+        };
+        if (current is not null && Directory.Exists(current)) dialog.InitialDirectory = current;
+        if (dialog.ShowDialog(Window.GetWindow(Form.Root)) != true) return;
+        var picked = dialog.FileName;
+        var file = Directory.Exists(picked) ? Path.Combine(picked, "settings.json") : picked;
+        model.UseClaudeSettingsFile(file);
+        RefreshHookState();
+    }
+
+    void UseDefaultSettingsFile()
+    {
+        model.UseClaudeSettingsFile(null);
+        RefreshHookState();
+    }
+
+    static T Visible<T>(SettingsForm form, T element, Func<bool> visible) where T : UIElement
+    {
+        form.OnRefresh(() => SettingsForm.Show(element, visible()));
+        return element;
+    }
+
+    static FrameworkElement Bound(SettingsForm form, Func<string> text, SettingsColors colors)
+    {
+        var block = new System.Windows.Controls.TextBlock { Foreground = colors.Secondary };
+        form.OnRefresh(() =>
+        {
+            var value = text();
+            if (block.Text != value) block.Text = value;
+        });
+        return block;
+    }
+}

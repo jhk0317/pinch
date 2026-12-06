@@ -246,12 +246,18 @@
 "duration.hm" = "%1$d시간 %2$d분";
 "duration.m" = "%d분";
 "tray.tooltip" = "%@";
-"menu.style" = "작업표시줄";
-"menu.style.detailed" = "자세히";
-"menu.style.compact" = "간단히";
+"settings.taskbarStyle" = "작업표시줄 표시";
+"settings.taskbarStyle.detailed" = "자세히";
+"settings.taskbarStyle.compact" = "간단히";
 "ago.minutes" = "%d분 전";
 "ago.hours" = "%d시간 전";
 "ago.days" = "%d일 전";
 
 /* Windows: setup */
 "error.helperMissing" = "Pinch.exe 옆에 훅 도우미(notifier-hook.exe)가 없어서 아무것도 바꾸지 않았어요. Pinch를 다시 설치한 뒤 시도해 주세요.";
+
+/* Windows: settings */
+"settings.sharing.windowsNote" = "Pinch는 화면 복제(Win+P)와 프레젠테이션 모드를 알아차려요. 회의 앱에서 화면을 공유하기만 할 때는 알아차리지 못해요.";
+"settings.environments" = "설치된 환경";
+"settings.environments.windows" = "Windows";
+"settings.environments.installed" = "설치됨";

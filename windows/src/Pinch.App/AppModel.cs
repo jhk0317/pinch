@@ -12,8 +12,8 @@ namespace Pinch.App;
 /// Owns the session store and the attention policy, feeds them spool events and timer ticks, and tells the
 /// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow and its usage parts (status line,
 /// Claude Code's state file, the /usage refresh), the app plumbing of Plan 4 (helper copy, hook upgrade, the shortcut,
-/// sharing quiet, open at login, the helper self-test), going to a session and "looking at" (Navigation/); the settings
-/// window comes in a later task.
+/// sharing quiet, open at login, the helper self-test), going to a session and "looking at" (Navigation/), and what the
+/// Settings window (Settings/) asks of it.
 /// </summary>
 public sealed class AppModel : IDisposable
 {
@@ -25,6 +25,7 @@ public sealed class AppModel : IDisposable
     /// <summary>How often Claude Code's state file is looked at (its write time; read only when it changed).</summary>
     static readonly TimeSpan ClaudeStateCheckInterval = TimeSpan.FromSeconds(2);
     public const string UsagePageUrl = "https://claude.ai/settings/usage";
+    public const string SupportUrl = "https://buymeacoffee.com/jhk0317";
 
     readonly Dispatcher dispatcher;
     readonly IReadOnlyDictionary<string, string> environment;
@@ -183,6 +184,19 @@ public sealed class AppModel : IDisposable
             {
                 timer.Stop();
                 Activate(id);
+            };
+            timer.Start();
+        }
+        if (SettingsDevAid(environment.GetValueOrDefault("NOTIFIER_OPEN")) is { } settingsTab)
+        {
+            // Dev aid: NOTIFIER_OPEN=settings or settings:<tab> opens Settings once the rest is up; with PINCH_SNAPSHOT
+            // each tab is also rendered to a PNG.
+            var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(1.5) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                OpenSettings(settingsTab);
+                if (environment.GetValueOrDefault("PINCH_SNAPSHOT") is { Length: > 0 } folder) Settings.SettingsWindow.Current?.SnapshotTabs(folder);
             };
             timer.Start();
         }
@@ -496,14 +510,7 @@ public sealed class AppModel : IDisposable
         UsageOffer.Open(Strings, DisplayPath(ClaudeSettingsPath), TurnOnUsage, () => Preferences.Update(p => p.UsageOfferDismissed = true));
 
     /// <summary>claude.ai's usage page in the default browser.</summary>
-    public void OpenUsagePage()
-    {
-        try { Process.Start(new ProcessStartInfo(UsagePageUrl) { UseShellExecute = true })?.Dispose(); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Log.Write("could not open the usage page: " + e.Message);
-        }
-    }
+    public void OpenUsagePage() => OpenUrl(UsagePageUrl);
 
     /// <summary>A path under the user's folder as <c>~\...</c> (the Mac's <c>abbreviatingWithTildeInPath</c>).</summary>
     string DisplayPath(string path) =>
@@ -616,8 +623,92 @@ public sealed class AppModel : IDisposable
         Log.Write($"hotkey {Prefs.HotKey} ({HotKeys.For(Prefs.HotKey)?.Label ?? "off"}) registered={HotKeyAvailable}");
     }
 
-    /// <summary>The Settings window on a tab (Task 4 builds it; until then only logged).</summary>
-    public void OpenSettings(int? tab = null) => Log.Write($"open settings (tab {tab?.ToString(CultureInfo.InvariantCulture) ?? "-"}): not built yet");
+    /// <summary>
+    /// The Settings window on a tab (0 General, 1 Alerts, 2 Usage, 3 Sound, 4 About; null keeps the open one's), raised
+    /// when it is open. Opening re-checks the hooks' health and the status line first (the Mac's opening refresh).
+    /// </summary>
+    public void OpenSettings(int? tab = null)
+    {
+        Log.Write($"open settings (tab {tab?.ToString(CultureInfo.InvariantCulture) ?? "-"})");
+        CheckHealth();
+        Settings.SettingsWindow.Open(this, tab);
+    }
+
+    /// <summary><c>settings</c> → 0, <c>settings:&lt;n&gt;</c> → n (0…4); anything else null.</summary>
+    public static int? SettingsDevAid(string? open)
+    {
+        if (open == "settings") return 0;
+        if (open is null || !open.StartsWith("settings:", StringComparison.Ordinal)) return null;
+        return int.TryParse(open["settings:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var tab) && tab is >= 0 and <= 4 ? tab : null;
+    }
+
+    /// <summary>
+    /// Settings' "Install": the helper, then the hooks (with a backup), then the helper self-test. The line to show
+    /// (the backup, or why nothing changed); <paramref name="installed"/> says whether the hooks went in.
+    /// </summary>
+    public string? InstallHooks(out bool installed)
+    {
+        installed = false;
+        try
+        {
+            var backup = Hooks.Install();
+            installed = true;
+            Log.Write($"hooks installed in {ClaudeSettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            CheckHealth();
+            RunHelperSelfTest();
+            return backup is null ? null : Strings.F("settings.hooks.backup", backup);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write("could not install the hooks: " + e.Message);
+            return HookSetup.Message(e, Strings);
+        }
+    }
+
+    /// <summary>Settings' "Remove": this copy's hooks out of the settings file (with a backup). The line to show, or null.</summary>
+    public string? RemoveHooks()
+    {
+        try
+        {
+            var backup = Hooks.Uninstall();
+            Log.Write($"hooks removed from {ClaudeSettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            CheckHealth();
+            return backup is null ? null : Strings.F("settings.hooks.backup", backup);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
+        {
+            Log.Write("could not remove the hooks: " + e.Message);
+            return HookSetup.Message(e, Strings);
+        }
+    }
+
+    /// <summary>"Settings file…" (a path) or "Use ~/.claude/settings.json" (null): the <c>claudeSettingsPath</c> preference, then a health check.</summary>
+    public void UseClaudeSettingsFile(string? path)
+    {
+        Preferences.Update(p => p.ClaudeSettingsPath = path);
+        Log.Write("claude settings file: " + ClaudeSettingsPath);
+        CheckHealth();
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Plays a sound through the overlay's player (Settings' previews; set by <see cref="Shell"/>).</summary>
+    public Action<string, AlertKind, double>? SoundPreview { get; set; }
+
+    public void PreviewSound(string soundId, AlertKind kind) => SoundPreview?.Invoke(soundId, kind, Prefs.Volume);
+
+    public void OpenSupportPage() => OpenUrl(SupportUrl);
+
+    /// <summary>Explorer on the character's folder (the Mac reveals Skins/clawd in Finder).</summary>
+    public void OpenSkinFolder() => OpenUrl(Path.GetDirectoryName(SkinPath)!);
+
+    static void OpenUrl(string target)
+    {
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write("could not open " + target + ": " + e.Message);
+        }
+    }
 
     /// <summary>Runs the installed helper once and watches the spool for its event (Settings and onboarding show the result).</summary>
     public void RunHelperSelfTest()

@@ -21,8 +21,8 @@ public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList
 /// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5, §5.11): the usage section (or the
 /// offer to turn it on) with the claude.ai link, the hooks' health, "go to the newest" and "dismiss all" while alerts
 /// wait, the sessions (those needing a look first, a drawn marker at the left, state, time and terminal on the right),
-/// the sharing note, snooze, the taskbar style, quit. Settings, updates and uninstall come with their plans. Shown in Pinch's own
-/// window (<see cref="MenuWindow"/>).
+/// the sharing note, snooze, Settings…, quit. Updates and uninstall come with their plans. Shown in Pinch's own window
+/// (<see cref="MenuWindow"/>).
 /// </summary>
 public static class MenuBuilder
 {
@@ -51,7 +51,7 @@ public static class MenuBuilder
         menu.Add(MenuEntry.Separator);
         if (model.IsQuietForSharing) menu.Add(new(s.T("menu.sharingQuiet")));
         menu.Add(SnoozeItem(model, now));
-        menu.Add(StyleItem(model));
+        menu.Add(new(s.T("menu.settings"), () => model.OpenSettings()));
         menu.Add(new(s.T("menu.quit"), () => Application.Current.Shutdown()));
         return menu;
     }
@@ -123,7 +123,7 @@ public static class MenuBuilder
             HookHealth.Unreadable => "health.unreadable",
             _ => null,
         };
-        // "click to fix": opens Settings on General (Task 4 builds the window).
+        // "click to fix": opens Settings on General.
         if (key is not null) return new(s.T(key), () => model.OpenSettings(0), Dot: StatusDot.Warning);
         return new(model.LastEventAt is { } at ? s.F("health.lastEvent", Elapsed(at, now, s)) : s.T("health.noEventYet"));
     }
@@ -156,16 +156,5 @@ public static class MenuBuilder
         var local = now.ToLocalTime();
         var today = new DateTimeOffset(local.Year, local.Month, local.Day, 9, 0, 0, local.Offset);
         return today > local ? today : today.AddDays(1);
-    }
-
-    // MARK: taskbar style (until the settings window in Plan 3)
-
-    static MenuEntry StyleItem(AppModel model)
-    {
-        var s = model.Strings;
-        var current = model.Preferences.Windows.TaskbarStyle;
-        MenuEntry Option(TaskbarStyle style, string key) =>
-            new(s.T(key), () => model.Preferences.UpdateWindows(w => w.TaskbarStyle = style), Checked: current == style);
-        return new(s.T("menu.style"), Children: [Option(TaskbarStyle.Detailed, "menu.style.detailed"), Option(TaskbarStyle.Compact, "menu.style.compact")]);
     }
 }

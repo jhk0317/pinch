@@ -604,6 +604,9 @@ public sealed class OverlayController : IDisposable
 
     void StopHoverTracking() => hoverTimer.Stop();
 
+    /// <summary>Settings' "▶ Done" / "▶ Approval": the same player, so there is one audio output.</summary>
+    public void PreviewSound(string soundId, AlertKind kind, double volume) => sounds.Play(kind, soundId, volume);
+
     void Play(AlertKind? kind)
     {
         if (kind is not { } k) return;

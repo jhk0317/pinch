@@ -33,6 +33,7 @@ public static class Shell
         widget.Clicked += rect => dispatcher.BeginInvoke(() => OpenMenu(menus, model, rect));
         tray.MenuRequested += _ => OpenMenu(menus, model, null);
         overlay.Selected += model.Activate;
+        model.SoundPreview = overlay.PreviewSound;
         model.Present += overlay.Perform;
         model.RestingMoodChanged += overlay.SetRestingMood;
         model.ScreensAsleepChanged += overlay.SetScreensAsleep;

@@ -13,6 +13,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- A WPF app: Per-Monitor V2 belongs in the manifest; the Windows Forms analyzer assumes a WinForms app. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- The version is Config/app.env's VERSION (the Mac's too); Settings › About shows it. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^VERSION=)[0-9A-Za-z.+-]+'))</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Pinch</Product>
+    <Copyright>© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.</Copyright>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
