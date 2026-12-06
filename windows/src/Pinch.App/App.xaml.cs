@@ -8,8 +8,9 @@ namespace Pinch.App;
 /// <summary>
 /// Entry point. <c>--self-test</c> checks that everything the app needs loads and exits with 0 (CI);
 /// <c>--write-dev-settings &lt;settings&gt; &lt;helper&gt;</c> writes Pinch's hooks and status line into a
-/// development copy of Claude Code's settings (windows/tools/dev-run.ps1); <c>--login</c> is how the login item starts
-/// it. Otherwise it runs, one copy per data folder.
+/// development copy of Claude Code's settings (windows/tools/dev-run.ps1); <c>--uninstall-quiet</c> is the installer's
+/// uninstaller's first step; <c>--login</c> is how the login item starts it, <c>--after-install</c> how the installer
+/// does. Otherwise it runs, one copy per data folder.
 /// </summary>
 public partial class App : Application
 {
@@ -66,7 +67,12 @@ public partial class App : Application
             Shutdown(DevSettings.Write(args[1], args[2]));
             return;
         }
-        if (args.Length > 0 && !(args.Length == 1 && args[0] == "--login"))
+        if (args.Length is 1 or 2 && args[0] == "--uninstall-quiet")
+        {
+            Shutdown(UninstallQuietly(args.Length == 2 ? args[1] : null));
+            return;
+        }
+        if (args.Length > 0 && !(args.Length == 1 && args[0] is "--login" or AfterInstallSwitch))
         {
             // An unknown switch never starts the real app (it would use the real data folder).
             SelfTest.AttachParentConsole();
@@ -81,12 +87,21 @@ public partial class App : Application
         {
             // Another copy runs on this data folder: say so and leave before anything reads or drains the spool.
             Log.Write($"another copy is running (pid {System.Environment.ProcessId}); exit code 0");
+            if (args.Length == 1 && args[0] == AfterInstallSwitch)
+            {
+                // The installer's "Run Pinch" and its restart of the copy it closed may both start one: no message.
+                Shutdown(0);
+                return;
+            }
             var strings = Strings.Load(AppContext.BaseDirectory, CultureInfo.CurrentUICulture);
             MessageBox.Show(strings.F("alert.alreadyRunning", AppPaths.AppName), AppPaths.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown(0);
             return;
         }
-        if (args.Length == 1) Log.Write("started at login");
+        if (args.Length == 1) Log.Write(args[0] == AfterInstallSwitch ? "started by the installer" : "started at login");
+        // The installer closes Pinch to replace its files (Restart Manager) and starts it again afterwards: only an
+        // app registered for restart is started again. Not after a crash or a hang (it would loop), not after a reboot.
+        RegisterApplicationRestart(AfterInstallSwitch, RestartNoCrash | RestartNoHang | RestartNoReboot);
         model = new AppModel(Dispatcher, environment, AppContext.BaseDirectory);
         model.ReleaseInstanceLock = () =>
         {
@@ -106,6 +121,84 @@ public partial class App : Application
         parts.AddRange(Shell.Build(model, Dispatcher, start: true));
         model.Start();
     }
+
+    /// <summary>
+    /// <c>--uninstall-quiet [&lt;message file&gt;]</c>: run by the installer's uninstaller (windows/installer/Pinch.iss)
+    /// before it removes the app. A running Pinch from this same folder is closed first (the data folder goes), then
+    /// <see cref="AppModel.UninstallQuietly"/>. Exit 0 when done; 1 when it stopped before removing anything, with the
+    /// place it stopped at on the message file's first line and the details after it (UTF-8), for the uninstaller's
+    /// message.
+    /// </summary>
+    int UninstallQuietly(string? messageFile)
+    {
+        var environment = Environment();
+        var paths = AppPaths.Default(environment);
+        Log.Open(paths.Root);
+        Log.Write($"uninstall (installer): started (pid {System.Environment.ProcessId})");
+        StopOtherCopies();
+        if (!TakeLock(paths)) Log.Write("uninstall (installer): another copy still holds the data folder; going on");
+        try
+        {
+            model = new AppModel(Dispatcher, environment, AppContext.BaseDirectory);
+            model.ReleaseInstanceLock = () =>
+            {
+                instanceLock?.Dispose();
+                instanceLock = null;
+            };
+            if (model.UninstallQuietly() is not { } stop) return 0;
+            WriteMessage(messageFile, stop.Place + "\n" + stop.Details);
+            return 1;
+        }
+        catch (Exception e)
+        {
+            Log.Write("uninstall (installer) failed: " + e);
+            WriteMessage(messageFile, paths.Root + "\n" + e.Message);
+            return 1;
+        }
+    }
+
+    static void WriteMessage(string? file, string text)
+    {
+        if (string.IsNullOrEmpty(file)) return;
+        try { System.IO.File.WriteAllText(file, text, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true)); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Log.Write("could not write " + file + ": " + e.Message); }
+    }
+
+    /// <summary>Closes the other Pinch processes started from this same Pinch.exe (the user's running copy).</summary>
+    static void StopOtherCopies()
+    {
+        var self = System.Environment.ProcessPath;
+        if (self is null) return;
+        foreach (var process in System.Diagnostics.Process.GetProcessesByName("Pinch"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.Id == System.Environment.ProcessId) continue;
+                    if (!string.Equals(process.MainModule?.FileName, self, StringComparison.OrdinalIgnoreCase)) continue;
+                    Log.Write($"uninstall (installer): closing the running copy (pid {process.Id})");
+                    process.Kill();
+                    process.WaitForExit(5000);
+                }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+                {
+                    Log.Write($"uninstall (installer): could not close pid {process.Id}: {e.Message}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// How the installer starts Pinch ("Run Pinch" at the end, and the restart of the copy it closed for an upgrade):
+    /// like a plain start, but a copy already running is no reason for the "already running" message.
+    /// </summary>
+    const string AfterInstallSwitch = "--after-install";
+
+    const uint RestartNoCrash = 1, RestartNoHang = 2, RestartNoReboot = 8;
+
+    [System.Runtime.InteropServices.LibraryImport("kernel32.dll", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial int RegisterApplicationRestart(string? commandLine, uint flags);
 
     /// <summary>
     /// The instance lock (Mac <c>InstanceLock</c>). False only when another copy truly holds it; an unexpected error

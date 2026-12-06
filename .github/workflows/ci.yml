@@ -42,10 +42,11 @@ jobs:
           retention-days: 14
 
   # Pinch for Windows (docs/superpowers/specs/2026-12-04-windows-port-design.md): the C# rules and
-  # tests, notifier-hook.exe built with NativeAOT, and the probe script parsed by both PowerShells.
+  # tests, notifier-hook.exe built with NativeAOT, the probe script parsed by both PowerShells, and the installer
+  # built, installed, upgraded and uninstalled in temp folders (windows/tools/check-installer.ps1).
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -97,3 +98,32 @@ jobs:
       - name: Probe setup tries the hook shape Pinch installs (Windows PowerShell 5.1)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-probe-setup.ps1 -Probe windows/probe/pinch-probe.ps1
+
+      - name: Installer scripts parse in Windows PowerShell 5.1 and PowerShell 7
+        run: |
+          foreach ($script in 'windows/tools/build-installer.ps1', 'windows/tools/check-installer.ps1', 'windows/tools/make-icon.ps1') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 $script
+            if ($LASTEXITCODE) { exit 1 }
+            pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 $script
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+      - name: Build the installer (Inno Setup 6)
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          ./windows/tools/build-installer.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-${{ github.sha }}
+          path: build/win/installer/*
+          retention-days: 14
+
+      - name: Installer silently installs, self-tests, upgrades a running copy and uninstalls (temp folders only)
+        run: |
+          $setup = Get-ChildItem build/win/installer -Filter 'Pinch-*-setup.exe' | Select-Object -First 1
+          ./windows/tools/check-installer.ps1 -Setup $setup.FullName

@@ -984,11 +984,43 @@ public sealed class AppModel : IDisposable
         Uninstall(targets);
     }
 
-    /// <summary>Uninstalls without asking (Plan 5's installer calls this through the app): every environment Pinch is installed in.</summary>
+    /// <summary>Uninstalls without asking first (with the report dialogs): every environment Pinch is installed in. The installer's uninstaller uses <see cref="UninstallQuietly"/>.</summary>
     public void Uninstall()
     {
         var (targets, unanswered) = UninstallTargetsWaiting();
         if (!StoppedForUnanswered(unanswered)) Uninstall(targets);
+    }
+
+    /// <summary>Where <see cref="UninstallQuietly"/> stopped (a settings file, or the distros that didn't answer) and why.</summary>
+    public sealed record QuietUninstallStop(string Place, string Details);
+
+    /// <summary>
+    /// <c>Pinch.exe --uninstall-quiet</c> (the installer's uninstaller, when started from Windows "Installed apps"): the
+    /// steps of "Uninstall Pinch…" without the App one (the uninstaller removes the app) and without any dialog; the log
+    /// says what happened. Null when the hooks came out of every file (the later steps' problems are only logged);
+    /// otherwise where it stopped, with nothing else removed (the Mac's rule: the helper the hooks point at stays).
+    /// </summary>
+    public QuietUninstallStop? UninstallQuietly()
+    {
+        Log.Write("uninstall (installer): looking for the settings files");
+        var (targets, unanswered) = UninstallTargets();
+        if (unanswered.Count > 0)
+        {
+            var names = string.Join(", ", unanswered.Select(d => Strings.F("settings.environments.wsl", d)));
+            Log.Write("uninstall (installer) stopped: no answer from " + names);
+            return new QuietUninstallStop(names, Strings.F("uninstall.failed.wsl.windows", names));
+        }
+        Log.Write("uninstall (installer): " + string.Join(", ", targets.Select(t => t.File)));
+        var report = UninstallPlan.Run(new UninstallActions(this, targets, removeApp: false), e => HookSetup.Message(e, Strings));
+        if (!report.Finished)
+        {
+            Log.Write($"uninstall (installer) stopped at {report.FailedFile}: {report.FailedMessage}");
+            return new QuietUninstallStop(DisplayPath(report.FailedFile!), report.FailedMessage!);
+        }
+        // The log file went with the data folder: these lines reach the debugger only.
+        Log.Write("uninstall (installer): done; backups " + (report.Backups.Count > 0 ? string.Join(", ", report.Backups) : "none")
+            + "; problems " + (report.Problems.Count > 0 ? string.Join(", ", report.Problems) : "none"));
+        return null;
     }
 
     /// <summary>
@@ -999,7 +1031,7 @@ public sealed class AppModel : IDisposable
     void Uninstall(List<UninstallTarget> targets)
     {
         Log.Write("uninstall: " + string.Join(", ", targets.Select(t => t.File)));
-        var report = UninstallPlan.Run(new UninstallActions(this, targets), e => HookSetup.Message(e, Strings));
+        var report = UninstallPlan.Run(new UninstallActions(this, targets, removeApp: true), e => HookSetup.Message(e, Strings));
         if (!report.Finished)
         {
             Log.Write($"uninstall stopped at {report.FailedFile}: {report.FailedMessage}");
@@ -1049,14 +1081,16 @@ public sealed class AppModel : IDisposable
     {
         if (!string.IsNullOrEmpty(environment.GetValueOrDefault(AppPaths.RootOverrideKey)) || !File.Exists(InstalledUninstaller))
             throw new IOException("no installer's uninstaller next to Pinch.exe; the app folder stays");
-        var script = $"Wait-Process -Id {System.Environment.ProcessId} -ErrorAction SilentlyContinue; Start-Process -FilePath '{InstalledUninstaller.Replace("'", "''")}' -ArgumentList '/SILENT'";
+        // /FROMPINCH: the uninstaller skips its own "Pinch.exe --uninstall-quiet" (this copy has just done that work).
+        var script = $"Wait-Process -Id {System.Environment.ProcessId} -ErrorAction SilentlyContinue; Start-Process -FilePath '{InstalledUninstaller.Replace("'", "''")}' -ArgumentList '/SILENT','/FROMPINCH'";
         var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) info.ArgumentList.Add(a);
         Process.Start(info)?.Dispose();
         Log.Write("uninstall: the installer's uninstaller runs once Pinch has quit");
     }
 
-    sealed class UninstallActions(AppModel model, List<UninstallTarget> targets) : IUninstallActions
+    /// <summary>The real steps; <paramref name="removeApp"/> false leaves the app to the installer's uninstaller.</summary>
+    sealed class UninstallActions(AppModel model, List<UninstallTarget> targets, bool removeApp) : IUninstallActions
     {
         public IReadOnlyList<string> SettingsFiles { get; } = [.. targets.Select(t => t.File)];
 
@@ -1089,7 +1123,10 @@ public sealed class AppModel : IDisposable
             model.Paths.RemoveOwnedItems();
         }
 
-        public void MoveAppAway() => model.RemoveApp();
+        public void MoveAppAway()
+        {
+            if (removeApp) model.RemoveApp();
+        }
     }
 
     /// <summary>"Settings file…" (a path) or "Use ~/.claude/settings.json" (null): the <c>claudeSettingsPath</c> preference, then a health check.</summary>

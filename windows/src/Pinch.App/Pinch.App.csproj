@@ -17,6 +17,9 @@
     <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^VERSION=)[0-9A-Za-z.+-]+'))</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Pinch</Product>
+    <Company>Jinho Kim</Company>
+    <!-- Made from Resources/AppIcon.icns by windows/tools/make-icon.ps1; the installer uses it too. -->
+    <ApplicationIcon>../../installer/Pinch.ico</ApplicationIcon>
     <Copyright>© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.</Copyright>
   </PropertyGroup>
   <ItemGroup>
