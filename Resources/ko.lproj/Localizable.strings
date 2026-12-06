@@ -239,3 +239,16 @@
 "mainMenu.close" = "닫기";
 "mainMenu.hide" = "%@ 가리기";
 "mainMenu.quit" = "%@ 종료";
+
+/* Windows: taskbar widget, durations, tray, menu */
+"taskbar.session" = "5h";
+"taskbar.weekly" = "7d";
+"duration.d" = "%d일";
+"duration.dh" = "%1$d일 %2$d시간";
+"duration.h" = "%d시간";
+"duration.hm" = "%1$d시간 %2$d분";
+"duration.m" = "%d분";
+"tray.tooltip" = "%@";
+"menu.style" = "작업표시줄";
+"menu.style.detailed" = "자세히";
+"menu.style.compact" = "간단히";

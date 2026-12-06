@@ -239,3 +239,16 @@
 "mainMenu.close" = "Close";
 "mainMenu.hide" = "Hide %@";
 "mainMenu.quit" = "Quit %@";
+
+/* Windows: taskbar widget, durations, tray, menu */
+"taskbar.session" = "5h";
+"taskbar.weekly" = "7d";
+"duration.d" = "%dd";
+"duration.dh" = "%1$dd %2$dh";
+"duration.h" = "%dh";
+"duration.hm" = "%1$dh %2$dm";
+"duration.m" = "%dm";
+"tray.tooltip" = "%@";
+"menu.style" = "Taskbar";
+"menu.style.detailed" = "Detailed";
+"menu.style.compact" = "Compact";
