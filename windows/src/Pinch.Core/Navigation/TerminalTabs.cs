@@ -25,12 +25,21 @@ public static class TerminalTabs
         return claude.Count == 1 ? claude[0] : null;
     }
 
-    /// <summary>A spinner or ✳ first, and "Claude Code" in the title.</summary>
+    /// <summary>
+    /// A spinner or ✳ first, then "Claude Code" (idle) or, after one of Claude Code's own glyphs (✳ ✻ ✶ ✢, the
+    /// circle spinner ◐◓◑◒ or a braille spinner), any task name, e.g. "◑ fix login bug" (seen on Windows, 2026-12-07).
+    /// </summary>
     public static bool IsClaudeTitle(string title)
     {
         var t = title.TrimStart();
-        return t.Length > 0 && IsSpinner(t[0]) && t.Contains("Claude Code", StringComparison.OrdinalIgnoreCase);
+        if (t.Length == 0 || !IsSpinner(t[0])) return false;
+        if (t.Contains("Claude Code", StringComparison.OrdinalIgnoreCase)) return true;
+        return IsClaudeGlyph(t[0]) && t.Length > 2 && t[1] == ' ' && t[2..].Trim().Length > 0;
     }
 
-    static bool IsSpinner(char c) => c is '✳' or '✻' or '✶' or '✢' or '·' or '*' || (c >= '\u2800' && c <= '\u28FF');
+    static bool IsSpinner(char c) => c is '·' or '*' || IsClaudeGlyph(c);
+
+    /// <summary>Glyphs a shell or a plain title doesn't start with (unlike * or ·).</summary>
+    static bool IsClaudeGlyph(char c) =>
+        c is '✳' or '✻' or '✶' or '✢' || (c >= '◐' && c <= '◓') || (c >= '⠀' && c <= '⣿');
 }

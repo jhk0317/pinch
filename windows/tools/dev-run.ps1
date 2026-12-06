@@ -8,14 +8,14 @@
   `claude --settings ...` command to send that copy events. Running the script again replaces the copy it
   started before (found by the PID it saved, and only if that process is this Pinch.exe).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Stop]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|activate:<session id>] [-Fresh] [-Stop]
 #>
 param(
   [switch]$Build,
   [ValidateSet('detailed', 'compact')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
-  [ValidateSet('menu')][string]$Open,
+  [ValidatePattern('^(menu|activate:.+)$')][string]$Open,
   [switch]$Fresh
 )
 $ErrorActionPreference = 'Stop'

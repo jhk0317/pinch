@@ -30,6 +30,20 @@ public class NavigationTests
         Assert.Null(TerminalTabs.Pick([Tab(0, "PowerShell")], "x"));
     }
 
+    [Fact]
+    public void ClaudeTitlesIncludeTaskNamesAfterClaudeGlyphs()
+    {
+        Assert.True(TerminalTabs.IsClaudeTitle("✳ Claude Code"));
+        Assert.True(TerminalTabs.IsClaudeTitle("◑ 설치 완료 상태"));
+        Assert.True(TerminalTabs.IsClaudeTitle("⠋ fix login bug"));
+        Assert.True(TerminalTabs.IsClaudeTitle("* Claude Code"));
+        Assert.False(TerminalTabs.IsClaudeTitle("* notes"));
+        Assert.False(TerminalTabs.IsClaudeTitle("Windows PowerShell"));
+        Assert.False(TerminalTabs.IsClaudeTitle("◑"));
+        // A working session's tab counts, so the idle one is no longer "the only Claude tab".
+        Assert.Null(TerminalTabs.Pick([Tab(0, "◑ 설치 완료 상태", true), Tab(1, "✳ Claude Code")], "pinch"));
+    }
+
     static readonly NavigationTarget Wt = new NavigationTarget.WindowsTerminal("s");
 
     [Fact]

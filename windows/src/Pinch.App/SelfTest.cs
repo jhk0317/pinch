@@ -62,6 +62,12 @@ public static partial class SelfTest
                 return model.Health == HookHealth.NotInstalled;
             });
             Check("usage is off without Pinch's status line", () => !model.UsageInstalled && model.Usage is null);
+            Check("windows and processes can be listed (navigation)", () =>
+                Navigation.ProcessWindows.SelfAndAncestors(System.Environment.ProcessId).Count > 0
+                && Navigation.ProcessWindows.TopLevelWindows() is not null
+                && Navigation.WindowsTerminalTabs.Windows() is not null);
+            Check("focus reader reads without terminal state", () =>
+                new Navigation.FocusReader().Read(needTerminalState: false).State.ForegroundTabs.Count == 0);
             Check("status line setup round-trips a settings file", () =>
             {
                 var paths = new AppPaths(Path.Combine(root, "setup"));

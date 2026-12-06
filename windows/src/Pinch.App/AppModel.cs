@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows.Threading;
+using Pinch.App.Navigation;
 using Pinch.Core;
 
 namespace Pinch.App;
@@ -11,7 +12,8 @@ namespace Pinch.App;
 /// Owns the session store and the attention policy, feeds them spool events and timer ticks, and tells the
 /// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow and its usage parts (status line,
 /// Claude Code's state file, the /usage refresh), the app plumbing of Plan 4 (helper copy, hook upgrade, the shortcut,
-/// sharing quiet, open at login, the helper self-test); navigation and the settings window come in later tasks.
+/// sharing quiet, open at login, the helper self-test), going to a session and "looking at" (Navigation/); the settings
+/// window comes in a later task.
 /// </summary>
 public sealed class AppModel : IDisposable
 {
@@ -30,6 +32,11 @@ public sealed class AppModel : IDisposable
     AttentionCenter attention = new();
     UsageMonitor usageMonitor = new();
     DispatcherTimer? tickTimer;
+    readonly SessionNavigator navigator = new();
+    readonly FocusReader focus;
+    /// <summary>The sessions last logged as looked at (the log says when this changes, not every tick).</summary>
+    readonly HashSet<string> lookedAt = [];
+    readonly Dictionary<int, List<int>> consoleChains = [];
     DispatcherTimer? saveTimer;
     SpoolWatcher? watcher;
     DateTimeOffset lastPrune = DateTimeOffset.MinValue;
@@ -104,6 +111,7 @@ public sealed class AppModel : IDisposable
         Preferences = new PreferencesStore(Path.Combine(Paths.Root, "preferences.json"));
         userConfigDir = ClaudeSettingsLocator.UserConfigDir();
         Home = ClaudeSettingsLocator.Home(environment);
+        focus = new FocusReader(assumeActive: environment.GetValueOrDefault("NOTIFIER_ASSUME_ACTIVE") == "1");
         LoginItem = LoginItem.For(environment, Environment.ProcessPath ?? Path.Combine(appDirectory, "Pinch.exe"));
         Preferences.Changed += () =>
         {
@@ -161,11 +169,24 @@ public sealed class AppModel : IDisposable
         // Task 5: if (!Prefs.OnboardingDone) show the first-run window.
         Sharing = ScreenShareDetector.IsActive();
         Log.Write("sharing " + Sharing.ToString().ToLowerInvariant());
+        if (environment.GetValueOrDefault("NOTIFIER_ASSUME_ACTIVE") == "1") Log.Write("dev aid: the user counts as active (NOTIFIER_ASSUME_ACTIVE)");
         CheckHealth();
         Drain(quiet: true);
         watcher = new SpoolWatcher(Paths.Events, dispatcher, () => Drain(quiet: false));
         tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
         tickTimer.Start();
+        if (environment.GetValueOrDefault("NOTIFIER_OPEN") is { } open && open.StartsWith("activate:", StringComparison.Ordinal))
+        {
+            // Dev aid: NOTIFIER_OPEN=activate:<session id> clicks that session once, 3 s after start.
+            var id = open["activate:".Length..];
+            var timer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(3) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                Activate(id);
+            };
+            timer.Start();
+        }
         if (environment.GetValueOrDefault("NOTIFIER_OPEN") == "test-alert")
         {
             // After the taskbar widget is in place, so Clawd leaps from it.
@@ -194,6 +215,8 @@ public sealed class AppModel : IDisposable
         if (events.Count == 0) return;
         LastEventAt = DateTimeOffset.Now;
         HelperSelfTest.Record(events);
+        // Like the Mac: an event that may alert needs to know, now, whether the user is looking at its session.
+        focus.Read(!quiet && (attention.HasPendingWork || events.Any(e => e.Event is "Stop" or "PermissionRequest" or "Notification")), waitForTabs: true);
         var commands = new List<PresentationCommand>();
         foreach (var e in events)
         {
@@ -209,6 +232,7 @@ public sealed class AppModel : IDisposable
     {
         var now = DateTimeOffset.Now;
         var commands = new List<PresentationCommand>();
+        focus.Read(attention.HasPendingWork);
         var sharing = ScreenShareDetector.IsActive();
         if (sharing != Sharing)
         {
@@ -511,15 +535,57 @@ public sealed class AppModel : IDisposable
         return commands;
     }
 
-    // Task 3 knows which session the user is looking at; until then it quiets nothing.
-    static bool IsLookingAt(string id) => false;
+    /// <summary>
+    /// The user is surely looking at this session (Windows spec §5.3, FocusRules): active in the last 60 s and its
+    /// Windows Terminal tab selected in the front window, or its console window in front. Anything unsure is false.
+    /// </summary>
+    bool IsLookingAt(string id)
+    {
+        if (!store.Sessions.TryGetValue(id, out var session)) return false;
+        var target = NavigationTarget.Resolve(session.Origin, session.Cwd);
+        var snapshot = focus.Latest;
+        var state = snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
+        if (target is NavigationTarget.Console console)
+            state = state with { ForegroundConsolePid = ConsoleInFront(state.ForegroundConsolePid, console.ClaudePid) ? console.ClaudePid : null };
+        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), DisplayName(id));
+        if (looking ? lookedAt.Add(id) : lookedAt.Remove(id))
+            Log.Write(looking
+                ? $"looking at {id} ({SessionNavigator.Describe(target)}; front tab \"{state.ForegroundTabs.FirstOrDefault(t => t.Selected)?.Title}\", idle {state.IdleSeconds:0} s)"
+                : $"no longer looking at {id}");
+        return looking;
+    }
+
+    /// <summary>Sessions whose tab is in Windows Terminal (WSL ones there too): with more than one, a Claude Code tab alone doesn't say which.</summary>
+    int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s => !string.IsNullOrEmpty(s.Origin.WtSession));
+
+    /// <summary>The front console window belongs to the claude process or one of its ancestors (a console window reports the process that opened it).</summary>
+    bool ConsoleInFront(int? frontConsolePid, int claudePid)
+    {
+        if (frontConsolePid is not { } front) return false;
+        if (!consoleChains.TryGetValue(claudePid, out var chain))
+        {
+            if (consoleChains.Count > 64) consoleChains.Clear();
+            consoleChains[claudePid] = chain = ProcessWindows.SelfAndAncestors(claudePid);
+        }
+        return chain.Contains(front);
+    }
 
     // MARK: actions
 
-    /// <summary>The Plan 2 stand-in for the Mac's <c>activate</c>: acknowledges the session (navigation comes in Plan 3).</summary>
-    public void Acknowledge(string sessionId)
+    /// <summary>
+    /// A click on a session (its bubble row, Clawd, its menu row, the shortcut): takes the user to its window, then
+    /// acknowledges it (the Mac's <c>activate</c>). The test alert has no window to go to.
+    /// </summary>
+    public void Activate(string sessionId)
     {
-        Log.Write("acknowledge " + sessionId);
+        Log.Write("activate " + sessionId);
+        if (sessionId != TestSessionId && store.Sessions.TryGetValue(sessionId, out var session))
+            navigator.Reveal(session, DisplayName(sessionId));
+        Acknowledge(sessionId);
+    }
+
+    void Acknowledge(string sessionId)
+    {
         var now = DateTimeOffset.Now;
         if (sessionId == TestSessionId)
             store.Apply(new HookEvent { Ts = now.ToUnixTimeMilliseconds() / 1000.0, Event = "SessionEnd", SessionId = sessionId, Origin = new Origin() }, 0);
@@ -539,7 +605,7 @@ public sealed class AppModel : IDisposable
 
     public void JumpToNewest()
     {
-        if (attention.NewestLine is { } line) Acknowledge(line.SessionId);
+        if (attention.NewestLine is { } line) Activate(line.SessionId);
     }
 
     /// <summary>Registers the chosen shortcut (at start and on every preference change; skipped when unchanged).</summary>

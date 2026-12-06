@@ -34,6 +34,15 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        if (args.Length >= 1 && args[0] == "--wt-tabs")
+        {
+            // Dev aid: the Windows Terminal windows' tabs as UI Automation shows them (read only, nothing selected).
+            SelfTest.AttachParentConsole();
+            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            Console.WriteLine(Navigation.WindowsTerminalTabs.Describe());
+            Shutdown(0);
+            return;
+        }
         if (args.Length >= 3 && args[0] == "--write-dev-settings")
         {
             Shutdown(DevSettings.Write(args[1], args[2]));

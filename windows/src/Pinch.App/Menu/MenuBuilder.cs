@@ -46,7 +46,7 @@ public static class MenuBuilder
         foreach (var session in sessions)
         {
             var id = session.Id;
-            menu.Add(SessionRow(session, model.DisplayName(id), s, now) with { Action = () => model.Acknowledge(id) });
+            menu.Add(SessionRow(session, model.DisplayName(id), s, now) with { Action = () => model.Activate(id) });
         }
         menu.Add(MenuEntry.Separator);
         if (model.IsQuietForSharing) menu.Add(new(s.T("menu.sharingQuiet")));
