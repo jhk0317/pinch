@@ -18,7 +18,7 @@ in the menu bar.
 - Works with Claude Code in iTerm2, Terminal, VS Code and the Claude desktop app.
 - Download the signed and notarized DMG from [Releases](https://github.com/jhk0317/pinch/releases/latest).
   Pinch updates itself after that.
-- MIT license. A Windows version is being built in [`windows/`](windows/).
+- MIT license. A Windows version is in [`windows/`](windows/); see [Pinch for Windows](#pinch-for-windows) below.
 
 > Pinch is not affiliated with Anthropic. Clawd is a trademark of Anthropic, PBC.
 > All character art is in `Resources/Skins/clawd/`, so replacing that one folder replaces the character.
@@ -112,6 +112,26 @@ setup and can change it, and the volume, in Settings.
    before adding its hooks. Then you pick a sound and try a test alert.
 
 You need macOS 14 or later and Claude Code.
+
+## Pinch for Windows
+
+Pinch also runs on Windows 10 and 11 (x64). Clawd lives in the taskbar next to the usage numbers
+instead of the menu bar, and it does the same things: it jumps out with a sound when a Claude Code
+session finishes or needs approval, takes you to that session's Windows Terminal tab, VS Code or
+console window, and shows your usage limits. It also installs its hooks into Claude Code running in
+WSL.
+
+- Windows releases are not on yet. Once they are, download `Pinch-x.y.z-setup.exe` from
+  [Releases](https://github.com/jhk0317/pinch/releases/latest). Until then, CI builds the installer on
+  every push (the `windows-installer` artifact of a run).
+- The installer is per-user: it needs no administrator rights and puts Pinch in your user folder.
+  Uninstall it from Pinch's Settings, or from Windows' installed apps.
+- An installer without a code-signing certificate makes Windows SmartScreen say "Windows protected
+  your PC" the first time; choose **More info**, then **Run anyway**.
+- Pinch for Windows updates itself from the same feed as the Mac's, checked with the same signing
+  key, and installs an update while you are away.
+- The first-run window asks before it changes Claude Code's `settings.json`, in Windows and in each
+  WSL distro it finds.
 
 ## Updates
 
@@ -208,7 +228,9 @@ log show --predicate 'subsystem == "notifier"' --info --last 5m
   [dmgbuild](https://github.com/dmgbuild/dmgbuild) (pinned in `tools/dmg/requirements.txt`, installed
   into `build/.venv-dmg`). Its background comes from the Clawd sprite:
   `swift tools/dmg/make-background.swift` writes `Resources/DMG/background.tiff`.
-- The Windows port (C#, .NET) is in `windows/`; `dotnet test windows/Pinch.sln` runs its tests.
+- The Windows port (C#, .NET) is in `windows/`; `dotnet test windows/Pinch.sln` runs its tests, and
+  `windows/tools/dev-run.ps1` starts a development copy that touches neither your data nor your Claude
+  Code settings.
 - The design and plans are in `docs/superpowers/`.
 
 ## Releasing
