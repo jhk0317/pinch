@@ -8,7 +8,12 @@ import NotifierCore
 final class MenuBuilder: NSObject {
     weak var model: AppModel?
 
+    /// Working rows whose dots hop while the menu is open, and the timer that moves them.
+    private var waveRows: [(item: NSMenuItem, session: Session, name: String)] = []
+    private var wave: Timer?
+
     func populate(_ menu: NSMenu) {
+        stopAnimating()
         guard let model else { return }
         let now = Date()
         model.checkHealth()
@@ -42,9 +47,12 @@ final class MenuBuilder: NSObject {
             let item = NSMenuItem(title: "", action: #selector(openSession(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = session.id
-            item.attributedTitle = Self.row(session, name: model.store.displayName(for: session.id), now: now)
+            let name = model.store.displayName(for: session.id)
+            item.attributedTitle = Self.row(session, name: name, now: now, lifts: TypingDots.lifts(at: 0))
+            if SessionMarker(session.state) == .working { waveRows.append((item, session, name)) }
             menu.addItem(item)
         }
+        startAnimating(now: now)
         menu.addItem(.separator())
         if model.isQuietForSharing {
             let quiet = NSMenuItem(title: L10n.t("menu.sharingQuiet"), action: nil, keyEquivalent: "")
@@ -64,30 +72,51 @@ final class MenuBuilder: NSObject {
 
     // MARK: rows
 
-    static func row(_ session: Session, name: String, now: Date) -> NSAttributedString {
+    /// A session row: the drawn mark (spec §5.5), the name, and the state on the right. `lifts` places
+    /// the working dots (`TypingDots`).
+    static func row(_ session: Session, name: String, now: Date, lifts: [Double]) -> NSAttributedString {
         var meta = [stateLabel(session.state)]
         if session.state != .idle { meta.append(elapsed(since: session.stateSince, now: now)) }
         meta.append(appLabel(session.origin))
         let style = NSMutableParagraphStyle()
         style.tabStops = [NSTextTab(textAlignment: .right, location: 380)]
-        let text = NSMutableAttributedString(
-            string: "\(symbol(session.state))  \(name)",
-            attributes: [.font: NSFont.menuFont(ofSize: 0), .paragraphStyle: style])
+        let mark = NSTextAttachment()
+        mark.image = SessionMarkerImage.image(SessionMarker(session.state), lifts: lifts)
+        mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
+        let text = NSMutableAttributedString(attachment: mark)
+        text.append(NSAttributedString(string: " \(name)", attributes: [.font: NSFont.menuFont(ofSize: 0)]))
         text.append(NSAttributedString(
             string: "\t" + meta.joined(separator: " · "),
-            attributes: [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: style]))
+            attributes: [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]))
+        text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
     }
 
-    static func symbol(_ state: SessionState) -> String {
-        switch state {
-        case .done: return "✓"
-        case .waiting: return "?"
-        case .working: return "⌨"
-        case .backgroundWait: return "⏳"
-        case .looping: return "↻"
-        case .idle: return "·"
+    // MARK: working dots
+
+    /// While the menu is open the working rows' dots hop in turn: the open menu redraws a row when its
+    /// title is replaced. Nothing runs while the menu is closed, or with Reduce Motion on.
+    private func startAnimating(now: Date) {
+        guard !waveRows.isEmpty, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let start = Date()
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let lifts = TypingDots.lifts(at: Date().timeIntervalSince(start))
+                for row in self.waveRows {
+                    row.item.attributedTitle = Self.row(row.session, name: row.name, now: now, lifts: lifts)
+                }
+            }
         }
+        RunLoop.main.add(timer, forMode: .common)   // .common: menus track in their own run loop mode
+        wave = timer
+    }
+
+    /// Called when the menu closes.
+    func stopAnimating() {
+        wave?.invalidate()
+        wave = nil
+        waveRows = []
     }
 
     static func stateLabel(_ state: SessionState) -> String {

@@ -103,6 +103,7 @@ final class AppModel {
         if let skin = try? Skin.load(from: skinURL) {
             let statusItem = StatusItemController(skin: skin)
             statusItem.populateMenu = { [weak self] in self?.menu.populate($0) }
+            statusItem.menuClosed = { [weak self] in self?.menu.stopAnimating() }
             self.statusItem = statusItem
             let overlay = OverlayController(model: self, skin: skin, soundsDirectory: resources.appendingPathComponent("Sounds"))
             overlay.onSelect = { [weak self] id in self?.activate(sessionID: id) }
