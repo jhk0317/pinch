@@ -252,3 +252,6 @@
 "ago.minutes" = "%d min ago";
 "ago.hours" = "%d hr ago";
 "ago.days" = "%d days ago";
+
+/* Windows: setup */
+"error.helperMissing" = "Pinch's hook helper (notifier-hook.exe) is missing next to Pinch.exe, so nothing was changed. Reinstall Pinch and try again.";

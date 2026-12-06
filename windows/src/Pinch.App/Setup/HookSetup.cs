@@ -3,6 +3,16 @@ using Pinch.Core;
 
 namespace Pinch.App;
 
+/// <summary>
+/// The helper isn't in the data folder and none ships next to Pinch.exe: hooks or a status line pointing at it would
+/// make every Claude Code event fail, so nothing is written (<c>error.helperMissing</c>).
+/// </summary>
+public sealed class HelperMissingException(string helperPath)
+    : IOException("The hook helper is missing: " + helperPath)
+{
+    public string HelperPath { get; } = helperPath;
+}
+
 /// <summary>What <see cref="HookSetup.RefreshHelper"/> did (logged at start).</summary>
 public enum HelperRefresh { NoBundledHelper, UpToDate, Copied, Skipped }
 
@@ -69,6 +79,13 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
         }
     }
 
+    /// <summary>Refreshes the helper; throws <see cref="HelperMissingException"/> when it still isn't in the data folder.</summary>
+    public void EnsureHelper()
+    {
+        RefreshHelper();
+        if (!File.Exists(Paths.HelperExecutable)) throw new HelperMissingException(Paths.HelperExecutable);
+    }
+
     public bool IsInstalled
     {
         get
@@ -78,10 +95,13 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
         }
     }
 
-    /// <summary>Copies the helper, then adds the hooks. Returns the backup of the previous settings (null when there was no file).</summary>
+    /// <summary>
+    /// Copies the helper, then adds the hooks. Returns the backup of the previous settings (null when there was no file).
+    /// Throws <see cref="HelperMissingException"/> without touching the settings when the helper still isn't there.
+    /// </summary>
     public string? Install()
     {
-        RefreshHelper();
+        EnsureHelper();
         var file = new SettingsFile(SettingsPath);
         var current = file.Read();
         var updated = HookInstaller.Install(current?.Text, HookInstaller.WindowsEntry(Paths.HelperExecutable));

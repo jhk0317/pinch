@@ -31,9 +31,7 @@ public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string 
     /// </remarks>
     public string? Install(AppPreferences prefs, Strings strings)
     {
-        new HookSetup(paths, SettingsPath, bundledHelper).RefreshHelper();
-        if (!File.Exists(paths.HelperExecutable))
-            throw new FileNotFoundException("The hook helper (notifier-hook.exe) is missing next to Pinch.exe.", paths.HelperExecutable);
+        new HookSetup(paths, SettingsPath, bundledHelper).EnsureHelper();
         Update(prefs, strings);
         var file = new SettingsFile(SettingsPath);
         var current = file.Read();
@@ -74,6 +72,7 @@ public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string 
     /// <summary>The words for a failed install or removal (the Mac's <c>HookSetup.message(for:)</c>).</summary>
     public static string Message(Exception error, Strings strings) => error switch
     {
+        HelperMissingException => strings.T("error.helperMissing"),
         InstallerException { Code: "invalidJSON" } => strings.T("error.invalidJSON"),
         InstallerException { Code: var code } when code.StartsWith("unexpectedShape:", StringComparison.Ordinal) =>
             strings.F("error.shape", code["unexpectedShape:".Length..]),

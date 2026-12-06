@@ -92,9 +92,32 @@ public static partial class SelfTest
                     setup.Install(new AppPreferences(), model.Strings);
                     return false;
                 }
-                catch (FileNotFoundException) { }
+                catch (HelperMissingException e)
+                {
+                    if (StatusLineSetup.Message(e, model.Strings) != model.Strings.T("error.helperMissing")
+                        || model.Strings.T("error.helperMissing") == "error.helperMissing") return false;
+                }
                 return !setup.IsInstalled && File.ReadAllText(settings) == original
-                    && Directory.GetFiles(root, "no-helper-settings*").Length == 1;
+                    && Directory.GetFiles(root, "no-helper-settings*").Length == 1 && !File.Exists(paths.StatusLineConfig);
+            });
+            Check("hooks are not installed without a helper, settings untouched", () =>
+            {
+                var paths = new AppPaths(Path.Combine(root, "no-helper-hooks"));
+                var settings = Path.Combine(root, "no-helper-hooks-settings.json");
+                const string original = "{\n  \"model\": \"opus\"\n}\n";
+                File.WriteAllText(settings, original);
+                var setup = new HookSetup(paths, settings, Path.Combine(root, "missing", "notifier-hook.exe"));
+                try
+                {
+                    setup.Install();
+                    return false;
+                }
+                catch (HelperMissingException e)
+                {
+                    if (HookSetup.Message(e, model.Strings) != model.Strings.T("error.helperMissing")) return false;
+                }
+                return !setup.IsInstalled && File.ReadAllText(settings) == original
+                    && Directory.GetFiles(root, "no-helper-hooks-settings*").Length == 1;
             });
             Check("hook setup round-trips a settings file", () =>
             {

@@ -252,3 +252,6 @@
 "ago.minutes" = "%d분 전";
 "ago.hours" = "%d시간 전";
 "ago.days" = "%d일 전";
+
+/* Windows: setup */
+"error.helperMissing" = "Pinch.exe 옆에 훅 도우미(notifier-hook.exe)가 없어서 아무것도 바꾸지 않았어요. Pinch를 다시 설치한 뒤 시도해 주세요.";
