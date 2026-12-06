@@ -74,6 +74,9 @@ public struct HookEvent: Codable, Equatable, Sendable {
     public var source: String?
     public var reason: String?
     public var backgroundTaskCount: Int?
+    /// The `id` of each running background task, in order (nil when any has no id). The store compares
+    /// them with the last turn end's to spot tasks Claude isn't waiting for, like a dev server.
+    public var backgroundTaskIDs: [String]?
     public var sessionCronCount: Int?
     /// `Stop.stop_hook_active`: this Stop comes from Claude continuing because a Stop hook blocked.
     public var stopHookActive: Bool?
@@ -84,7 +87,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         cwd: String? = nil, projectDir: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
         notificationType: String? = nil, message: String? = nil, toolName: String? = nil,
         source: String? = nil, reason: String? = nil, backgroundTaskCount: Int? = nil,
-        sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, origin: Origin = Origin()
+        backgroundTaskIDs: [String]? = nil, sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, origin: Origin = Origin()
     ) {
         self.v = v
         self.ts = ts
@@ -100,6 +103,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         self.source = source
         self.reason = reason
         self.backgroundTaskCount = backgroundTaskCount
+        self.backgroundTaskIDs = backgroundTaskIDs
         self.sessionCronCount = sessionCronCount
         self.stopHookActive = stopHookActive
         self.origin = origin
@@ -117,6 +121,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         case toolName = "tool_name"
         case source, reason
         case backgroundTaskCount = "background_task_count"
+        case backgroundTaskIDs = "background_task_ids"
         case sessionCronCount = "session_cron_count"
         case stopHookActive = "stop_hook_active"
         case origin

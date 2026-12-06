@@ -60,6 +60,7 @@ public static class HookPayload
                 Source = Str(f, "source"),
                 Reason = Str(f, "reason"),
                 BackgroundTaskCount = Count(f, "background_tasks"),
+                BackgroundTaskIds = Ids(f, "background_tasks"),
                 SessionCronCount = Count(f, "session_crons"),
                 StopHookActive = Bool(f, "stop_hook_active"),
                 Origin = origin,
@@ -94,6 +95,19 @@ public static class HookPayload
             JsonValueKind.False => 0,
             _ => null,
         };
+    }
+
+    /// <summary>The <c>id</c> of each <c>background_tasks</c> entry; null unless it is an array whose entries all have one.</summary>
+    static IReadOnlyList<string>? Ids(JsonElement o, string name)
+    {
+        if (!o.TryGetProperty(name, out var e) || e.ValueKind != JsonValueKind.Array) return null;
+        var ids = new List<string>();
+        foreach (var entry in e.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) return null;
+            ids.Add(id.GetString()!);
+        }
+        return ids;
     }
 
     /// <summary>true/false, or the numbers 1/0 (Swift bridges those to Bool too).</summary>

@@ -34,6 +34,7 @@ reuses it unchanged; only the helper and the app shell change per OS.
 | `source` | string? | `SessionStart.source` |
 | `reason` | string? | `SessionEnd.reason` |
 | `background_task_count` | int? | length of `Stop.background_tasks` |
+| `background_task_ids` | [string]? | the `id` of each `Stop.background_tasks` entry, in order; absent unless every entry has one. The store compares them with the last turn end's (spec §3, 2026-12-07) |
 | `session_cron_count` | int? | length of `Stop.session_crons` |
 | `origin.term_program` | string? | env `TERM_PROGRAM` |
 | `origin.iterm_session_id` | string? | env `ITERM_SESSION_ID` (`w0t1p0:<UUID>`) |

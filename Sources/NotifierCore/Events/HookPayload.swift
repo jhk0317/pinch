@@ -49,6 +49,7 @@ public enum HookPayload {
             source: fields["source"] as? String,
             reason: fields["reason"] as? String,
             backgroundTaskCount: count(fields["background_tasks"]),
+            backgroundTaskIDs: ids(fields["background_tasks"]),
             sessionCronCount: count(fields["session_crons"]),
             stopHookActive: fields["stop_hook_active"] as? Bool,
             origin: origin
@@ -69,6 +70,17 @@ public enum HookPayload {
         case let number as NSNumber: return number.intValue
         default: return nil
         }
+    }
+
+    /// The `id` of each `background_tasks` entry; nil unless it is an array whose entries all have one.
+    static func ids(_ value: Any?) -> [String]? {
+        guard let array = value as? [Any] else { return nil }
+        var ids: [String] = []
+        for entry in array {
+            guard let id = (entry as? [String: Any])?["id"] as? String else { return nil }
+            ids.append(id)
+        }
+        return ids
     }
 
     static func attended(_ raw: String?) -> Bool? {

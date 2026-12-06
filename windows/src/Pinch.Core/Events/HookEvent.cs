@@ -50,6 +50,9 @@ public sealed record HookEvent
     [JsonPropertyName("source")] public string? Source { get; init; }
     [JsonPropertyName("reason")] public string? Reason { get; init; }
     [JsonPropertyName("background_task_count")] public int? BackgroundTaskCount { get; init; }
+    /// <summary>The <c>id</c> of each running background task, in order (null when any has no id). The store compares
+    /// them with the last turn end's to spot tasks Claude isn't waiting for, like a dev server.</summary>
+    [JsonPropertyName("background_task_ids")] public IReadOnlyList<string>? BackgroundTaskIds { get; init; }
     [JsonPropertyName("session_cron_count")] public int? SessionCronCount { get; init; }
     [JsonPropertyName("stop_hook_active")] public bool? StopHookActive { get; init; }
     [JsonPropertyName("origin"), JsonRequired] public required Origin Origin { get; init; }
