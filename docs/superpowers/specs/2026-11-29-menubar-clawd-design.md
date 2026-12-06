@@ -258,7 +258,7 @@ iTerm과 Terminal 제어에는 macOS 자동화 권한이 필요하다. 첫 실�
 ### 5.8 Clawd 상표 리스크 줄이기
 
 - 캐릭터 그림(프레임, 색)을 **스킨 하나로 묶어서 한 폴더에만** 둔다. 다른 코드는 스킨 인터페이스만 쓴다. 이렇게 하면 내려 달라는 요청이 왔을 때 파일만 바꾸면 끝난다.
-- README에 "비공식이며 Anthropic과 관계없음. Clawd는 Anthropic, PBC의 상표"라고 적는다.
+- README에 "Anthropic과 관계없음. Clawd는 Anthropic, PBC의 상표"라고 적는다. (2026-12-07 바꿈, 사용자 요청: README와 저장소 설명에 "Unofficial"이라는 말은 쓰지 않는다)
 - 앱 이름, 번들 ID, 저장소 이름에 Claude와 Clawd를 넣지 않는다.
 
 ### 5.9 Clawd 표정과 행동 (2026-12-01 추가, 사용자가 시안 9개를 모두 고름)

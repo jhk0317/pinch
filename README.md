@@ -20,7 +20,7 @@ in the menu bar.
   Pinch updates itself after that.
 - MIT license. A Windows version is being built in [`windows/`](windows/).
 
-> Unofficial; not affiliated with Anthropic. Clawd is a trademark of Anthropic, PBC.
+> Pinch is not affiliated with Anthropic. Clawd is a trademark of Anthropic, PBC.
 > All character art is in `Resources/Skins/clawd/`, so replacing that one folder replaces the character.
 
 ## Get notified when Claude Code finishes
