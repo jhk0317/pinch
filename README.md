@@ -1,11 +1,11 @@
 <img src="docs/icon-preview.png" width="96" alt="Pinch app icon: Clawd, the pixel character from Claude Code">
 
-# Pinch: Claude Code notifications for macOS
+# Pinch: Claude Code notifications for macOS and Windows
 
 [![Latest release](https://img.shields.io/github/v/release/jhk0317/pinch)](https://github.com/jhk0317/pinch/releases/latest)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-ffdd00?logo=buymeacoffee&logoColor=000)](https://buymeacoffee.com/jhk0317)
 
-Pinch is a free, open-source macOS menu-bar app that tells you when a
+Pinch is a free, open-source app for macOS and Windows that tells you when a
 [Claude Code](https://code.claude.com) session finishes or is waiting for your approval. Clawd,
 Claude Code's pixel mascot, jumps from the menu bar onto your screen, plays a short sound and shows a
 bubble with the session's name. Click Clawd or the bubble to go to that session's terminal tab.
@@ -14,11 +14,11 @@ Pinch is for running several Claude Code sessions at once, or for leaving one to
 something else. It can also show your Claude usage (the 5-hour session limit and the weekly limit)
 in the menu bar.
 
-- Runs on macOS 14 Sonoma or later, on Apple silicon and Intel Macs.
+- Runs on macOS 14 Sonoma or later (Apple silicon and Intel Macs) and on Windows 10 and 11 (x64).
 - Works with Claude Code in iTerm2, Terminal, VS Code and the Claude desktop app.
 - Download the signed and notarized DMG from [Releases](https://github.com/jhk0317/pinch/releases/latest).
   Pinch updates itself after that.
-- MIT license. A Windows version is in [`windows/`](windows/); see [Pinch for Windows](#pinch-for-windows) below.
+- MIT license. See [Pinch for Windows](#pinch-for-windows) below for the Windows version.
 
 > Pinch is not affiliated with Anthropic. Clawd is a trademark of Anthropic, PBC.
 > All character art is in `Resources/Skins/clawd/`, so replacing that one folder replaces the character.
@@ -121,9 +121,7 @@ session finishes or needs approval, takes you to that session's Windows Terminal
 console window, and shows your usage limits. It also installs its hooks into Claude Code running in
 WSL.
 
-- Windows releases are not on yet. Once they are, download `Pinch-x.y.z-setup.exe` from
-  [Releases](https://github.com/jhk0317/pinch/releases/latest). Until then, CI builds the installer on
-  every push (the `windows-installer` artifact of a run).
+- Download `Pinch-x.y.z-setup.exe` from [Releases](https://github.com/jhk0317/pinch/releases/latest).
 - The installer is per-user: it needs no administrator rights and puts Pinch in your user folder.
   Uninstall it from Pinch's Settings, or from Windows' installed apps.
 - An installer without a code-signing certificate makes Windows SmartScreen say "Windows protected
