@@ -92,6 +92,7 @@ public sealed class WidgetController : IDisposable
     void Refresh()
     {
         if (state is not { } s) return;
+        host.SetStyle(s.Style);
         var now = DateTimeOffset.Now;
         view.SetTheme(TaskbarTheme.Current());
         view.SetSlot(s.Badge, s.Broken, hiddenForJump);

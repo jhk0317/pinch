@@ -52,6 +52,17 @@ public class TaskbarTests
         Assert.Equal(WidgetPlacement.TrayOnly, WidgetLayout.Placement(TaskbarEdge.Right));
     }
 
+    /// <summary>"Tray icon only" (Settings › Usage): no widget on any taskbar; Clawd jumps from the tray.</summary>
+    [Fact]
+    public void TrayOnlyStyleKeepsTheWidgetOffEveryTaskbar()
+    {
+        foreach (var edge in Enum.GetValues<TaskbarEdge>())
+            Assert.Equal(WidgetPlacement.TrayOnly, WidgetLayout.Placement(edge, TaskbarStyle.TrayOnly));
+        Assert.Equal(WidgetPlacement.Attach, WidgetLayout.Placement(TaskbarEdge.Bottom, TaskbarStyle.Compact));
+        Assert.Equal(WidgetPlacement.Float, WidgetLayout.Placement(TaskbarEdge.Top, TaskbarStyle.Detailed));
+        Assert.Equal(WidgetPlacement.TrayOnly, WidgetLayout.Placement(TaskbarEdge.Left, TaskbarStyle.Detailed));
+    }
+
     /// <summary>Final review: the UI Automation walk of the taskbar ran every 3 s for good; now only when the cheap Win32 view changed, or every 30 s.</summary>
     [Fact]
     public void TaskbarIsWalkedAgainOnlyWhenSomethingMoved()

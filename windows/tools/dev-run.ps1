@@ -16,11 +16,11 @@
   -Open uninstall shows "Uninstall Pinch…"; -Open uninstall:auto also presses each dialog's first button (saving the
   dialogs' text and PNGs to PINCH_SNAPSHOT, else %TEMP%\pinch-uninstall-dialogs).
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|onboarding|onboarding:<step 1-4>|activate:<session id>|uninstall|uninstall:auto] [-Fresh] [-FirstRun] [-Wsl] [-Stop]
+  powershell -NoProfile -ExecutionPolicy Bypass -File windows\tools\dev-run.ps1 [-Build] [-Style detailed|compact|trayOnly] [-TestAlert] [-Open menu|settings|settings:<tab 0-4>|onboarding|onboarding:<step 1-4>|activate:<session id>|uninstall|uninstall:auto] [-Fresh] [-FirstRun] [-Wsl] [-Stop]
 #>
 param(
   [switch]$Build,
-  [ValidateSet('detailed', 'compact')][string]$Style,
+  [ValidateSet('detailed', 'compact', 'trayOnly')][string]$Style,
   [switch]$TestAlert,
   [switch]$Stop,
   [ValidatePattern('^(menu|settings(:[0-4])?|onboarding(:[1-4])?|activate:.+|uninstall(:auto)?)$')][string]$Open,

@@ -1,7 +1,8 @@
 namespace Pinch.Core;
 
 /// <summary>The style the user picked for the taskbar widget (Windows spec §5.1): two usage rows, or one number.</summary>
-public enum TaskbarStyle { Detailed, Compact }
+/// <summary>Settings › Usage › Taskbar display. <see cref="TrayOnly"/> leaves the taskbar alone: the tray icon is the way in.</summary>
+public enum TaskbarStyle { Detailed, Compact, TrayOnly }
 
 /// <summary>What the widget actually shows: the picked style when it fits, else something smaller.</summary>
 public enum WidgetForm { Detailed, Compact, ClawdOnly }
@@ -70,6 +71,10 @@ public static class WidgetLayout
         TaskbarEdge.Top => WidgetPlacement.Float,
         _ => WidgetPlacement.TrayOnly,
     };
+
+    /// <summary>As <see cref="Placement(TaskbarEdge)"/>, except that the "tray icon only" style never puts a widget in the taskbar.</summary>
+    public static WidgetPlacement Placement(TaskbarEdge edge, TaskbarStyle style) =>
+        style == TaskbarStyle.TrayOnly ? WidgetPlacement.TrayOnly : Placement(edge);
 
     /// <summary>The preferred style if it fits in <paramref name="freeWidth"/>, else compact, else Clawd alone (which always stays).</summary>
     public static WidgetForm Choose(TaskbarStyle preferred, double freeWidth, WidgetWidths widths)

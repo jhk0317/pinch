@@ -249,6 +249,7 @@
 "settings.taskbarStyle" = "Taskbar display";
 "settings.taskbarStyle.detailed" = "Detailed";
 "settings.taskbarStyle.compact" = "Compact";
+"settings.taskbarStyle.trayOnly" = "Tray icon only";
 "ago.minutes" = "%d min ago";
 "ago.hours" = "%d hr ago";
 "ago.days" = "%d days ago";

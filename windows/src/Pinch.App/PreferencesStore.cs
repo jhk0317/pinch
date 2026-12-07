@@ -30,7 +30,7 @@ public sealed class WindowsPreferences
     {
         var json = new JsonObject
         {
-            ["taskbarStyle"] = TaskbarStyle == TaskbarStyle.Compact ? "compact" : "detailed",
+            ["taskbarStyle"] = TaskbarStyle switch { TaskbarStyle.Compact => "compact", TaskbarStyle.TrayOnly => "trayOnly", _ => "detailed" },
             ["wslHookDistros"] = new JsonArray([.. WslHookDistros.Select(d => (JsonNode?)JsonValue.Create(d))]),
             ["checksForUpdates"] = ChecksForUpdates,
             ["installsUpdates"] = InstallsUpdates,
@@ -54,7 +54,9 @@ public sealed class WindowsPreferences
 
     public static WindowsPreferences FromJson(JsonNode? node) => new()
     {
-        TaskbarStyle = node?["taskbarStyle"]?.GetValue<string>() == "compact" ? TaskbarStyle.Compact : TaskbarStyle.Detailed,
+        TaskbarStyle = (node?["taskbarStyle"] as JsonValue)?.TryGetValue<string>(out var style) == true
+            ? style switch { "compact" => TaskbarStyle.Compact, "trayOnly" => TaskbarStyle.TrayOnly, _ => TaskbarStyle.Detailed }
+            : TaskbarStyle.Detailed,
         WslHookDistros = node?["wslHookDistros"] is JsonArray distros
             ? [.. distros.Select(d => d is JsonValue v && v.TryGetValue<string>(out var name) ? name : null).OfType<string>()]
             : [],

@@ -41,7 +41,8 @@ public sealed class UsageTab : ISettingsTab
              (UsageMenuBarMode.Off, s.T("settings.usage.menuBar.off"))],
             () => model.Prefs.UsageMenuBar, mode => prefs.Update(p => p.UsageMenuBar = mode)));
         display.Add(form.Picker(s.T("settings.taskbarStyle"),
-            [(TaskbarStyle.Detailed, s.T("settings.taskbarStyle.detailed")), (TaskbarStyle.Compact, s.T("settings.taskbarStyle.compact"))],
+            [(TaskbarStyle.Detailed, s.T("settings.taskbarStyle.detailed")), (TaskbarStyle.Compact, s.T("settings.taskbarStyle.compact")),
+             (TaskbarStyle.TrayOnly, s.T("settings.taskbarStyle.trayOnly"))],
             () => prefs.Windows.TaskbarStyle, style => prefs.UpdateWindows(w => w.TaskbarStyle = style)));
         display.Add(form.Toggle(s.T("settings.usage.underOwnLine"), () => model.Prefs.UsageUnderOwnLine, on => prefs.Update(p => p.UsageUnderOwnLine = on)),
             () => chained);
