@@ -43,6 +43,8 @@ public static class Helper
     {
         using var buffer = new MemoryStream();
         stdin.CopyTo(buffer);
-        return buffer.ToArray();
+        var bytes = buffer.ToArray();
+        // Windows PowerShell 5.1 (and some shells and scripts) put a UTF-8 BOM in front of piped text; the JSON parser rejects it.
+        return bytes is [0xEF, 0xBB, 0xBF, ..] ? bytes[3..] : bytes;
     }
 }

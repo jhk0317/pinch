@@ -263,6 +263,38 @@ Mac용 Pinch가 해결하는 문제(어느 Claude Code 세션이 끝났는지 �
 6. Windows Terminal이 UI Automation으로 탭 이름과 선택된 탭을 알려주는가? 그 정보로 세션을 구분할 수 있는가?
 7. `PermissionRequest`, `Stop`의 `background_tasks`처럼 Mac 문서 §8에서 확인한 것이 Windows에서도 같은가?
 
+### 8.1 §8 결과 (2026-12-07)
+
+**확인한 PC:** Windows 11 Pro 26H2(빌드 26300), x64. Claude Code 2.1.337(기본 설치, `C:\Users\<user>\.local\bin\claude.exe`). Git for Windows 있음. Windows Terminal 1.25. WSL2 Ubuntu-22.04. 모니터 하나, 2560×1440, 100%. 작업표시줄 가운데 정렬(기본값). **Smart App Control 꺼짐**: 서명 없는 개발 빌드가 이 PC에서 막히지 않는다.
+
+**어디서 돌렸나:** Windows Terminal(PowerShell 탭), VS Code 터미널, WSL(Windows Terminal의 Ubuntu 탭). 기본 콘솔 창(conhost)은 돌리지 않았다. Windows 11에서 기본 터미널이 Windows Terminal이라 드물다. conhost는 §5.3 표대로 만들되, 판별이 모호하면 알린다.
+
+1. **조상 사슬과 환경 변수**
+   - Windows Terminal: `hook ← claude.exe ← powershell.exe ← WindowsTerminal.exe ← explorer.exe`. `WT_SESSION`, `WT_PROFILE_ID`가 있다. `TERM_PROGRAM`은 없다.
+   - VS Code: `hook ← claude.exe ← powershell.exe ← Code.exe ← Code.exe`. `TERM_PROGRAM=vscode`가 있고 `WT_SESSION`은 없다.
+   - 둘 다 `CLAUDE_PID`(=조상의 claude.exe PID), `CLAUDE_PROJECT_DIR`, `CLAUDE_CODE_ENTRYPOINT=cli`가 있다. 셸 형식 hook에서는 `CLAUDE_PROJECT_DIR`이 `C:/Users/<user>`처럼 슬래시로 바뀐다.
+   - 셸 형식 hook과 status line은 `claude.exe → Git\bin\bash.exe → Git\usr\bin\bash.exe → 명령` 순서로 돈다. 그래서 claude.exe는 바로 위가 아니라 두 단계 위에 있다.
+   - Windows Terminal 창이 여러 개여도 `WindowsTerminal.exe`는 프로세스 하나다(창 셋이 같은 PID). **조상 PID만으로는 창을 고를 수 없다.**
+   - **정한 것:** 세션 PID는 `CLAUDE_PID`를 먼저 쓰고, 없으면 조상에서 `claude.exe`를 찾는다. 실행 위치는 `WT_SESSION` → Windows Terminal, `TERM_PROGRAM=vscode` → VS Code, 그 밖에는 조상 프로세스 이름으로 가린다.
+2. **exec 형식과 공백·한글 경로:** 된다. `C:/.../pinch probe 홍 길동/probe-exec.exe`(슬래시 경로, `args: []`)를 Pinch와 똑같이 걸었더니, 모든 이벤트에서 stdin을 다 받고 돌았다. `async: true`도 정상이다.
+   - **정한 것:** §6.3대로 exec 형식으로 건다.
+3. **status line 명령 모양:** 이 PC에서는 Claude Code가 status line을 Git Bash(`bash -c`)로 돌렸다. `~`는 bash가 `C:/Users/<user>`로 풀었다. PowerShell도 `~/...`로 시작하는 실행 파일 경로를 풀어서 실행한다(따로 확인).
+   - **정한 것:** status line 명령은 `~/AppData/Local/Pinch/bin/notifier-hook.exe statusline`으로 쓴다. 두 셸 모두에서 돌고, 사용자 이름의 공백·한글 때문에 따옴표를 쓸 일이 없다. 원래 status line을 이어 실행하는 인자 모양은 Plan 4에서 정한다.
+   - Git Bash가 없는 PC에서 Claude Code가 PowerShell로 돌리는 경우는 이 PC에서 확인하지 못했다. Plan 4에서 테스트 사본으로 확인한다.
+4. **WSL:** `/mnt/c/.../powershell.exe`를 hook으로 부를 수 있다. 이벤트가 빠짐없이 왔다.
+   - 시간: hook이 시작돼서 Windows 쪽 스크립트가 돌기까지 1.2~2.5초. 이 중 1초가량은 PowerShell 자체의 시작 시간이다. NativeAOT 도우미는 0.5초 안쪽일 것으로 본다.
+   - `PINCH_WSL_DISTRO`, `PINCH_WSL_PID`를 `WSLENV`로 넘기면 Windows 쪽에 도착한다. `WT_SESSION`도 같이 넘어온다. `CLAUDE_PID`는 넘어오지 않는다(WSLENV에 없다).
+   - **정한 것:** §6.3대로 셸 형식으로 Linux 정보(배포판, `$PPID`)를 `WSLENV`로 실어 Windows 도우미를 부른다.
+5. **위젯 붙이기, 탐색기 재시작:** 확인 스크립트로는 재지 않았다. Plan 2 첫 작업에서 실제로 붙여 보고 정한다. 붙지 않으면 §5.1대로 같은 자리에 맨 위 창으로 띄운다.
+6. **Windows Terminal 탭:** UI Automation으로 창마다 탭 제목과 선택 여부를 읽을 수 있다.
+   - 다만 탭 제목은 Claude Code가 바꾼다(`✳ Claude Code`, 작업 중이면 스피너와 작업 이름). 아무것도 안 띄운 탭은 `Windows PowerShell`처럼 서로 같다. `WT_SESSION`은 UI Automation에 나오지 않는다.
+   - **정한 것:** 탭 제목만으로 세션을 확실히 가릴 수 없다. "보고 있음"으로 조용히 하는 것은, 맨 앞 창의 선택된 탭이 그 세션이라고 확실할 때만 한다. 예를 들어 열린 Claude Code 세션이 하나뿐일 때다. 나머지는 알린다(§5.3 원칙). 이동은 제목이 하나만 맞으면 그 탭을 고르고, 아니면 Windows Terminal 창만 앞으로 가져온다.
+7. **Mac에서 확인한 것과 같은가:**
+   - `Stop`에 `background_tasks`, `session_crons`가 있다(이번에는 둘 다 빈 배열). Mac과 같다.
+   - `Notification`의 `notification_type`으로 `idle_prompt`, `auth_success`가 왔다. Pinch.Core가 이미 다룬다.
+   - `PermissionRequest`: 처음 세 세션은 권한 모드가 `auto`라 권한을 묻지 않았다. 그래서 `--permission-mode default`로 한 번 더 돌렸다(Windows Terminal, 파일을 만드는 PowerShell 명령). 권한 창이 뜨는 순간 `PermissionRequest`(`tool_name`, `tool_input`, `permission_suggestions`)가 왔다. 약 6초 뒤에는 `Notification(permission_prompt)`가 왔다. Mac과 같다. `echo`처럼 읽기만 하는 명령은 `default` 모드에서도 묻지 않는다.
+   - `SessionEnd`는 믿을 수 없다. Windows Terminal에서는 빠른 exec 프로그램과 셸 형식 hook만 기록을 남겼고, 시작이 느린 PowerShell exec hook은 기록 전에 끝났다. VS Code와 WSL에서는 `SessionEnd`가 기록되지 않았다. 세션을 닫은 방식이 달랐을 수도 있다. 세션 종료는 §6.4대로 PID 생존으로 판단한다. WSL은 Linux PID 확인과 시간 제한으로 판단한다.
+
 ## 9. 제가 정한 것 (사용자 확인용)
 
 - .NET 10과 WPF, 런타임 포함 배포(x64). ARM64 전용 빌드는 나중에.

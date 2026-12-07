@@ -4,4 +4,8 @@
     <RootNamespace>Pinch.Core</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Ed25519 for the update feed's signatures (UpdateFeed.VerifySignature): .NET has no Ed25519 of its own. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
 </Project>

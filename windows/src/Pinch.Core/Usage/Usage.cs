@@ -233,4 +233,17 @@ public static class UsageThresholds
 
     /// <summary>Whole percentages from 1 to 100, each once, in order.</summary>
     public static int[] Normalized(IEnumerable<int> values) => values.Where(v => v is >= 1 and <= 100).Distinct().Order().ToArray();
+
+    /// <summary>
+    /// What the Settings window's threshold field holds (Mac <c>ThresholdEditor.parsed</c>): spaces around it and one
+    /// trailing "%" are allowed; a whole number 1…100 in ASCII digits, else null.
+    /// </summary>
+    public static int? Parse(string? text)
+    {
+        var value = (text ?? "").Trim();
+        if (value.EndsWith('%')) value = value[..^1].TrimEnd();
+        if (value.Length is 0 or > 3 || !value.All(char.IsAsciiDigit)) return null;
+        var number = int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+        return number is >= 1 and <= 100 ? number : null;
+    }
 }

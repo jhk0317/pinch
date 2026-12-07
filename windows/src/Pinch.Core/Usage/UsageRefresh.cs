@@ -17,6 +17,28 @@ public enum UsageRefreshOutcome
     Unrecognized,
 }
 
+/// <summary>The menu's orange note after a run that didn't refresh (Mac spec §5.11 "새로고침", menu).</summary>
+public enum UsageRefreshProblem
+{
+    /// <summary>"Refresh failed": try again later.</summary>
+    Failed,
+    /// <summary>"Claude Code not found".</summary>
+    NotFound,
+    /// <summary>"Auto refresh stopped": it printed something that isn't usage.</summary>
+    Stopped,
+}
+
+public static class UsageRefreshProblems
+{
+    /// <summary>What a run's outcome shows (Mac <c>finishUsageRefresh</c>): nothing after a refresh.</summary>
+    public static UsageRefreshProblem? From(UsageRefreshOutcome outcome, bool claudeFound) => outcome switch
+    {
+        UsageRefreshOutcome.Refreshed => null,
+        UsageRefreshOutcome.Unrecognized => UsageRefreshProblem.Stopped,
+        _ => claudeFound ? UsageRefreshProblem.Failed : UsageRefreshProblem.NotFound,
+    };
+}
+
 /// <summary>
 /// When Pinch runs <c>claude -p /usage</c> on its own. Claude Code's status line already confirms the numbers
 /// after every response, so a run is due only when they're older than the interval, while someone is at the
@@ -137,10 +159,40 @@ public static class ClaudeConfig
     public static string StatePath(string settingsPath, string home, Func<string, bool> fileExists) =>
         (CustomConfigDir(settingsPath, home, fileExists) ?? home) + Folder(settingsPath).Separator + ".claude.json";
 
+    /// <summary>
+    /// Where Claude Code keeps its settings: <c>%CLAUDE_CONFIG_DIR%\settings.json</c>, else
+    /// <c>%USERPROFILE%\.claude\settings.json</c> (port of <c>ClaudeConfig.settingsPath</c> in Health.swift, Windows separators).
+    /// </summary>
+    public static string SettingsPath(string? configDir, string home)
+    {
+        if (string.IsNullOrEmpty(configDir)) return home + @"\.claude\settings.json";
+        var dir = configDir.StartsWith('~') ? home + configDir[1..] : configDir;
+        while (dir.Length > 1 && (dir.EndsWith('\\') || dir.EndsWith('/'))) dir = dir[..^1];
+        return dir + @"\settings.json";
+    }
+
     static (string Dir, char Separator) Folder(string path)
     {
         var cut = path.LastIndexOfAny(['/', '\\']);
         return cut < 0 ? ("", '/') : (path[..cut], path[cut]);
+    }
+}
+
+/// <summary>Which Claude Code settings file Pinch uses (Plan 4 Global Constraints).</summary>
+public static class ClaudeSettingsPaths
+{
+    /// <summary>
+    /// <c>NOTIFIER_CLAUDE_SETTINGS</c> (development and tests) &gt; the preference <c>claudeSettingsPath</c> &gt;
+    /// <c>CLAUDE_CONFIG_DIR</c> from Pinch's own environment, else from the user environment (<c>HKCU\Environment</c>,
+    /// which a copy started before the variable was set doesn't see) &gt; <c>%USERPROFILE%\.claude\settings.json</c>.
+    /// </summary>
+    public static string Choose(string? overridePath, string? pref, string? processConfigDir, string? userConfigDir, string home)
+    {
+        if (!string.IsNullOrWhiteSpace(overridePath)) return overridePath;
+        if (!string.IsNullOrWhiteSpace(pref)) return pref;
+        var dir = !string.IsNullOrWhiteSpace(processConfigDir) ? processConfigDir
+            : !string.IsNullOrWhiteSpace(userConfigDir) ? userConfigDir : null;
+        return ClaudeConfig.SettingsPath(dir?.Trim(), home);
     }
 }
 

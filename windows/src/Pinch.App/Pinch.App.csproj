@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Pinch</AssemblyName>
+    <RootNamespace>Pinch.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <!-- The tray icon only (System.Windows.Forms.NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Dates and times in the user's regional format. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- A WPF app: Per-Monitor V2 belongs in the manifest; the Windows Forms analyzer assumes a WinForms app. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- The version is Config/app.env's VERSION (the Mac's too); Settings › About shows it. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^VERSION=)[0-9A-Za-z.+-]+'))</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Pinch</Product>
+    <Company>Jinho Kim</Company>
+    <!-- Made from Resources/AppIcon.icns by windows/tools/make-icon.ps1; the installer uses it too. -->
+    <ApplicationIcon>../../installer/Pinch.ico</ApplicationIcon>
+    <Copyright>© 2026 Jinho Kim. MIT License. Not affiliated with Anthropic.</Copyright>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Updates (Updates/Updater.cs): the Mac's feed and EdDSA public key from Config/app.env, read with AssemblyMetadata. -->
+    <AssemblyMetadata Include="FeedUrl" Value="$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^FEED_URL=)\S+'))" />
+    <AssemblyMetadata Include="SparklePublicKey" Value="$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../../Config/app.env')), '(?m)(?&lt;=^SPARKLE_PUBLIC_KEY=)[A-Za-z0-9+/=]+'))" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- WPF app: Windows Forms is only for NotifyIcon, named in full where used. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pinch.Core/Pinch.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Single sources shared with the Mac app (Windows spec §6.6). -->
+    <Content Include="../../../Resources/Skins/**/*" LinkBase="Skins" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../Resources/en.lproj/Localizable.strings" Link="en.lproj/Localizable.strings" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../Resources/ko.lproj/Localizable.strings" Link="ko.lproj/Localizable.strings" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Rendered by tools/sounds (node render.mjs with the wav flag); absent until then. -->
+    <Content Include="../../../build/win/Sounds/**/*.wav" LinkBase="Sounds" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The hook helper (dotnet publish src/Pinch.Hook to build/win/hook): HookSetup.RefreshHelper copies it into the data folder. -->
+    <Content Include="../../../build/win/hook/notifier-hook.exe" Link="notifier-hook.exe" CopyToOutputDirectory="PreserveNewest"
+             Condition="Exists('../../../build/win/hook/notifier-hook.exe')" />
+  </ItemGroup>
+</Project>

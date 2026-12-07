@@ -723,6 +723,130 @@
         "settings" : "{\"a\":\"\\ud800\"}"
       },
       "name" : "installHooks: a lone surrogate escape is not touched"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/AppData/Local/Pinch/bin/notifier-hook.exe statusline\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : "{\"model\": \"opus\"}"
+      },
+      "name" : "windows installStatusLine: ~ form inside the user profile"
+    },
+    {
+      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"D:/Pinch/bin/notifier-hook.exe statusline\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "D:/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : null
+      },
+      "name" : "windows installStatusLine: unquoted absolute form outside the user profile"
+    },
+    {
+      "expected" : "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"\\\"D:/My Tools/Pinch/bin/notifier-hook.exe\\\" statusline\"\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "D:/My Tools/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : null
+      },
+      "name" : "windows installStatusLine: quoted form only for unsafe characters"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/AppData/Local/Pinch/bin/notifier-hook.exe statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo=\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+      },
+      "name" : "windows installStatusLine: over someone else's carries it in the command"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/AppData/Local/Pinch/bin/notifier-hook.exe statusline ewogICJ0eXBlIjogImNvbW1hbmQiLAogICJjb21tYW5kIjogIn4vLmNsYXVkZS9zdGF0dXNsaW5lLnNoIiwKICAicGFkZGluZyI6IDIKfQo=\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "installStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "windows installStatusLine: again over ours keeps carrying the original"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.claude/statusline.sh\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "windows uninstallStatusLine: puts theirs back"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\"\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\"model\": \"opus\"}"
+        }
+      },
+      "name" : "windows uninstallStatusLine: removes ours when nothing was carried"
+    },
+    {
+      "expected" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.claude/statusline.sh\",\n    \"padding\": 2\n  }\n}\n",
+      "input" : {
+        "fn" : "uninstallStatusLine",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : "{\n  \"model\": \"opus\",\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.claude/statusline.sh\",\n    \"padding\": 2\n  }\n}\n"
+      },
+      "name" : "windows uninstallStatusLine: someone else's line is left alone"
+    },
+    {
+      "expected" : "{\n  \"type\": \"command\",\n  \"command\": \"~/.claude/statusline.sh\",\n  \"padding\": 2\n}\n",
+      "input" : {
+        "fn" : "previousStatusLine",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "windows previousStatusLine: theirs, carried"
+    },
+    {
+      "expected" : true,
+      "input" : {
+        "fn" : "statusLineInstalled",
+        "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+        "platform" : "windows",
+        "settings" : {
+          "fn" : "installStatusLine",
+          "helper" : "C:/Users/홍 길동/AppData/Local/Pinch/bin/notifier-hook.exe",
+          "platform" : "windows",
+          "settings" : "{\"model\": \"opus\", \"statusLine\": {\"type\": \"command\", \"command\": \"~/.claude/statusline.sh\", \"padding\": 2}}"
+        }
+      },
+      "name" : "windows statusLineInstalled: after install"
     }
   ]
 }

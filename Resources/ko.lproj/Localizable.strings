@@ -168,6 +168,7 @@
 "usage.menuBar.weekly" = "주 %d%%";
 "usage.offer.title" = "Claude 사용량도 볼까요?";
 "usage.offer.body" = "세션과 주간 사용량을 볼 수 있게 Claude Code에 status line을 추가해요(%@). 아무것도 Mac 밖으로 나가지 않아요. 이미 쓰던 status line이 있으면 그대로 실행돼요. 설정에서 언제든 끌 수 있어요.";
+"usage.offer.body.windows" = "세션과 주간 사용량을 볼 수 있게 Claude Code에 status line을 추가해요(%@). 아무것도 이 PC 밖으로 나가지 않아요. 이미 쓰던 status line이 있으면 그대로 실행돼요. 설정에서 언제든 끌 수 있어요.";
 "usage.offer.turnOn" = "켜기";
 "usage.offer.notNow" = "나중에";
 "usage.resetsIn" = "%@ 뒤";
@@ -235,3 +236,52 @@
 "mainMenu.close" = "닫기";
 "mainMenu.hide" = "%@ 가리기";
 "mainMenu.quit" = "%@ 종료";
+
+/* Windows: taskbar widget, durations, tray, menu */
+"taskbar.session" = "5h";
+"taskbar.weekly" = "7d";
+"duration.d" = "%d일";
+"duration.dh" = "%1$d일 %2$d시간";
+"duration.h" = "%d시간";
+"duration.hm" = "%1$d시간 %2$d분";
+"duration.m" = "%d분";
+"tray.tooltip" = "%@";
+"settings.taskbarStyle" = "작업표시줄 표시";
+"settings.taskbarStyle.detailed" = "자세히";
+"settings.taskbarStyle.compact" = "간단히";
+"ago.minutes" = "%d분 전";
+"ago.hours" = "%d시간 전";
+"ago.days" = "%d일 전";
+
+/* Windows: setup */
+"error.helperMissing" = "Pinch.exe 옆에 훅 도우미(notifier-hook.exe)가 없어서 아무것도 바꾸지 않았어요. Pinch를 다시 설치한 뒤 시도해 주세요.";
+
+/* Windows: settings */
+"settings.sharing.windowsNote" = "Pinch는 화면 복제(Win+P)와 프레젠테이션 모드를 알아차려요. 회의 앱에서 화면을 공유하기만 할 때는 알아차리지 못해요.";
+"settings.environments" = "설치된 환경";
+"settings.environments.windows" = "Windows";
+"settings.environments.installed" = "설치됨";
+"settings.environments.wsl" = "%@ (WSL)";
+"settings.environments.wsl.checking" = "WSL 배포판을 찾는 중…";
+"settings.environments.wsl.noInterop" = "이 배포판에서는 Windows 프로그램을 실행할 수 없어서(WSL interop 꺼짐) Pinch hook이 Pinch에 닿지 못해요.";
+"settings.environments.wsl.noClaude" = "이 배포판에는 Claude Code가 없어요.";
+"settings.environments.wsl.unreachable" = "이 배포판이 제때 응답하지 않았어요.";
+
+/* Windows: uninstall */
+"uninstall.body.windows" = "다음 파일에서 Pinch hook을 빼요:\n%@\n(파일마다 옆에 백업을 남겨요)\n\n로그인 시 열기를 끄고, Pinch 데이터와 설정을 지운 뒤, 앱을 제거해요. Claude Code의 다른 설정은 그대로예요.";
+"uninstall.failed.wsl.windows" = "%@에서 Pinch hook을 확인하지 못해서, 아무것도 지우지 않고 멈췄어요:\n배포판이 제때 응답하지 않았어요.\n\n그 배포판의 터미널을 한 번 열어 켠 뒤 다시 시도해 주세요.";
+"uninstall.problem.loginItem.windows" = "설정 → 앱 → 시작 프로그램에서 Pinch를 꺼 주세요.";
+"uninstall.problem.preferences.windows" = "%@ 파일을 지워 주세요.";
+"uninstall.problem.data.windows" = "%@ 폴더를 지워 주세요.";
+"uninstall.problem.app.windows" = "Pinch.exe가 있는 %@ 폴더를 지워 주세요.";
+
+/* Windows: first run */
+"onboarding.environments" = "설치할 곳";
+"onboarding.environments.none" = "설치할 곳을 하나 이상 골라 주세요.";
+"onboarding.step3.body.windows" = "버튼을 누르고 작업 표시줄에서 제가 뛰어나오는 걸 봐 주세요. 저나 말풍선을 누르면 알림이 사라져요.";
+"onboarding.trayHint.windows" = "Windows 11은 트레이 아이콘을 숨길 수 있어요. 늘 보이게 하려면 설정 › 개인 설정 › 작업 표시줄 › 기타 시스템 트레이 아이콘에서 Pinch를 켜 주세요.";
+
+/* Windows: updates (the Mac's Sparkle shows its own windows) */
+"update.upToDate.windows" = "%1$@ %2$@이 최신 버전이에요.";
+"update.failed.windows" = "업데이트를 확인하지 못했어요. 나중에 다시 시도해 주세요.";
+"update.install.body.windows" = "Pinch를 닫고 업데이트를 설치한 뒤 다시 열어요. 확인하지 않은 알림은 다시 보여 드려요.";

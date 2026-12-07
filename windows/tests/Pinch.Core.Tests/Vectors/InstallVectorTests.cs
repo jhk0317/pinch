@@ -30,7 +30,9 @@ public class InstallVectorTests
         var command = Str(input["command"]) ?? (helper is null ? null : windows ? HookInstaller.WindowsCommand(helper) : HookInstaller.MacCommand(helper));
         var marker = Str(input["marker"]) ?? (helper is null ? null : windows ? HookInstaller.WindowsCommand(helper) : HookInstaller.MacMarker(helper));
         JsonObject Entry() => windows ? HookInstaller.WindowsEntry(helper!) : HookInstaller.MacEntry(command!);
-        IStatusLineCommand line = new MacStatusLineCommand();
+        var windowsLine = new WindowsStatusLineCommand(Str(input["userProfile"]) ?? "C:/Users/홍 길동");
+        IStatusLineCommand line = windows ? windowsLine : new MacStatusLineCommand();
+        var lineMarker = Str(input["marker"]) ?? (helper is null ? null : windows ? windowsLine.Marker(helper) : HookInstaller.MacMarker(helper));
 
         return Str(input["fn"]) switch
         {
@@ -41,8 +43,8 @@ public class InstallVectorTests
             "needsUpgrade" => JsonValue.Create(HookInstaller.NeedsUpgrade(settings ?? "", HookInstaller.MacMarker(helper!), HookInstaller.MacCommand(helper!))),
             "hookCommand" => JsonValue.Create(command),
             "installStatusLine" => SettingsText(() => StatusLineInstaller.Install(settings, helper!, line)),
-            "uninstallStatusLine" => SettingsText(() => StatusLineInstaller.Uninstall(settings ?? "", marker ?? "", line)),
-            "statusLineInstalled" => JsonValue.Create(StatusLineInstaller.IsInstalled(settings ?? "", marker ?? "", line)),
+            "uninstallStatusLine" => SettingsText(() => StatusLineInstaller.Uninstall(settings ?? "", lineMarker ?? "", line)),
+            "statusLineInstalled" => JsonValue.Create(StatusLineInstaller.IsInstalled(settings ?? "", lineMarker ?? "", line)),
             "previousStatusLine" => StatusLineInstaller.Previous(settings ?? "", line) is { } p ? JsonValue.Create(p) : null,
             "previousCommand" => StatusLineInstaller.PreviousCommand(Str(input["argument"]) ?? "") is { } c ? JsonValue.Create(c) : null,
             "statusLineCommand" => JsonValue.Create(line.Build(helper!, Str(input["previous"]))),

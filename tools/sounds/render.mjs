@@ -19,7 +19,12 @@ const VARIANTS = 4;
 const T0 = 0.02;
 const LOUDEST_DB = -12;
 const PEAK_DB = -1;
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'Resources', 'Sounds');
+// The Windows app plays WAV: `node render.mjs --wav <dir>` writes <dir>/<id>/<kind>-<n>.wav from the same seeds and
+// the same loudness instead (no afconvert, Resources/Sounds untouched). The Windows build runs it; WAVs aren't committed.
+const wavFlag = process.argv.indexOf('--wav');
+const WAV_OUT = wavFlag >= 0 ? process.argv[wavFlag + 1] : null;
+if (wavFlag >= 0 && !WAV_OUT) throw new Error('--wav needs an output folder');
+const OUT = WAV_OUT ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'Resources', 'Sounds');
 
 function mulberry32(seed) {
   let a = seed;
@@ -89,7 +94,8 @@ function levels(channels) {
 
 const dB = linear => 20 * Math.log10(linear);
 
-rmSync(OUT, { recursive: true, force: true });
+// The WAV folder is only written into (never emptied), so a wrong --wav path cannot delete anything.
+if (!WAV_OUT) rmSync(OUT, { recursive: true, force: true });
 const scratch = mkdtempSync(join(tmpdir(), 'notifier-sounds-'));
 for (const id of SOUND_IDS) {
   mkdirSync(join(OUT, id), { recursive: true });
@@ -103,6 +109,10 @@ for (const id of SOUND_IDS) {
   const gain = Math.pow(10, gainDB / 20);
   for (const { kind, n, channels } of variants) {
     for (const c of channels) for (let i = 0; i < c.length; i++) c[i] *= gain;
+    if (WAV_OUT) {
+      writeWav(join(OUT, id, `${kind}-${n}.wav`), channels, SAMPLE_RATE);
+      continue;
+    }
     const wav = join(scratch, `${id}-${kind}-${n}.wav`);
     writeWav(wav, channels, SAMPLE_RATE);
     // macOS afconvert: lossless ALAC is ~5x smaller than WAV and plays natively.

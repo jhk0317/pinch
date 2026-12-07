@@ -41,11 +41,27 @@ jobs:
           path: build/*.dmg
           retention-days: 14
 
+  # The release's Windows feed item (scripts/appcast-add-windows.py, run by scripts/appcast.sh) on the real 0.4.4 feed,
+  # without keys: the macOS item stays first and byte for byte, and testdata/appcast/with-windows.xml (which the
+  # Windows tests read as Pinch for Windows) is still what the script writes.
+  appcast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Windows item in the feed
+        run: python3 scripts/appcast-add-windows-test.py -v
+
+      - name: appcast.sh parses
+        run: bash -n scripts/appcast.sh
+
   # Pinch for Windows (docs/superpowers/specs/2026-12-04-windows-port-design.md): the C# rules and
-  # tests, notifier-hook.exe built with NativeAOT, and the probe script parsed by both PowerShells.
+  # tests, notifier-hook.exe built with NativeAOT, the probe script parsed by both PowerShells, and the installer
+  # built, installed, upgraded and uninstalled in temp folders (windows/tools/check-installer.ps1).
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
@@ -56,6 +72,16 @@ jobs:
         with:
           global-json-file: windows/global.json
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Render the sounds as WAV (the Windows app's format)
+        working-directory: tools/sounds
+        run: |
+          npm ci
+          node render.mjs --wav ../../build/win/Sounds
+
       - name: Test
         run: dotnet test windows/Pinch.sln -c Release
 
@@ -64,6 +90,19 @@ jobs:
 
       - name: notifier-hook.exe end to end (an event per call, bad input, status line, speed)
         run: pwsh -NoProfile -File windows/tests/Pinch.Hook.IntegrationTests.ps1 -Exe build/win/hook/notifier-hook.exe -Payload Tests/NotifierCoreTests/Fixtures/payload-stop.json
+
+      - name: Build Pinch.exe and run its self-test (skin, words, sounds, windows, event flow)
+        run: |
+          dotnet build windows/src/Pinch.App -c Release -o build/win/app
+          if ($LASTEXITCODE) { exit 1 }
+          $p = Start-Process build/win/app/Pinch.exe -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow
+          exit $p.ExitCode
+
+      - name: Development launcher parses in Windows PowerShell 5.1 and PowerShell 7
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 windows/tools/dev-run.ps1
+          if ($LASTEXITCODE) { exit 1 }
+          pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 windows/tools/dev-run.ps1
 
       - name: Probe script parses in Windows PowerShell 5.1 and PowerShell 7
         run: |
@@ -74,3 +113,41 @@ jobs:
       - name: Probe setup tries the hook shape Pinch installs (Windows PowerShell 5.1)
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-probe-setup.ps1 -Probe windows/probe/pinch-probe.ps1
+
+      - name: Installer scripts parse in Windows PowerShell 5.1 and PowerShell 7
+        run: |
+          foreach ($script in 'windows/tools/build-installer.ps1', 'windows/tools/check-installer.ps1', 'windows/tools/make-icon.ps1') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File windows/tools/check-ps-syntax.ps1 $script
+            if ($LASTEXITCODE) { exit 1 }
+            pwsh -NoProfile -File windows/tools/check-ps-syntax.ps1 $script
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+      - name: Build the installer (Inno Setup 6)
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          ./windows/tools/build-installer.ps1
+
+      - name: The installer's ProductVersion is VERSION (what the updater checks a signed installer against)
+        run: |
+          $version = ((Get-Content Config/app.env | Where-Object { $_ -like 'VERSION=*' }) -replace '^VERSION=', '').Trim()
+          $setup = Get-Item "build/win/installer/Pinch-$version-setup.exe"
+          # Inno pads the string with spaces; the updater trims it too (UpdateFeed.AcceptVersion).
+          $product = "$($setup.VersionInfo.ProductVersion)".Trim()
+          if ($product -ne $version) { Write-Host "::error::$($setup.Name) says it is version '$product', not $version"; exit 1 }
+          Write-Host "$($setup.Name): ProductVersion $product"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer-${{ github.sha }}
+          path: build/win/installer/*
+          retention-days: 14
+
+      - name: Installer silently installs, self-tests, upgrades a running copy and uninstalls (temp folders only)
+        run: |
+          $setup = Get-ChildItem build/win/installer -Filter 'Pinch-*-setup.exe' | Select-Object -First 1
+          ./windows/tools/check-installer.ps1 -Setup $setup.FullName

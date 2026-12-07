@@ -12,6 +12,9 @@ Releases are cut by bumping the version. When `VERSION` in `Config/app.env` chan
 6. signs the DMG with the update key and writes `appcast.xml` (`scripts/appcast.sh`)
 7. publishes GitHub release `vVERSION` with the DMG, its SHA-256 and `appcast.xml`
 
+Once `WINDOWS_RELEASE=true` (below, "Windows"), the release also builds the Windows installer, adds it to the
+same `appcast.xml` and attaches it.
+
 Installed copies read `releases/latest/download/appcast.xml` once a day, so a release reaches them on
 its own (spec §5.10). While a downloaded update waits for a quiet moment to install, a copy checks
 for nothing newer. The feed only works while the repository is public.
@@ -89,7 +92,8 @@ Connect; for the update key, release a version signed with a new one (key rotati
 
 Once the repository is public, move the six secrets into an environment (**Settings →
 Environments → New environment**, name it `release`, add yourself as a required reviewer and allow
-only `master`), then add `environment: release` to the `release` job. Every release then waits for
+only `master`), then add `environment: release` to the `release` job (and to the `windows` job if you added the Authenticode
+secrets, below). Every release then waits for
 your approval before it can read them. Private repositories need a paid GitHub plan for this.
 
 ## Cutting a release
@@ -99,6 +103,49 @@ your approval before it can read them. Private repositories need a paid GitHub p
 
 The release appears under **Releases** a few minutes later; notarization usually takes the
 longest. To retry a failed run, open **Actions → Release → Run workflow** on `master`.
+
+## Windows
+
+Pinch for Windows ships from the same release and the same feed as the Mac, but only once you turn it on. While
+`WINDOWS_RELEASE=false` in `Config/app.env` (the default), a release is exactly the Mac's. CI still builds, installs,
+upgrades and uninstalls the Windows installer on every push.
+
+To ship Windows, test a CI-built installer (the `windows-installer-…` artifact of a CI run) on a real PC, then set
+`WINDOWS_RELEASE=true` in the same change that bumps `VERSION`. From that release on:
+
+1. a `windows` job (`windows-latest`) runs the Windows tests, publishes `Pinch.exe` and `notifier-hook.exe`, signs
+   them with Authenticode if the certificate secrets exist (below), builds `Pinch-VERSION-setup.exe` with Inno Setup
+   (`windows/tools/build-installer.ps1`), signs it too, writes its SHA-256, checks that the installer says it is
+   `VERSION`, and installs, upgrades and uninstalls it once in temp folders (`windows/tools/check-installer.ps1`)
+2. the macOS job waits for it (a failed `windows` job stops the whole release), downloads the installer and checks
+   its SHA-256
+3. `scripts/appcast.sh` (with `WINDOWS_INSTALLER`) signs the installer with the same update key, adds an `<item>`
+   for it after the DMG's with `sparkle:os="windows"` (`scripts/appcast-add-windows.py`), signs the feed again and
+   verifies it with `sign_update --verify`. The DMG's item stays first and exactly as `generate_appcast` wrote it;
+   the Mac's Sparkle skips the Windows item, and Pinch for Windows takes only it
+4. the release gets `Pinch-VERSION-setup.exe` and its `.sha256` next to the DMG
+
+Pinch for Windows installs an update only if the installer is signed with the update key, its own version is the
+feed's and newer than the running copy. Like the Mac's, the feed only works while the repository is public: a
+private repository's `releases/latest/download/appcast.xml` needs credentials, so installed copies find nothing (and
+don't check more often because of it).
+
+### Authenticode (optional)
+
+Without a code-signing certificate the installer ships unsigned, and Windows SmartScreen says "Windows protected your
+PC" the first time it runs: users choose **More info → Run anyway** (the release notes say so). Updates are not
+affected: they are checked with the update key, and an installer Pinch downloads itself carries no download mark,
+so SmartScreen doesn't look at it. To sign, add a code-signing certificate as two more repository secrets:
+
+| Secret | Value |
+|---|---|
+| `WINDOWS_CERT_PFX_BASE64` | base64 of the certificate and its private key as `.pfx` (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx')) \| Set-Clipboard`) |
+| `WINDOWS_CERT_PASSWORD` | the `.pfx` password |
+
+The `windows` job then signs `Pinch.exe`, `notifier-hook.exe` and the installer with `signtool` (SHA-256, timestamped
+by DigiCert) and checks the signatures. A new certificate still builds SmartScreen reputation slowly; an EV
+certificate or Azure Trusted Signing gets it sooner but needs other signing steps. A certificate on a hardware token
+can't be exported as `.pfx` and doesn't work here.
 
 ## Building a signed DMG locally
 

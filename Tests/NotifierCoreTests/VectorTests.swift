@@ -301,6 +301,160 @@ private func line(_ any: Any) throws -> AttentionLine {
     }
 }
 
+// MARK: Clawd's motions, frame sequencing, skin and bubble text
+
+private func motionJSON(_ m: FrameMotion) -> Any {
+    ["steps": m.steps.map { [$0.frame, $0.duration] as [Any] }, "loops": m.loops] as [String: Any]
+}
+
+private func motion(_ any: Any?) throws -> FrameMotion {
+    guard let o = any as? [String: Any], let steps = o["steps"] as? [[Any]] else { throw VectorError.badInput("motion") }
+    let parsed: [MotionStep] = try steps.map { s in
+        guard s.count == 2, let frame = s[0] as? String, let duration = (s[1] as? NSNumber)?.doubleValue else {
+            throw VectorError.badInput("motion step")
+        }
+        return MotionStep(frame, duration)
+    }
+    return FrameMotion(steps: parsed, loops: o["loops"] as? Bool ?? false)
+}
+
+private func vectorSkin(_ input: [String: Any]) throws -> Skin {
+    if let file = input["skinFile"] as? String {
+        let repo = Vectors.directory.deletingLastPathComponent().deletingLastPathComponent()
+        return try JSONDecoder().decode(Skin.self, from: Data(contentsOf: repo.appendingPathComponent(file)))
+    }
+    return try JSONDecoder().decode(Skin.self, from: JSONSerialization.data(withJSONObject: input["skin"] ?? [String: Any]()))
+}
+
+private func skinError(_ error: SkinError) -> String {
+    switch error {
+    case let .missingFrame(name): "missingFrame:\(name)"
+    case let .badFrame(name): "badFrame:\(name)"
+    case let .badColour(key): "badColour:\(key)"
+    case .badSize: "badSize"
+    }
+}
+
+/// Plays a `sequence` vector: a fake `wait` that records each delay and keeps the wake until a `wake` step.
+@MainActor
+private final class SequenceStage {
+    var log: [Any] = []
+    var pending: [(id: Int, wake: FrameSequencer.Wake)] = []
+    private var nextID = 0
+
+    lazy var sequencer = FrameSequencer(
+        show: { [unowned self] in self.log.append(["show": $0]) },
+        wait: { [unowned self] delay, wake in
+            let id = self.nextID
+            self.nextID += 1
+            self.pending.append((id, wake))
+            self.log.append(["wait": delay])
+            return { [unowned self] in
+                let before = self.pending.count
+                self.pending.removeAll { $0.id == id }
+                if self.pending.count != before { self.log.append(["cancel": true]) }
+            }
+        })
+
+    func run(_ steps: [[String: Any]]) throws -> [Any] {
+        for step in steps {
+            if step["play"] != nil {
+                let played = try motion(step["play"])
+                guard step["completion"] as? Bool == true else {
+                    sequencer.play(played)
+                    continue
+                }
+                let then = try step["thenPlay"].map(motion)
+                sequencer.play(played) { [unowned self] in
+                    self.log.append(["completed": true])
+                    if let then { self.sequencer.play(then) }
+                }
+            } else if step["wake"] != nil {
+                guard !pending.isEmpty else { throw VectorError.badInput("wake with nothing pending") }
+                pending.removeFirst().wake()
+            } else if step["finish"] != nil {
+                sequencer.finish()
+            } else if step["stop"] != nil {
+                sequencer.stop()
+            } else if let frame = step["hold"] as? String {
+                sequencer.hold(frame)
+            } else if let dark = step["dark"] as? Bool {
+                sequencer.isDark = dark
+            } else if step["check"] != nil {
+                log.append(["playing": sequencer.isPlaying, "pending": pending.count] as [String: Any])
+            } else {
+                throw VectorError.badInput("sequence step")
+            }
+        }
+        return log
+    }
+}
+
+@MainActor @Test func clawdVectors() throws {
+    try Vectors.check("clawd.json") { input in
+        switch input["fn"] as? String {
+        case "motion":
+            let m: FrameMotion
+            switch input["name"] as? String {
+            case "menuIdle": m = ClawdMotions.menuIdle
+            case "typing": m = ClawdMotions.typing
+            case "screenIdle": m = ClawdMotions.screenIdle
+            case "wait": m = ClawdMotions.wait
+            case "bow": m = ClawdMotions.bow
+            case "doze": m = ClawdMotions.doze
+            case "startled": m = ClawdMotions.startled
+            case "dance": m = ClawdMotions.dance
+            case "cheer":
+                m = ClawdMotions.cheer(bounces: (input["bounces"] as? NSNumber)?.intValue ?? 0,
+                                       duration: (input["duration"] as? NSNumber)?.doubleValue ?? 0)
+            case "wave": m = ClawdMotions.wave(input["gaze"] as? String == "left" ? .left : .right)
+            case "resting":
+                let mood: RestingMood = switch input["mood"] as? String {
+                case "waiting": .waiting
+                case "dozing": .dozing
+                default: .content
+                }
+                m = ClawdMotions.resting(mood)
+            case let name: throw VectorError.badInput("motion \(name ?? "nil")")
+            }
+            return motionJSON(m)
+        case "frameAt":
+            return try motion(input["motion"]).frame(at: (input["elapsed"] as? NSNumber)?.doubleValue ?? 0)
+        case "wearing":
+            let available = Set(input["available"] as? [String] ?? [])
+            let hat = (input["hat"] as? String).flatMap(Hat.init(rawValue:))
+            return motionJSON(try motion(input["motion"]).wearing(hat) { available.contains($0) })
+        case "sequence":
+            return try SequenceStage().run(input["steps"] as? [[String: Any]] ?? [])
+        case "validate":
+            do {
+                try vectorSkin(input).validate()
+                return "ok"
+            } catch let error as SkinError {
+                return ["error": skinError(error)]
+            }
+        case "stageRows":
+            return try vectorSkin(input).stageRows(input["frame"] as? String ?? "")
+        case "pixel":
+            let skin = try vectorSkin(input)
+            let frame = input["frame"] as? String ?? ""
+            let stage = input["stage"] as? Bool ?? false
+            let bytes = try stage ? skin.rgba(stageFrame: frame) : skin.rgba(frame: frame)
+            let width = stage ? skin.stageWidth : skin.width
+            let x = (input["x"] as? NSNumber)?.intValue ?? 0, y = (input["y"] as? NSNumber)?.intValue ?? 0
+            let start = (y * width + x) * 4
+            return bytes[start ..< start + 4].map { Int($0) }
+        case "hasStageFrame":
+            return try vectorSkin(input).hasStageFrame(input["frame"] as? String ?? "")
+        case "bubbleParts":
+            let parts = BubbleText.parts(format: input["format"] as? String ?? "")
+            return ["prefix": parts.prefix, "suffix": parts.suffix]
+        case let op:
+            throw VectorError.unknownOp(op ?? "nil")
+        }
+    }
+}
+
 // MARK: settings.json: hooks and the status line, compared as the exact text written
 
 private func settingsText(_ body: () throws -> Data) -> Any {
