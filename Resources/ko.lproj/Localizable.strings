@@ -249,6 +249,7 @@
 "settings.taskbarStyle" = "작업표시줄 표시";
 "settings.taskbarStyle.detailed" = "자세히";
 "settings.taskbarStyle.compact" = "간단히";
+"settings.taskbarStyle.trayOnly" = "트레이에만";
 "ago.minutes" = "%d분 전";
 "ago.hours" = "%d시간 전";
 "ago.days" = "%d일 전";

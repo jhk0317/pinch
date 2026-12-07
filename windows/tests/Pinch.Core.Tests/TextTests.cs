@@ -49,7 +49,7 @@ public class TextTests
         foreach (var key in new[] { "taskbar.session", "taskbar.weekly", "duration.d", "duration.dh", "duration.h", "duration.hm", "duration.m",
                                     "tray.tooltip", "settings.taskbarStyle", "settings.taskbarStyle.detailed", "settings.taskbarStyle.compact",
                                     "settings.sharing.windowsNote", "settings.environments", "settings.environments.windows",
-                                    "settings.environments.installed" })
+                                    "settings.environments.installed", "settings.taskbarStyle.trayOnly" })
         {
             Assert.NotEqual(key, En.T(key));
             Assert.NotEqual(key, Ko.T(key));
@@ -73,9 +73,22 @@ public class TextTests
     public void DayUsesRegionalFormat()
     {
         var monday = new DateTimeOffset(2026, 12, 7, 9, 0, 0, TimeSpan.FromHours(9));
-        Assert.Equal("월 오전 9:00", UsageText.Day(monday, new CultureInfo("ko-KR")));
-        Assert.Equal("Mon 9:00 AM", UsageText.Day(monday, new CultureInfo("en-US")));
-        Assert.Equal("Mon 09:00", UsageText.Day(monday, new CultureInfo("en-GB")));
+        Assert.Equal("월 오전 9:00", UsageText.Day(monday, new CultureInfo("ko-KR"), Seoul));
+        Assert.Equal("Mon 9:00 AM", UsageText.Day(monday, new CultureInfo("en-US"), Seoul));
+        Assert.Equal("Mon 09:00", UsageText.Day(monday, new CultureInfo("en-GB"), Seoul));
+    }
+
+    static readonly TimeZoneInfo Seoul = TimeZoneInfo.CreateCustomTimeZone("Test Seoul", TimeSpan.FromHours(9), "Seoul", "Seoul");
+
+    /// <summary>User report: the weekly reset showed in UTC. Claude's reset times arrive in UTC; the words use the user's clock.</summary>
+    [Fact]
+    public void WeeklyResetShowsTheUsersClockNotUtc()
+    {
+        var utcMidnight = new DateTimeOffset(2026, 12, 7, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal("월 오전 9:00", UsageText.Day(utcMidnight, new CultureInfo("ko-KR"), Seoul));
+        Assert.Equal("Mon 9:00 AM", UsageText.Reset(UsageWindowKind.Weekly, utcMidnight, utcMidnight.AddDays(-2), En, new CultureInfo("en-US"), Seoul));
+        Assert.Equal("주간 한도 도달 · 월 오전 9:00에 풀려요",
+            UsageText.Notice(new UsageNotice(UsageWindowKind.Weekly, new UsageEvent.Crossed(80, 100), utcMidnight), utcMidnight.AddDays(-2), Ko, new CultureInfo("ko-KR"), Seoul));
     }
 
     [Fact]
@@ -83,16 +96,16 @@ public class TextTests
     {
         Assert.Equal("1h 20m", UsageText.Reset(UsageWindowKind.Session, Now.AddMinutes(80), Now, En, new CultureInfo("en-US")).Replace("in ", ""));
         Assert.Equal(En.F("usage.resetsIn", "1h 20m"), UsageText.Reset(UsageWindowKind.Session, Now.AddMinutes(80), Now, En, new CultureInfo("en-US")));
-        Assert.Equal(UsageText.Day(Now.AddDays(2), new CultureInfo("en-US")), UsageText.Reset(UsageWindowKind.Weekly, Now.AddDays(2), Now, En, new CultureInfo("en-US")));
+        Assert.Equal(UsageText.Day(Now.AddDays(2), new CultureInfo("en-US"), Seoul), UsageText.Reset(UsageWindowKind.Weekly, Now.AddDays(2), Now, En, new CultureInfo("en-US"), Seoul));
     }
 
     [Fact]
     public void NoticeTextMatchesMac()
     {
         var ko = new CultureInfo("ko-KR");
-        string N(UsageWindowKind kind, UsageEvent e, DateTimeOffset? at) => UsageText.Notice(new UsageNotice(kind, e, at), Now, Ko, ko);
+        string N(UsageWindowKind kind, UsageEvent e, DateTimeOffset? at) => UsageText.Notice(new UsageNotice(kind, e, at), Now, Ko, ko, Seoul);
         Assert.Equal("세션 사용량 80% · 1시간 20분 뒤 초기화", N(UsageWindowKind.Session, new UsageEvent.Crossed(80, 80), Now.AddMinutes(80)));
-        Assert.Equal("주간 사용량 85% · " + UsageText.Day(Now.AddDays(2), ko) + " 초기화", N(UsageWindowKind.Weekly, new UsageEvent.Crossed(80, 85), Now.AddDays(2)));
+        Assert.Equal("주간 사용량 85% · " + UsageText.Day(Now.AddDays(2), ko, Seoul) + " 초기화", N(UsageWindowKind.Weekly, new UsageEvent.Crossed(80, 85), Now.AddDays(2)));
         Assert.Equal("세션 한도 도달 · 1시간 20분 뒤 풀려요", N(UsageWindowKind.Session, new UsageEvent.Crossed(100, 100), Now.AddMinutes(80)));
         Assert.Equal("주간 한도 도달 · ?에 풀려요", N(UsageWindowKind.Weekly, new UsageEvent.Crossed(80, 100), null));
         Assert.Equal("세션 한도가 풀렸어요", N(UsageWindowKind.Session, UsageEvent.LimitBack.Instance, null));

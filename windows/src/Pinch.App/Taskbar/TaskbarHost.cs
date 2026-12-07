@@ -28,6 +28,7 @@ public sealed class TaskbarHost : IDisposable
     string? lastSignature;
     bool walkTimed;
     string? lastLogged;
+    TaskbarStyle style;
 
     public HostMode Mode { get; private set; }
     /// <summary>The widget would be wider than the room: the form must shrink (the controller re-measures).</summary>
@@ -46,6 +47,18 @@ public sealed class TaskbarHost : IDisposable
         forceFloating = Environment.GetEnvironmentVariable("PINCH_WIDGET_FLOATING") == "1";
         Locate();
         timer.Start();
+    }
+
+    /// <summary>The taskbar style; "tray icon only" takes the widget out of the taskbar, the others put it back.</summary>
+    public void SetStyle(TaskbarStyle next)
+    {
+        var placementChanged = info is { } found
+            && WidgetLayout.Placement((TaskbarEdge)found.Edge, style) != WidgetLayout.Placement((TaskbarEdge)found.Edge, next);
+        style = next;
+        if (!placementChanged || info is null) return;
+        Build(info);
+        Located?.Invoke();
+        Place();
     }
 
     /// <summary>The taskbar Clawd's rectangle on screen in physical pixels, when the widget shows.</summary>
@@ -96,7 +109,7 @@ public sealed class TaskbarHost : IDisposable
             }
             var rebuild = info is null || found.Handle != info.Handle || found.Edge != info.Edge
                 || (Mode != HostMode.None && (source is null || source.IsDisposed || !Win32.IsWindow(source.Handle)))
-                || (Mode == HostMode.None && WidgetLayout.Placement((TaskbarEdge)found.Edge) != WidgetPlacement.TrayOnly);
+                || (Mode == HostMode.None && WidgetLayout.Placement((TaskbarEdge)found.Edge, style) != WidgetPlacement.TrayOnly);
             info = found;
             if (rebuild) Build(found);
             Located?.Invoke();
@@ -129,11 +142,12 @@ public sealed class TaskbarHost : IDisposable
     {
         DisposeSource();
         Mode = HostMode.None;
-        var placement = WidgetLayout.Placement((TaskbarEdge)found.Edge);
+        var placement = WidgetLayout.Placement((TaskbarEdge)found.Edge, style);
         if (placement == WidgetPlacement.TrayOnly)
         {
-            // A side taskbar (Windows 10): a horizontal widget doesn't fit; the tray icon is the way in.
-            LogOnce("taskbar on the side: no widget, tray icon only");
+            // A side taskbar (Windows 10), where a horizontal widget doesn't fit, or the "tray icon only" style:
+            // the tray icon is the way in, and Clawd jumps from the screen's corner.
+            LogOnce(style == TaskbarStyle.TrayOnly ? "tray icon only (style): no widget" : "taskbar on the side: no widget, tray icon only");
             return;
         }
         if (!forceFloating && placement == WidgetPlacement.Attach)

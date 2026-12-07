@@ -15,13 +15,19 @@ public static class UsageText
         return strings.F("duration.m", mins);
     }
 
-    /// <summary>"월 오전 9:00", "Mon 9:00 AM": the weekday and the culture's short time, for the weekly reset.</summary>
-    public static string Day(DateTimeOffset at, CultureInfo culture) =>
-        at.ToString("ddd", culture) + " " + at.ToString(culture.DateTimeFormat.ShortTimePattern, culture);
+    /// <summary>
+    /// "월 오전 9:00", "Mon 9:00 AM": the weekday and the culture's short time, for the weekly reset, on the user's clock
+    /// (<paramref name="zone"/>, the computer's by default): Claude's reset times arrive in UTC.
+    /// </summary>
+    public static string Day(DateTimeOffset at, CultureInfo culture, TimeZoneInfo? zone = null)
+    {
+        var local = TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local);
+        return local.ToString("ddd", culture) + " " + local.ToString(culture.DateTimeFormat.ShortTimePattern, culture);
+    }
 
     /// <summary>When a window resets: "in 1h 20m" for the session, "Mon 9:00 AM" for the week.</summary>
-    public static string Reset(UsageWindowKind kind, DateTimeOffset at, DateTimeOffset now, Strings strings, CultureInfo culture) =>
-        kind == UsageWindowKind.Session ? strings.F("usage.resetsIn", Duration(at - now, strings)) : Day(at, culture);
+    public static string Reset(UsageWindowKind kind, DateTimeOffset at, DateTimeOffset now, Strings strings, CultureInfo culture, TimeZoneInfo? zone = null) =>
+        kind == UsageWindowKind.Session ? strings.F("usage.resetsIn", Duration(at - now, strings)) : Day(at, culture, zone);
 
     /// <summary>"just now" under a minute, else the largest whole unit: "3 min ago", "2 hr ago", "3 days ago".</summary>
     public static string Ago(DateTimeOffset observed, DateTimeOffset now, Strings strings)
@@ -33,13 +39,13 @@ public static class UsageText
         return strings.F("ago.days", (long)span.TotalDays);
     }
 
-    public static string Notice(UsageNotice notice, DateTimeOffset now, Strings strings, CultureInfo culture)
+    public static string Notice(UsageNotice notice, DateTimeOffset now, Strings strings, CultureInfo culture, TimeZoneInfo? zone = null)
     {
         var session = notice.Kind == UsageWindowKind.Session;
         switch (notice.Event)
         {
             case UsageEvent.Crossed(var threshold, var percent):
-                var when = notice.ResetsAt is { } at ? (session ? Duration(at - now, strings) : Day(at, culture)) : "?";
+                var when = notice.ResetsAt is { } at ? (session ? Duration(at - now, strings) : Day(at, culture, zone)) : "?";
                 if (threshold >= 100 || percent >= 100)
                     return strings.F(session ? "usage.notice.sessionLimit" : "usage.notice.weeklyLimit", when);
                 return strings.F(session ? "usage.notice.session" : "usage.notice.weekly", percent, when);
