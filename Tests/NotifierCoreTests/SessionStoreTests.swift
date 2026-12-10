@@ -217,6 +217,17 @@ func preToolUseMeansSelfResume(from: SessionState) {
     #expect(s.displayName(for: "s1") == "내 프로젝트")
 }
 
+@Test func setAITitleReportsAChange() {
+    var s = SessionStore()
+    _ = s.apply(ev("UserPromptSubmit", cwd: "/a/api", prompt: "fix login"), waitingGrace: grace)
+    let first = s.setAITitle("Login bug", for: "s1")
+    let same = s.setAITitle(" Login  bug ", for: "s1")   // same once flattened
+    let blank = s.setAITitle("  ", for: "s1")
+    let unknown = s.setAITitle("Login bug", for: "nobody")
+    #expect(first && !same && !blank && !unknown)
+    #expect(s.displayName(for: "s1") == "api · Login bug")
+}
+
 @Test func duplicateNamesGetPromptSuffix() {
     var s = SessionStore()
     _ = s.apply(ev("UserPromptSubmit", "a", cwd: "/a/api", prompt: "fix login"), waitingGrace: grace)

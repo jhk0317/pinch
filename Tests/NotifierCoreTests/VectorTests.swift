@@ -289,6 +289,8 @@ private func line(_ any: Any) throws -> AttentionLine {
                     _ = store.apply(try V.decode(HookEvent.self, event), waitingGrace: prefs.waitingGrace)
                 } else if let title = step["title"] as? String, let id = step["session"] as? String {
                     store.setTitle(title, for: id)
+                } else if let aiTitle = step["aiTitle"] as? String, let id = step["session"] as? String {
+                    store.setAITitle(aiTitle, for: id)
                 } else {
                     throw VectorError.badInput("step \(step.keys.sorted())")
                 }
@@ -298,6 +300,8 @@ private func line(_ any: Any) throws -> AttentionLine {
             })
         case "customTitle":
             return TranscriptProbe.customTitle(tail: input["tail"] as? String ?? "") ?? NSNull()
+        case "aiTitle":
+            return TranscriptProbe.aiTitle(tail: input["tail"] as? String ?? "") ?? NSNull()
         case "transcript":
             return TranscriptProbe.wasInterrupted(tail: input["tail"] as? String ?? "")
         case "continuedIn":

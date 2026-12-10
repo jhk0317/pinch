@@ -29,6 +29,8 @@ public struct Session: Codable, Equatable, Sendable {
     public var transcriptPath: String?
     /// The session's title from its transcript (the Desktop app's name for it, or `/rename`); names it.
     public var title: String?
+    /// Claude Code's own title for the session (`ai-title`); names it as `folder · aiTitle` when there is no `title`.
+    public var aiTitle: String?
     /// False until the session sends anything besides `SessionStart`. Claude Code keeps pre-warmed
     /// spare sessions alive that only ever send `SessionStart`; they stay out of the menu.
     public var hasActivity = false

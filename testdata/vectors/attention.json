@@ -20213,6 +20213,243 @@
       "name" : "names: a prompt that was only a reminder leaves the last one"
     },
     {
+      "expected" : {
+        "a" : "jinho · openscience 프롬프트 및 하네스 설계 분석"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/jinho",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "look at the harness",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "aiTitle" : "openscience 프롬프트 및 하네스 설계 분석",
+            "session" : "a"
+          }
+        ]
+      },
+      "name" : "names: an ai-title names the session after its folder"
+    },
+    {
+      "expected" : {
+        "a" : "jinho · openscience 프롬프트 및 하…"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+          "nameLength" : "short"
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/Users/jinho",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "look at the harness",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "aiTitle" : "openscience 프롬프트 및 하네스 설계 분석",
+            "session" : "a"
+          }
+        ]
+      },
+      "name" : "names: an ai-title is cut after the folder"
+    },
+    {
+      "expected" : {
+        "a" : "Login bug",
+        "b" : "Docs"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "aiTitle" : "Fix the login flow",
+            "session" : "a"
+          },
+          {
+            "session" : "a",
+            "title" : "Login bug"
+          },
+          {
+            "session" : "b",
+            "title" : "Docs"
+          },
+          {
+            "aiTitle" : "Write the docs",
+            "session" : "b"
+          }
+        ]
+      },
+      "name" : "names: a custom title wins over an ai-title, whichever came first"
+    },
+    {
+      "expected" : {
+        "a" : "api · Login bug fix",
+        "b" : "api · write docs"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "aiTitle" : "Login bug fix",
+            "session" : "a"
+          }
+        ]
+      },
+      "name" : "names: with a shared folder, an ai-title takes the prompt's place"
+    },
+    {
+      "expected" : {
+        "a" : "api · Login bug",
+        "b" : "web · New"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/web",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "aiTitle" : "  Login \n bug  ",
+            "session" : "a"
+          },
+          {
+            "aiTitle" : " ",
+            "session" : "a"
+          },
+          {
+            "aiTitle" : "Old",
+            "session" : "b"
+          },
+          {
+            "aiTitle" : "New",
+            "session" : "b"
+          }
+        ]
+      },
+      "name" : "names: an empty ai-title is ignored and a newer one replaces the old"
+    },
+    {
       "expected" : "Login bug",
       "input" : {
         "fn" : "customTitle",
@@ -20251,6 +20488,54 @@
         "tail" : "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\r\n{\"type\":\"custom-title\",\"customTitle\":\"Login bug\",\"sessionId\":\"s\"}\r\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\r\n"
       },
       "name" : "customTitle: windows line ends"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "{\"type\":\"ai-title\",\"aiTitle\":\"Old title\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"ai-title\",\"aiTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Renamed\",\"sessionId\":\"s\"}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+      },
+      "name" : "aiTitle: the last ai-title record"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"custom-title\",\"customTitle\":\"Renamed\",\"sessionId\":\"s\"}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+      },
+      "name" : "aiTitle: no record"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "{\"type\":\"ai-title\",\"aiTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"ai-title\",\"aiTitle\":\"  \",\"sessionId\":\"s\"}\n"
+      },
+      "name" : "aiTitle: an empty title is skipped"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "pe\":\"ai-title\",\"aiTitle\":\"Cut off\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n"
+      },
+      "name" : "aiTitle: a record cut off by the tail is skipped"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "{\"type\":\"ai-title\",\"aiTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"look at {\\\"type\\\":\\\"ai-title\\\",\\\"aiTitle\\\":\\\"Fake\\\"}\"}}\n"
+      },
+      "name" : "aiTitle: a message that quotes an ai-title record is not one"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "aiTitle",
+        "tail" : "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\r\n{\"type\":\"ai-title\",\"aiTitle\":\"Login bug\",\"sessionId\":\"s\"}\r\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\r\n"
+      },
+      "name" : "aiTitle: windows line ends"
     }
   ]
 }
