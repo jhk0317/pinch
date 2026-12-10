@@ -59,3 +59,14 @@ the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
   (`settings.usage.startNextSession*`).
 - Check on Windows: that `--tools ""` reaches `claude.exe` as an empty argument (quoting), and that a send
   works while the screen is locked.
+
+## 7. A session without a title is named after Claude Code's own title (this branch)
+
+- Seen: a CLI session shows `folder · aiTitle` (e.g. `jinho · openscience 프롬프트 및 하네스 설계 분석`) instead of
+  the folder alone; a `custom-title` still wins. Spec: `docs/superpowers/specs/2026-12-11-ai-title-names-design.md`.
+- Core: **not done**. Port `Session.aiTitle`, `SessionStore.setAITitle`, the `displayName` order and
+  `TranscriptProbe.aiTitle`. The C# suite fails on the `aiTitle` cases and the `names` cases with an `aiTitle` step in
+  `attention.json` until then.
+- Left in the app: read the `ai-title` with the `custom-title` (item 1), every prune pass.
+- Check on Windows: a session is matched to its terminal tab on the uncut name; check a tab is still found when the
+  name is `folder · aiTitle`.

@@ -246,13 +246,15 @@ final class AppModel {
         return effects
     }
 
-    /// A session's title (the Desktop app's name for it, or `/rename`) is in its transcript, not in a hook event.
+    /// A session's titles (the Desktop app's name for it or `/rename`, and Claude Code's own) are in its
+    /// transcript, not in a hook event.
     private func refreshTitles(_ ids: some Sequence<String>) {
         var renamed = false
         for id in Set(ids) {
-            guard let path = store.sessions[id]?.transcriptPath, let tail = Self.tail(of: path, bytes: Self.titleTailBytes),
-                  let title = TranscriptProbe.customTitle(tail: tail) else { continue }
-            if store.setTitle(title, for: id) { renamed = true }
+            guard let path = store.sessions[id]?.transcriptPath,
+                  let tail = Self.tail(of: path, bytes: Self.titleTailBytes) else { continue }
+            if let title = TranscriptProbe.customTitle(tail: tail), store.setTitle(title, for: id) { renamed = true }
+            if let aiTitle = TranscriptProbe.aiTitle(tail: tail), store.setAITitle(aiTitle, for: id) { renamed = true }
         }
         if renamed { overlay?.refreshBubble() }
     }
