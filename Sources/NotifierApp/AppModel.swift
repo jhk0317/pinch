@@ -80,6 +80,10 @@ final class AppModel {
     /// When the last refresh failed; newer numbers from a reply clear a failure note.
     private var usageProblemAt: Date?
     private var claudeLocation: ClaudeLocator.Found?
+    /// Starting the next session as soon as one resets (Settings › Usage › Start the next session right away).
+    private var kickoff = SessionKickoffPolicy()
+    /// When to run `/usage` after a send, to learn when the session it started ends.
+    private var kickoffRefreshAt: Date?
     /// What the menu's usage section shows; it follows along while the menu is open.
     let usageMenu = UsageMenuState()
     /// Which usage thresholds already alerted; saved with the state.
@@ -471,6 +475,14 @@ final class AppModel {
                                               userIdle: focus.userIdleSeconds, locked: screensAsleep), !Self.screenLocked {
             refreshUsage()
         }
+        // Not paused while idle or locked: the next session starts whenever the last one ends.
+        if let at = kickoffRefreshAt, now >= at, !usageRefresh.running {
+            kickoffRefreshAt = nil
+            refreshUsage()
+        }
+        if kickoff.isDue(now: now, reading: usage, enabled: preferences.startNextSession && usageInstalled && !usageRefresh.stopped) {
+            startNextSession()
+        }
         return UsageMonitor.commands(for: notices, prefs: preferences, now: now, sharing: sharing)
     }
 
@@ -529,6 +541,38 @@ final class AppModel {
             }
             await self?.finishUsageRefresh(outcome, found: found)
         }
+    }
+
+    /// Sends Haiku the one-word message that starts the next 5-hour session (`SessionKickoffCommand`), found
+    /// and run like `/usage` in `refreshUsage`.
+    private func startNextSession() {
+        guard kickoff.begin(now: Date()) else { return }
+        let known = claudeLocation, directory = paths.root
+        let environment = SessionKickoffCommand.environment(settingsPath: statusLine.settingsURL.path,
+                                                            home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                                            fileExists: FileManager.default.fileExists(atPath:))
+        Task.detached(priority: .utility) { [weak self] in
+            let found = known.flatMap { FileManager.default.isExecutableFile(atPath: $0.executable) ? $0 : nil } ?? ClaudeFinder.find()
+            var sent = false
+            if let found {
+                let result = await UsageCommandRunner.run(executable: URL(fileURLWithPath: found.executable), arguments: SessionKickoffCommand.arguments,
+                                                          path: found.path, directory: directory, timeout: SessionKickoffCommand.timeout,
+                                                          extra: environment)
+                sent = result.exitCode == 0
+                if !sent {
+                    debugLog.info("next session start failed: exit \(result.exitCode) \(String(result.output.prefix(200)), privacy: .private)")
+                }
+            }
+            await self?.finishKickoff(sent: sent, found: found)
+        }
+    }
+
+    /// After a send, `/usage` once Claude Code saves new numbers again, so the next reset is known.
+    private func finishKickoff(sent: Bool, found: ClaudeLocator.Found?) {
+        let now = Date()
+        kickoff.finish(sent: sent, now: now)
+        if found != nil { claudeLocation = found }
+        if sent { kickoffRefreshAt = now.addingTimeInterval(UsageCommand.claudeSaveInterval + 5) }
     }
 
     private func finishUsageRefresh(_ outcome: UsageRefreshOutcome, found: ClaudeLocator.Found?) {

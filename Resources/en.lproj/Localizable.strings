@@ -233,6 +233,8 @@
 "settings.usage.refresh.60" = "Every minute";
 "settings.usage.refresh.300" = "Every 5 minutes";
 "settings.usage.refresh.600" = "Every 10 minutes";
+"settings.usage.startNextSession" = "Start the next session right away";
+"settings.usage.startNextSession.caption" = "When the 5-hour session resets, Pinch sends Haiku a one-word message so the next one starts at once. It uses a little of your plan.";
 
 "mainMenu.edit" = "Edit";
 "mainMenu.undo" = "Undo";

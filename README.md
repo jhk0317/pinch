@@ -99,6 +99,14 @@ session and sends nothing to a model. It pauses while the screen is locked or of
 without input. Pinch never reads your Claude credentials. Per-model limits such as Fable, and extra
 usage, are only shown on claude.ai; the menu links there.
 
+When a 5-hour session resets, Pinch starts the next one right away, so the reset after it comes
+sooner. It runs `claude -p hi --model haiku` once, with no tools, a one-line system prompt, hooks
+turned off and no saved session, and ignores the answer. Unlike `/usage`, this message reaches a
+model and uses a little of your plan. It goes out a minute after a session ends, also while you are away
+or the screen is locked (a Mac or PC that is asleep sends it when it wakes), but not while the week is at
+its limit. A minute later Pinch runs `/usage` once, even while you are away, to learn when the new
+session ends. Turn it off in Settings › Usage › Start the next session right away.
+
 ## Sounds
 
 Pinch has ten sounds, synthesized for it: Babble (the default), Thock, Marble, Clicky,
@@ -150,8 +158,8 @@ the menu, or when Pinch quits. Turn it off, or check by hand, in **Settings → 
 ## Privacy
 
 Pinch sends no analytics. Its own network traffic is for updates: the daily check and, when there is a
-new version, the download. The usage refresh runs your own Claude Code, which talks to Anthropic as
-it always does.
+new version, the download. The usage refresh and the message that starts the next session run your
+own Claude Code, which talks to Anthropic as it always does.
 
 The app reads the hook events, plus the end of a session's transcript to notice when you press Esc or
 deny a permission and to find the session's title. It keeps each session's title and the first 200

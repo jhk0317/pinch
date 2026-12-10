@@ -58,6 +58,10 @@ public sealed class AppModel : IDisposable
     DateTimeOffset? usageProblemAt;
     /// <summary>Where <c>claude</c> was found last; kept while the file is there.</summary>
     string? claudeLocation;
+    /// <summary>Starting the next session as soon as one resets (Settings › Usage › Start the next session right away).</summary>
+    readonly SessionKickoffPolicy kickoff = new();
+    /// <summary>When to run <c>/usage</c> after a send, to learn when the session it started ends.</summary>
+    DateTimeOffset? kickoffRefreshAt;
     bool locked;
     /// <summary><c>CLAUDE_CONFIG_DIR</c> in the user environment, read at start and with each health check.</summary>
     string? userConfigDir;
@@ -404,6 +408,14 @@ public sealed class AppModel : IDisposable
         if (UsageInstalled && usageRefresh.IsDue(now, usage?.ObservedAt, UsageRefreshPolicy.NormalizedInterval(Prefs.UsageRefreshInterval),
                 UserActivity.IdleSeconds(), locked || ScreensAsleep))
             RefreshUsage();
+        // Not paused while idle or locked: the next session starts whenever the last one ends.
+        if (kickoffRefreshAt is { } refreshAt && now >= refreshAt && !usageRefresh.Running)
+        {
+            kickoffRefreshAt = null;
+            RefreshUsage();
+        }
+        if (kickoff.IsDue(now, usage, Prefs.StartNextSession && UsageInstalled && !usageRefresh.Stopped))
+            StartNextSession();
         return [.. UsageMonitor.Commands(notices, Prefs, now, Sharing)];
     }
 
@@ -502,6 +514,72 @@ public sealed class AppModel : IDisposable
             }
             await dispatcher.BeginInvoke(() => FinishUsageRefresh(outcome, found));
         });
+    }
+
+    /// <summary>
+    /// Sends Haiku the one-word message that starts the next 5-hour session (<see cref="SessionKickoffCommand"/>), found
+    /// and run like <c>/usage</c> in <see cref="RefreshUsage"/>.
+    /// </summary>
+    void StartNextSession()
+    {
+        if (!kickoff.Begin(DateTimeOffset.Now)) return;
+        var known = claudeLocation;
+        var directory = Paths.Root;
+        var extra = SessionKickoffCommand.EnvironmentFor(ClaudeSettingsPath, Home, File.Exists);
+        var forceNotFound = environment.GetValueOrDefault("NOTIFIER_CLAUDE") == "none";
+        Task.Run(async () =>
+        {
+            var found = forceNotFound ? null : known is not null && File.Exists(known) ? known : ClaudeLocator.Find(environment, File.Exists);
+            var sent = false;
+            if (found is null) Log.Write("next session start: claude not found");
+            else
+            {
+                string? settingsFile = null;
+                try
+                {
+                    if (found.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // cmd.exe re-parses a .cmd's arguments, so the settings JSON goes through a file (as for /usage).
+                        settingsFile = Path.Combine(directory, $"kickoff-settings-{Guid.NewGuid():N}.json");
+                        File.WriteAllText(settingsFile, UsageCommand.Settings);
+                    }
+                    var watch = Stopwatch.StartNew();
+                    var result = await UsageCommandRunner.RunAsync(found, directory, SessionKickoffCommand.Timeout, extra: extra,
+                        arguments: SessionKickoffCommand.Arguments(settingsFile ?? UsageCommand.Settings));
+                    sent = result.ExitCode == 0;
+                    // The answer is the model's one word: not logged. A failure's start can say why (not logged in, offline).
+                    Log.Write($"next session start: {(sent ? "sent" : "failed")}, exit {result.ExitCode}, {watch.Elapsed.TotalSeconds:0.0} s, "
+                        + Path.GetFileName(found) + (sent ? "" : ": " + Shorten(result.Output, 200)));
+                }
+                catch (Exception e)
+                {
+                    // Whatever went wrong, the send must finish (or none would ever start again).
+                    Log.Write("next session start failed: " + e.GetType().Name + ": " + e.Message);
+                }
+                finally
+                {
+                    if (settingsFile is not null)
+                        try { File.Delete(settingsFile); }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
+            }
+            await dispatcher.BeginInvoke(() => FinishKickoff(sent, found));
+        });
+    }
+
+    static string Shorten(string text, int length)
+    {
+        var line = text.ReplaceLineEndings(" ").Trim();
+        return line.Length <= length ? line : line[..length];
+    }
+
+    /// <summary>After a send, <c>/usage</c> once Claude Code saves new numbers again, so the next reset is known.</summary>
+    void FinishKickoff(bool sent, string? found)
+    {
+        var now = DateTimeOffset.Now;
+        kickoff.Finish(sent, now);
+        if (found is not null) claudeLocation = found;
+        if (sent) kickoffRefreshAt = now.AddSeconds(UsageCommand.ClaudeSaveInterval + 5);
     }
 
     void FinishUsageRefresh(UsageRefreshOutcome outcome, string? found)
