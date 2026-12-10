@@ -1,0 +1,53 @@
+# Windows catch-up
+
+What the Mac app gained since 1.0.1 that the Windows app doesn't have yet. `Config/app.env` keeps
+`WINDOWS_RELEASE=false` until all of it is in and checked on Windows; then the next release ships both.
+
+The Swift code is the reference (`testdata/vectors/README.md`). For each item: what the person sees, what
+the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
+
+## 1. Sessions are named by their title (1.0.2, issue #4)
+
+- Seen: a session renamed in the Claude desktop app or with `/rename` shows that title in the bubble and the
+  menu; prompt names drop injected `<system-reminder>`, cross-session and pasted text.
+- Core: done (`Events/HookPayload.cs`, `Events/PromptText.cs`, `Sessions/Session.cs`, `Sessions/SessionStore.cs`;
+  vectors in `attention.json`, `hook-payload.json`).
+- Left: the app reads the title from the transcript's last `custom-title` line (Mac: `AppModel.refreshTitles`,
+  every prune pass, so a rename between turns shows up), and matches a session to its terminal tab on the
+  **uncut** name.
+
+## 2. Settings › Alerts › Session name length (1.0.2)
+
+- Seen: Short 20 / Medium 30 / Long 45 characters for names in the bubble.
+- Core: done (`Preferences.cs` `NameLength`).
+- Left: the picker in Settings and the bubble using it. The menu always uses the short length
+  (`SessionStore.MenuNameLength`, 1.0.3).
+
+## 3. A long name keeps the bubble beside Clawd (1.0.3)
+
+- Seen on the Mac: with Long names the bubble flipped to the right of Clawd and was cut off at the screen edge.
+- Core: `SessionStore.MenuNameLength` done.
+- Left: check whether the Windows overlay has the same problem with a 45-character name. The Mac fix is in
+  `OverlayGeometry.swift` (`bubbleOrigin` and `maxBubbleWidth`) and `BubbleText.fitted` in `HotKeyChoice.swift`.
+
+## 4. Settings › Usage › Usage shown (1.0.4)
+
+- Seen: Session, Weekly, Auto (the default, the old rule) or Both (`45% · W 85%`) beside Clawd.
+- Core: done (`UsageMenuBarFigure`, `UsageDisplay.MenuBarItems`, `Preferences.UsageMenuBarFigure`; vectors
+  `menuBarItems`).
+- Left: the taskbar uses `MenuBarItems` instead of `MenuBar`, the picker in Settings (disabled while the usage
+  display is Off), and the strings (see the Mac's `settings.usage.menuBarFigure*`).
+
+## 5. Start the next session right away (this branch)
+
+- Seen: Settings › Usage › Start the next session right away, on by default. When the 5-hour session ends,
+  Pinch runs `claude -p hi --model haiku …` once, and `/usage` a minute later.
+  Spec: `docs/superpowers/specs/2026-12-11-session-kickoff-design.md`.
+- Core: **not done**. Port `Sources/NotifierCore/Usage/SessionKickoff.swift` (`SessionKickoffPolicy`,
+  `SessionKickoffCommand`) and `Preferences.startNextSession` (default true), and let the `/usage` runner take
+  arguments. The C# suite fails on the `kickoff` and `kickoffCommand` vectors in `usage.json` until then.
+- Left in the app: the check every tick (also when idle or locked), the send, `/usage` 65 s after a
+  successful send, the toggle and caption in Settings › Usage, the strings
+  (`settings.usage.startNextSession*`).
+- Check on Windows: that `--tools ""` reaches `claude.exe` as an empty argument (quoting), and that a send
+  works while the screen is locked.

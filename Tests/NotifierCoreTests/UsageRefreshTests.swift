@@ -150,6 +150,17 @@ private func script(_ body: String) throws -> URL {
     #expect(result.output.contains("history=1") && result.output.contains("8% used"))
 }
 
+@Test func theRunnerPassesOtherArgumentsWithTheEmptyOneIntact() async throws {
+    // Starting the next session: `--tools ""` must reach claude as an empty argument, not vanish.
+    let fake = try script(#"printf '[%s]' "$@"; echo; echo "haiku=$ANTHROPIC_DEFAULT_HAIKU_MODEL""#)
+    let result = await UsageCommandRunner.run(executable: fake, arguments: SessionKickoffCommand.arguments, path: "/usr/bin:/bin",
+                                              directory: fake.deletingLastPathComponent(), timeout: 10,
+                                              extra: SessionKickoffCommand.environment(settingsPath: "/x/settings.json", home: "/x", fileExists: { _ in false }))
+    #expect(result.output.contains(SessionKickoffCommand.arguments.map { "[\($0)]" }.joined()))
+    #expect(result.output.contains("[--tools][]"))
+    #expect(result.output.contains("haiku=\n") || result.output.hasSuffix("haiku="))   // the guard model stays out
+}
+
 @Test func theRunnerStopsACommandThatHangs() async throws {
     let fake = try script("sleep 30")
     let clock = ContinuousClock.now

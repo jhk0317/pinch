@@ -166,16 +166,19 @@ public enum UsageCommandRunner {
     }
 
     /// `extra`: added to Pinch's own environment (`UsageCommand.environment(settingsPath:home:)`).
-    public static func run(executable: URL, path: String, directory: URL, timeout: TimeInterval,
-                           extra: [String: String] = UsageCommand.environment) async -> Result {
+    /// `arguments`: `/usage` unless given (`SessionKickoffCommand.arguments` starts the next session).
+    public static func run(executable: URL, arguments: [String] = UsageCommand.arguments, path: String, directory: URL,
+                           timeout: TimeInterval, extra: [String: String] = UsageCommand.environment) async -> Result {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: runBlocking(executable: executable, path: path, directory: directory, timeout: timeout, extra: extra))
+                continuation.resume(returning: runBlocking(executable: executable, arguments: arguments, path: path, directory: directory,
+                                                           timeout: timeout, extra: extra))
             }
         }
     }
 
-    static func runBlocking(executable: URL, path: String, directory: URL, timeout: TimeInterval, extra: [String: String]) -> Result {
+    static func runBlocking(executable: URL, arguments: [String], path: String, directory: URL, timeout: TimeInterval,
+                            extra: [String: String]) -> Result {
         var environment = ProcessInfo.processInfo.environment
         environment["PATH"] = path
         environment["CLAUDE_CONFIG_DIR"] = nil
@@ -200,7 +203,7 @@ public enum UsageCommandRunner {
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
 
-        let argv: [UnsafeMutablePointer<CChar>?] = ([executable.path] + UsageCommand.arguments).map { strdup($0) } + [nil]
+        let argv: [UnsafeMutablePointer<CChar>?] = ([executable.path] + arguments).map { strdup($0) } + [nil]
         let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { (argv + envp).forEach { free($0) } }
         var pid: pid_t = 0

@@ -23,6 +23,10 @@ struct UsageSettings: View {
                     }
                     Text(L10n.t("settings.usage.refresh.off")).tag(TimeInterval(0))
                 }
+                Toggle(L10n.t("settings.usage.startNextSession"), isOn: model.binding(\.startNextSession))
+                    .disabled(!model.usageInstalled)
+                Text(L10n.t("settings.usage.startNextSession.caption")).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t("settings.usage.menuBar"), selection: model.binding(\.usageMenuBar)) {
