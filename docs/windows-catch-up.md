@@ -67,6 +67,8 @@ the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
 - Core: **not done**. Port `Session.aiTitle`, `SessionStore.setAITitle`, the `displayName` order and
   `TranscriptProbe.aiTitle`. The C# suite fails on the `aiTitle` cases and the `names` cases with an `aiTitle` step in
   `attention.json` until then.
-- Left in the app: read the `ai-title` with the `custom-title` (item 1), every prune pass.
+- Left in the app: read the `ai-title` with the `custom-title` (item 1), every prune pass. In the menu, cut a name
+  to end before the state column (Mac: `MenuRowText.fittedName`, used in `MenuBuilder.row`); the core function
+  needs porting too.
 - Check on Windows: a session is matched to its terminal tab on the uncut name; check a tab is still found when the
   name is `folder · aiTitle`.

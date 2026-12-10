@@ -62,8 +62,8 @@ name is the session's title when it has one (the name the Claude desktop app sho
 with `/rename`). Otherwise it is the folder name followed by the title Claude Code gives the session
 after its first prompt, like `api · Fix the login redirect`. Before that title exists, the folder
 name alone, and when two such sessions run in the same folder, the start of each one's last prompt
-tells them apart. Settings › Alerts › Session name length
-sets how much of a name the bubble shows; the menu keeps names short. Click a row to go to that session.
+tells them apart. Settings › Alerts › Session name length sets how much of a name the bubble shows;
+the menu keeps names short and cuts them to fit beside the state. Click a row to go to that session.
 
 The menu-bar Clawd types while any session is working.
 

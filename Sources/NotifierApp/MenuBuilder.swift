@@ -73,21 +73,25 @@ final class MenuBuilder: NSObject {
     // MARK: rows
 
     /// A session row: the drawn mark (spec §5.5), the name, and the state on the right. `lifts` places
-    /// the working dots (`TypingDots`).
+    /// the working dots (`TypingDots`). The name is cut to end before the state (`MenuRowText`).
     static func row(_ session: Session, name: String, now: Date, lifts: [Double]) -> NSAttributedString {
         var meta = [stateLabel(session.state)]
         if session.state != .idle { meta.append(elapsed(since: session.stateSince, now: now)) }
         meta.append(appLabel(session.origin))
+        let state = meta.joined(separator: " · ")
+        let nameFont: [NSAttributedString.Key: Any] = [.font: NSFont.menuFont(ofSize: 0)]
+        let stateFont: [NSAttributedString.Key: Any] = [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]
+        let fitted = MenuRowText.fittedName(
+            name, leading: SessionMarkerImage.size.width, stateWidth: (state as NSString).size(withAttributes: stateFont).width,
+            nameWidth: { (" " + $0 as NSString).size(withAttributes: nameFont).width })
         let style = NSMutableParagraphStyle()
-        style.tabStops = [NSTextTab(textAlignment: .right, location: 380)]
+        style.tabStops = [NSTextTab(textAlignment: .right, location: MenuRowText.stateTabStop)]
         let mark = NSTextAttachment()
         mark.image = SessionMarkerImage.image(SessionMarker(session.state), lifts: lifts)
         mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
         let text = NSMutableAttributedString(attachment: mark)
-        text.append(NSAttributedString(string: " \(name)", attributes: [.font: NSFont.menuFont(ofSize: 0)]))
-        text.append(NSAttributedString(
-            string: "\t" + meta.joined(separator: " · "),
-            attributes: [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]))
+        text.append(NSAttributedString(string: " \(fitted)", attributes: nameFont))
+        text.append(NSAttributedString(string: "\t" + state, attributes: stateFont))
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
     }
