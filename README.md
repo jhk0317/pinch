@@ -102,7 +102,7 @@ usage, are only shown on claude.ai; the menu links there.
 When a 5-hour session resets, Pinch starts the next one right away, so the reset after it comes
 sooner. It runs `claude -p hi --model haiku` once, with no tools, a one-line system prompt, hooks
 turned off and no saved session, and ignores the answer. Unlike `/usage`, this message reaches a
-model and uses a little of your plan. It goes out whenever a session ends, also while you are away
+model and uses a little of your plan. It goes out a minute after a session ends, also while you are away
 or the screen is locked (a Mac that is asleep sends it when it wakes), but not while the week is at
 its limit. A minute later Pinch runs `/usage` once, even while you are away, to learn when the new
 session ends. Turn it off in Settings › Usage › Start the next session right away.

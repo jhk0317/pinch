@@ -2342,7 +2342,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 9999,
+              "now" : 10059,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2356,7 +2356,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10000,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2369,7 +2369,7 @@
           }
         ]
       },
-      "name" : "kickoff: due from the session's end on, not a second before"
+      "name" : "kickoff: due a minute after the session's end, not a second before (its end is cut to whole seconds, and a message before the real reset lands in the old session)"
     },
     {
       "expected" : [
@@ -2385,7 +2385,7 @@
           {
             "due" : {
               "enabled" : false,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2419,14 +2419,14 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : null
             }
           },
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : null,
@@ -2465,7 +2465,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2482,7 +2482,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2499,7 +2499,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2565,7 +2565,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 10001,
+              "now" : 10060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2577,12 +2577,12 @@
             }
           },
           {
-            "begin" : 10001
+            "begin" : 10060
           },
           {
             "due" : {
               "enabled" : true,
-              "now" : 10002,
+              "now" : 10061,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2594,16 +2594,16 @@
             }
           },
           {
-            "begin" : 10002
+            "begin" : 10061
           },
           {
             "finish" : "sent",
-            "now" : 10010
+            "now" : 10070
           },
           {
             "due" : {
               "enabled" : true,
-              "now" : 10011,
+              "now" : 10071,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2617,7 +2617,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 28009,
+              "now" : 28069,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2631,7 +2631,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 28010,
+              "now" : 28070,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2681,7 +2681,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 27999,
+              "now" : 28059,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2695,7 +2695,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 28000,
+              "now" : 28060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {
@@ -2708,7 +2708,90 @@
           }
         ]
       },
-      "name" : "kickoff: a newer session that has ended is due again at once"
+      "name" : "kickoff: a newer session that has ended is due again a minute after its end"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "failures" : 1,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 1,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10030,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10060,
+              "reading" : {
+                "observedAt" : 10050,
+                "session" : null,
+                "weekly" : {
+                  "resetsAt" : 500000,
+                  "usedPercentage" : 36
+                }
+              }
+            }
+          },
+          {
+            "begin" : 10060
+          },
+          {
+            "finish" : "failed",
+            "now" : 10061
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10121,
+              "reading" : {
+                "observedAt" : 10050,
+                "session" : null,
+                "weekly" : {
+                  "resetsAt" : 500000,
+                  "usedPercentage" : 36
+                }
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: an ended session stays due when a later reading has no session (what /usage shows once it ended)"
     },
     {
       "expected" : [
@@ -2969,7 +3052,7 @@
           {
             "due" : {
               "enabled" : true,
-              "now" : 40000,
+              "now" : 40060,
               "reading" : {
                 "observedAt" : 9000,
                 "session" : {

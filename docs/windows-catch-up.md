@@ -30,7 +30,15 @@ the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
 - Left: check whether the Windows overlay has the same problem with a 45-character name. The Mac fix is in
   `OverlayGeometry.swift` (`bubbleOrigin` and `maxBubbleWidth`) and `BubbleText.fitted` in `HotKeyChoice.swift`.
 
-## 4. Settings › Usage › Usage shown (1.0.4)
+## 4. Clawd's jump starts where Clawd sits (1.0.4)
+
+- Seen on the Mac: with usage beside Clawd, the jump started from the middle of the whole menu-bar item, to the
+  right of Clawd (about 40 pt with both figures).
+- Core: nothing to port (`OverlayGeometry.clawdSlot` is Mac geometry).
+- Left: check where the Windows jump starts when the taskbar shows usage beside Clawd; it should start from
+  Clawd's own spot (Mac: `StatusItemController.anchor`).
+
+## 5. Settings › Usage › Usage shown (1.0.4)
 
 - Seen: Session, Weekly, Auto (the default, the old rule) or Both (`45% · W 85%`) beside Clawd.
 - Core: done (`UsageMenuBarFigure`, `UsageDisplay.MenuBarItems`, `Preferences.UsageMenuBarFigure`; vectors
@@ -38,10 +46,10 @@ the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
 - Left: the taskbar uses `MenuBarItems` instead of `MenuBar`, the picker in Settings (disabled while the usage
   display is Off), and the strings (see the Mac's `settings.usage.menuBarFigure*`).
 
-## 5. Start the next session right away (this branch)
+## 6. Start the next session right away (this branch)
 
-- Seen: Settings › Usage › Start the next session right away, on by default. When the 5-hour session ends,
-  Pinch runs `claude -p hi --model haiku …` once, and `/usage` a minute later.
+- Seen: Settings › Usage › Start the next session right away, on by default. A minute after the 5-hour
+  session ends, Pinch runs `claude -p hi --model haiku …` once, and `/usage` a minute after that.
   Spec: `docs/superpowers/specs/2026-12-11-session-kickoff-design.md`.
 - Core: **not done**. Port `Sources/NotifierCore/Usage/SessionKickoff.swift` (`SessionKickoffPolicy`,
   `SessionKickoffCommand`) and `Preferences.startNextSession` (default true), and let the `/usage` runner take

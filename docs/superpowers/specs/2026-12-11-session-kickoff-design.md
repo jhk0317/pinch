@@ -12,9 +12,12 @@ message the moment it does: the next 5 hours start at once and the reset after t
 
 - Settings › Usage: **Start the next session right away** ("초기화되면 새 세션 바로 시작"), **on by default**,
   with a caption saying what is sent.
-- When the 5-hour session Pinch last saw has ended and no newer one is known, Pinch runs the user's own
-  `claude` once with Haiku and a one-word prompt. Then it runs `/usage` (about a minute later, so Claude Code
-  saves fresh numbers) to learn when the new session ends, and does it again at that reset.
+- A minute after the 5-hour session Pinch last saw has ended, when no newer one is known, Pinch runs the
+  user's own `claude` once with Haiku and a one-word prompt. The minute is because the end is known to the
+  second at best, and a message before the real reset lands in the ending session and starts nothing. The
+  end is remembered even after `/usage` stops reporting the ended session (it shows none once it ended).
+  Then it runs `/usage` (about a minute later, so Claude Code saves fresh numbers) to learn when the new
+  session ends, and does it again at that reset.
 - **Always**: also while nobody is at the Mac, the screen is locked or off. A sleeping Mac can't send; it
   sends right after waking.
 - Only while Pinch tracks usage (the status line is installed): that is where it learns the reset times.

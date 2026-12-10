@@ -8,25 +8,32 @@ public struct SessionKickoffPolicy: Equatable, Sendable {
     /// The wait after the first failure; it doubles per failure up to `maxBackoff`.
     public static let firstRetry: TimeInterval = 60
     public static let maxBackoff: TimeInterval = 1800
+    /// How long after a session's end the send waits: the end is known to the second at best (`/usage` cuts
+    /// it), and a message before the real reset lands in the session that is ending and starts nothing.
+    public static let afterReset: TimeInterval = 60
 
     public private(set) var running = false
     public private(set) var failures = 0
     /// When the last send went through.
     public private(set) var lastSent: Date?
+    /// The end of the newest session seen in any reading. Kept because `/usage` stops reporting a session once
+    /// it has ended, and the send is due for that ended session.
+    public private(set) var sessionEnd: Date?
     private var lastAttempt: Date?
 
     public init() {}
 
-    /// `reading`: the newest usage reading as saved (ended windows included, not `current(now:)`).
-    /// `enabled`: the setting, usage tracking, and an account with a plan.
-    public func isDue(now: Date, reading: UsageReading?, enabled: Bool) -> Bool {
-        // No session window at all: nothing seen yet, or an API key account, which has none.
-        guard enabled, !running, let session = reading?.session, session.resetsAt <= now else { return false }
+    /// `reading`: the newest usage reading as saved (ended windows included, not `current(now:)`); its session
+    /// end is remembered (`sessionEnd`). `enabled`: the setting, usage tracking, and an account with a plan.
+    public mutating func isDue(now: Date, reading: UsageReading?, enabled: Bool) -> Bool {
+        if let end = reading?.session?.resetsAt, end > sessionEnd ?? .distantPast { sessionEnd = end }
+        // No session seen at all: nothing yet, or an API key account, which has none.
+        guard enabled, !running, let end = sessionEnd, now.timeIntervalSince(end) >= Self.afterReset else { return false }
         // A week at its limit refuses the message until it resets.
         if let weekly = reading?.weekly, weekly.resetsAt > now, weekly.usedPercentage >= 100 { return false }
         // Sent already for this ended session: wait for a newer one, or until the one the send started is
         // surely over (the `/usage` check after the send didn't bring it).
-        if let lastSent, session.resetsAt <= lastSent, now.timeIntervalSince(lastSent) < UsageWindowKind.session.duration {
+        if let lastSent, end <= lastSent, now.timeIntervalSince(lastSent) < UsageWindowKind.session.duration {
             return false
         }
         if failures > 0, let lastAttempt {
