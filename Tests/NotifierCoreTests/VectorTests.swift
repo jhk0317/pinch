@@ -35,6 +35,31 @@ import Testing
                 results.append(result)
             }
             return results
+        case "kickoff":
+            var policy = SessionKickoffPolicy()
+            var results: [Any] = []
+            for case let step as [String: Any] in input["steps"] as? [Any] ?? [] {
+                var result: [String: Any] = [:]
+                if let due = step["due"] as? [String: Any] {
+                    result["due"] = policy.isDue(now: try V.date(due["now"]), reading: try V.reading(due["reading"]),
+                                                 enabled: due["enabled"] as? Bool ?? false)
+                } else if step["begin"] != nil {
+                    result["began"] = policy.begin(now: try V.date(step["begin"]))
+                } else if let finish = step["finish"] as? String, ["sent", "failed"].contains(finish) {
+                    policy.finish(sent: finish == "sent", now: try V.date(step["now"]))
+                } else {
+                    throw VectorError.badInput("kickoff step \(step.keys.sorted())")
+                }
+                result["running"] = policy.running
+                result["failures"] = policy.failures
+                results.append(result)
+            }
+            return results
+        case "kickoffCommand":
+            let existing = Set(input["existing"] as? [String] ?? [])
+            return ["arguments": SessionKickoffCommand.arguments,
+                    "environment": SessionKickoffCommand.environment(settingsPath: input["settingsPath"] as? String ?? "",
+                                                                     home: input["home"] as? String ?? "", fileExists: existing.contains)]
         case "refreshOutcome":
             return UsageCommand.outcome(exitCode: Int32((input["exitCode"] as? NSNumber)?.intValue ?? 0), output: input["output"] as? String ?? "",
                                         saved: try V.reading(input["saved"]), startedAt: try V.date(input["startedAt"])).rawValue

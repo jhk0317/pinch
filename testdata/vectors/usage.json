@@ -2322,6 +2322,730 @@
         "reading" : null
       },
       "name" : "menuBarItems: no reading"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 9999,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10000,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: due from the session's end on, not a second before"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : false,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: never when off"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : null
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : null,
+                "weekly" : {
+                  "resetsAt" : 500000,
+                  "usedPercentage" : 10
+                }
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: no reading, or no session window (an API key account), is never due"
+    },
+    {
+      "expected" : [
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : {
+                  "resetsAt" : 500000,
+                  "usedPercentage" : 100
+                }
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : {
+                  "resetsAt" : 500000,
+                  "usedPercentage" : 99.5
+                }
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                }
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: a week at 100% holds it until the week resets"
+    },
+    {
+      "expected" : [
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "began" : false,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10001,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "begin" : 10001
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10002,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "begin" : 10002
+          },
+          {
+            "finish" : "sent",
+            "now" : 10010
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10011,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 28009,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 28010,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: not while one runs, and not again for the same ended session until 5 hours after the send"
+    },
+    {
+      "expected" : [
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "begin" : 10001
+          },
+          {
+            "finish" : "sent",
+            "now" : 10010
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 27999,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 28000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 28000,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 28000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: a newer session that has ended is due again at once"
+    },
+    {
+      "expected" : [
+        {
+          "began" : true,
+          "failures" : 0,
+          "running" : true
+        },
+        {
+          "failures" : 1,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 1,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 1,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 1,
+          "running" : true
+        },
+        {
+          "failures" : 2,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 2,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 2,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 2,
+          "running" : true
+        },
+        {
+          "failures" : 3,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 3,
+          "running" : true
+        },
+        {
+          "failures" : 4,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 4,
+          "running" : true
+        },
+        {
+          "failures" : 5,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 5,
+          "running" : true
+        },
+        {
+          "failures" : 6,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 6,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 6,
+          "running" : false
+        },
+        {
+          "began" : true,
+          "failures" : 6,
+          "running" : true
+        },
+        {
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : false,
+          "failures" : 0,
+          "running" : false
+        },
+        {
+          "due" : true,
+          "failures" : 0,
+          "running" : false
+        }
+      ],
+      "input" : {
+        "fn" : "kickoff",
+        "steps" : [
+          {
+            "begin" : 10001
+          },
+          {
+            "finish" : "failed",
+            "now" : 10002
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10061,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10062,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "begin" : 10062
+          },
+          {
+            "finish" : "failed",
+            "now" : 10062
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10181,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 10182,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "begin" : 10182
+          },
+          {
+            "finish" : "failed",
+            "now" : 10182
+          },
+          {
+            "begin" : 20000
+          },
+          {
+            "finish" : "failed",
+            "now" : 20000
+          },
+          {
+            "begin" : 21000
+          },
+          {
+            "finish" : "failed",
+            "now" : 21000
+          },
+          {
+            "begin" : 22000
+          },
+          {
+            "finish" : "failed",
+            "now" : 22000
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 23799,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 23800,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "begin" : 23800
+          },
+          {
+            "finish" : "sent",
+            "now" : 23805
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 23806,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 10000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          },
+          {
+            "due" : {
+              "enabled" : true,
+              "now" : 40000,
+              "reading" : {
+                "observedAt" : 9000,
+                "session" : {
+                  "resetsAt" : 40000,
+                  "usedPercentage" : 100
+                },
+                "weekly" : null
+              }
+            }
+          }
+        ]
+      },
+      "name" : "kickoff: failures wait 1, 2, 4 … minutes, at most 30, and a success clears them"
+    },
+    {
+      "expected" : {
+        "arguments" : [
+          "-p",
+          "hi",
+          "--model",
+          "haiku",
+          "--tools",
+          "",
+          "--system-prompt",
+          "Reply with one word.",
+          "--no-session-persistence",
+          "--strict-mcp-config",
+          "--settings",
+          "{\"disableAllHooks\":true,\"autoMemoryEnabled\":false}"
+        ],
+        "environment" : {
+          "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+          "DISABLE_AUTOUPDATER" : "1"
+        }
+      },
+      "input" : {
+        "existing" : [
+
+        ],
+        "fn" : "kickoffCommand",
+        "home" : "/Users/u",
+        "settingsPath" : "/Users/u/.claude/settings.json"
+      },
+      "name" : "kickoffCommand: Haiku, one word, no tools, isolated like /usage but without the guard model"
+    },
+    {
+      "expected" : {
+        "arguments" : [
+          "-p",
+          "hi",
+          "--model",
+          "haiku",
+          "--tools",
+          "",
+          "--system-prompt",
+          "Reply with one word.",
+          "--no-session-persistence",
+          "--strict-mcp-config",
+          "--settings",
+          "{\"disableAllHooks\":true,\"autoMemoryEnabled\":false}"
+        ],
+        "environment" : {
+          "CLAUDE_CODE_SKIP_PROMPT_HISTORY" : "1",
+          "CLAUDE_CONFIG_DIR" : "/Users/u/work-claude",
+          "DISABLE_AUTOUPDATER" : "1"
+        }
+      },
+      "input" : {
+        "existing" : [
+          "/Users/u/work-claude/.claude.json"
+        ],
+        "fn" : "kickoffCommand",
+        "home" : "/Users/u",
+        "settingsPath" : "/Users/u/work-claude/settings.json"
+      },
+      "name" : "kickoffCommand: a custom config folder goes along"
     }
   ]
 }

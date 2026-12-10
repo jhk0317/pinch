@@ -77,3 +77,12 @@ import Testing
     let off = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"usageRefreshInterval":0}"#.utf8))
     #expect(off.usageRefreshInterval == 0)
 }
+
+@Test func startNextSessionIsOnForEveryoneAndRoundTrips() throws {
+    #expect(AppPreferences().startNextSession)
+    let old = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"soundID":"pen"}"#.utf8))
+    #expect(old.startNextSession)   // people updating from a version without it get it on
+    let off = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"startNextSession":false}"#.utf8))
+    #expect(!off.startNextSession)
+    #expect(try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(off)) == off)
+}

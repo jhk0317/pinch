@@ -74,6 +74,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var usageOfferDismissed = false
     /// How often Pinch runs `claude -p /usage` when the numbers are older than this (seconds; 0 = never).
     public var usageRefreshInterval: TimeInterval = UsageRefreshPolicy.defaultInterval
+    /// Start the next 5-hour session as soon as one resets (SessionKickoffPolicy). On unless turned off.
+    public var startNextSession = true
     public var nameLength: NameLength = .medium
 
     public init() {}
@@ -107,6 +109,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         usageOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .usageOfferDismissed) ?? d.usageOfferDismissed
         usageRefreshInterval = UsageRefreshPolicy.normalizedInterval(
             try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval)
+        startNextSession = try c.decodeIfPresent(Bool.self, forKey: .startNextSession) ?? d.startNextSession
         nameLength = try c.decodeIfPresent(NameLength.self, forKey: .nameLength) ?? d.nameLength
     }
 
