@@ -151,4 +151,14 @@ public class UsageRefreshPreferenceTests
         Assert.Equal(0, AppPreferences.FromJson("""{"usageRefreshInterval":0}"""u8).UsageRefreshInterval);
         Assert.Equal(60, AppPreferences.FromJson("""{"usageRefreshInterval":5}"""u8).UsageRefreshInterval);   // snapped to a choice in Settings
     }
+
+    [Fact]
+    public void StartNextSessionIsOnForEveryoneAndRoundTrips()
+    {
+        Assert.True(new AppPreferences().StartNextSession);
+        Assert.True(AppPreferences.FromJson("""{"soundID":"pen"}"""u8).StartNextSession);   // people updating from a version without it get it on
+        var off = AppPreferences.FromJson("""{"startNextSession":false}"""u8);
+        Assert.False(off.StartNextSession);
+        Assert.False(AppPreferences.FromJson(System.Text.Encoding.UTF8.GetBytes(off.ToJson())).StartNextSession);
+    }
 }
