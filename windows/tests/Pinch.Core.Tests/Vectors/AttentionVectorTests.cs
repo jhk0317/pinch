@@ -24,10 +24,11 @@ public class AttentionVectorTests
         _ => throw new ArgumentOutOfRangeException(nameof(e)),
     };
 
-    static JsonNode Json(Session s, SessionStore store) => new JsonObject
+    static JsonNode Json(Session s, SessionStore store, AppPreferences prefs) => new JsonObject
     {
         ["id"] = s.Id, ["state"] = Camel(s.State), ["since"] = Time(s.StateSince), ["lastEventAt"] = Time(s.LastEventAt), ["cwd"] = s.Cwd,
-        ["prompt"] = s.LastPrompt, ["detail"] = s.WaitingDetail, ["activity"] = s.HasActivity, ["name"] = store.DisplayName(s.Id),
+        ["prompt"] = s.LastPrompt, ["detail"] = s.WaitingDetail, ["activity"] = s.HasActivity,
+        ["name"] = store.DisplayName(s.Id, prefs.NameLength.Characters()),
         ["transcript"] = s.TranscriptPath,
     };
 
@@ -112,11 +113,29 @@ public class AttentionVectorTests
                         ["out"] = center.IsOut, ["badge"] = center.BadgeCount, ["overflow"] = center.Overflow, ["pending"] = center.HasPendingWork,
                         ["lines"] = new JsonArray(center.Lines.Select(VectorJson.Json).ToArray()),
                         ["visible"] = new JsonArray(center.VisibleLines.Select(l => (JsonNode)l.SessionId).ToArray()),
-                        ["sessions"] = new JsonArray(store.Sessions.Values.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => Json(s, store)).ToArray()),
+                        ["sessions"] = new JsonArray(store.Sessions.Values.OrderBy(s => s.Id, StringComparer.Ordinal).Select(s => Json(s, store, prefs)).ToArray()),
                         ["menu"] = new JsonArray(store.OrderedForMenu.Select(s => (JsonNode)s.Id).ToArray()),
                     });
                 }
                 return results;
+            case "names":
+            {
+                // Events and titles in order; then every session's name at the prefs' length.
+                var namePrefs = AppPreferences.FromJson(Bytes(input["prefs"]!));
+                var named = new SessionStore();
+                foreach (var node in input["steps"]!.AsArray())
+                {
+                    var step = node!.AsObject();
+                    if (step["event"] is JsonObject ev) named.Apply(HookEvent.FromJson(Bytes(ev))!, namePrefs.WaitingGrace);
+                    else if (step["title"] is { } title && Str(step["session"]) is { } id) named.SetTitle(Str(title)!, id);
+                    else throw new InvalidOperationException("bad step " + step.ToJsonString());
+                }
+                var names = new JsonObject();
+                foreach (var id in named.Sessions.Keys) names[id] = named.DisplayName(id, namePrefs.NameLength.Characters());
+                return names;
+            }
+            case "customTitle":
+                return TranscriptProbe.CustomTitle(Str(input["tail"]) ?? "") is { } customTitle ? JsonValue.Create(customTitle) : null;
             case "transcript":
                 return JsonValue.Create(TranscriptProbe.WasInterrupted(Str(input["tail"]) ?? ""));
             case "continuedIn":

@@ -466,6 +466,12 @@ final class OverlayController: Presenter {
         return true
     }
 
+    /// The names changed while the bubble shows (the name length in Settings, or a session's new title).
+    func refreshBubble() {
+        guard isOut, !bubble.isHidden else { return }
+        showBubble()
+    }
+
     private func showBubble() {
         guard let model, let geometry else { return }
         let rows = (notice?.value ?? []).map { (text: UsageFormat.notice($0, now: Date()), good: $0.event == .limitBack) }

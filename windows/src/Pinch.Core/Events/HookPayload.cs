@@ -53,7 +53,7 @@ public static class HookPayload
                 Cwd = Str(f, "cwd"),
                 ProjectDir = Env("CLAUDE_PROJECT_DIR") is { Length: > 0 } project ? project : null,
                 TranscriptPath = Str(f, "transcript_path"),
-                Prompt = Truncated(Str(f, "prompt")),
+                Prompt = Truncated(Str(f, "prompt") is { } prompt ? PromptText.WithoutInjectedContext(prompt) : null),
                 NotificationType = Str(f, "notification_type"),
                 Message = Truncated(Str(f, "message")),
                 ToolName = Str(f, "tool_name"),

@@ -13422,7 +13422,7 @@
               "detail" : null,
               "id" : "b",
               "lastEventAt" : 1000,
-              "name" : "api · write docs for the w",
+              "name" : "api · write docs for the whole publi…",
               "prompt" : "write docs for the whole public API",
               "since" : 1000,
               "state" : "working",
@@ -13471,7 +13471,7 @@
               "detail" : null,
               "id" : "b",
               "lastEventAt" : 1000,
-              "name" : "api · write docs for the w",
+              "name" : "api · write docs for the whole publi…",
               "prompt" : "write docs for the whole public API",
               "since" : 1000,
               "state" : "working",
@@ -13532,7 +13532,7 @@
               "detail" : null,
               "id" : "b",
               "lastEventAt" : 1000,
-              "name" : "api · write docs for the w",
+              "name" : "api · write docs for the whole publi…",
               "prompt" : "write docs for the whole public API",
               "since" : 1000,
               "state" : "working",
@@ -19686,6 +19686,571 @@
         ]
       },
       "name" : "store: a background wait whose process died is left for prune"
+    },
+    {
+      "expected" : {
+        "a" : "Login bug",
+        "b" : "api · write docs"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "session" : "a",
+            "title" : "Login bug"
+          }
+        ]
+      },
+      "name" : "names: a session's title names it, without the folder or the prompt"
+    },
+    {
+      "expected" : {
+        "a" : "Login bug",
+        "b" : "api · write docs"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "session" : "a",
+            "title" : "  Login bug \n"
+          },
+          {
+            "session" : "b",
+            "title" : " "
+          }
+        ]
+      },
+      "name" : "names: a title is trimmed and an empty one is ignored"
+    },
+    {
+      "expected" : {
+        "a" : "Refactor the session…"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+          "nameLength" : "short"
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "session" : "a",
+            "title" : "Refactor the session naming rules"
+          }
+        ]
+      },
+      "name" : "names: a title longer than the name length is cut"
+    },
+    {
+      "expected" : {
+        "a" : "api · write docs for the whole publi…",
+        "b" : "api · fix login"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs for the whole public API and the CLI",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: the prompt's start is cut at the default length"
+    },
+    {
+      "expected" : {
+        "a" : "api · write docs for the w…",
+        "b" : "api · fix login"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+          "nameLength" : "short"
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs for the whole public API and the CLI",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: the prompt's start is cut at the short length"
+    },
+    {
+      "expected" : {
+        "a" : "api · write docs for the whole public API and the C…",
+        "b" : "api · fix login"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+          "nameLength" : "long"
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs for the whole public API and the CLI",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: the prompt's start is cut at the long length"
+    },
+    {
+      "expected" : {
+        "a" : "api · fix login",
+        "b" : "api · write docs"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "write docs",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "<cross-session-message from=\"b1\">please check the build</cross-session-message>",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: a message from another session is not the session's prompt"
+    },
+    {
+      "expected" : {
+        "a" : "api · Thanks for Pinch fix this",
+        "b" : "api · go"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "\n\n<pasted_content id=\"a49e\">\nThanks for Pinch\n</pasted_content>\n\nfix this",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: a paste's tags are left out"
+    },
+    {
+      "expected" : {
+        "a" : "api · fix login",
+        "b" : "api · go"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "<system-reminder>\nListen to the repo rules\n</system-reminder>\n\nfix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: a system reminder an older helper kept before the prompt is left out"
+    },
+    {
+      "expected" : {
+        "a" : "api · fix login now",
+        "b" : "api · go"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix\n\n  login   now",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: line breaks and runs of spaces become one space"
+    },
+    {
+      "expected" : {
+        "a" : "api · fix login",
+        "b" : "api · go"
+      },
+      "input" : {
+        "fn" : "names",
+        "prefs" : {
+
+        },
+        "steps" : [
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "fix login",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/b/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "go",
+              "session_id" : "b",
+              "ts" : 1000,
+              "v" : 1
+            }
+          },
+          {
+            "event" : {
+              "cwd" : "/a/api",
+              "event" : "UserPromptSubmit",
+              "origin" : {
+                "attended" : true,
+                "claude_pid" : 100,
+                "entrypoint" : "cli"
+              },
+              "prompt" : "",
+              "session_id" : "a",
+              "ts" : 1000,
+              "v" : 1
+            }
+          }
+        ]
+      },
+      "name" : "names: a prompt that was only a reminder leaves the last one"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "customTitle",
+        "tail" : "\"text\",\"text\":\"cut off by the tail\"}]}}\n{\"type\":\"custom-title\",\"customTitle\":\"Old name\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n{\"type\":\"last-prompt\",\"lastPrompt\":\"fix login\",\"sessionId\":\"s\"}\n{\"type\":\"custom-title\",\"customTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n"
+      },
+      "name" : "customTitle: the last custom-title record"
+    },
+    {
+      "expected" : null,
+      "input" : {
+        "fn" : "customTitle",
+        "tail" : "\"text\",\"text\":\"cut off by the tail\"}]}}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\n{\"type\":\"last-prompt\",\"lastPrompt\":\"fix login\",\"sessionId\":\"s\"}\n"
+      },
+      "name" : "customTitle: no record"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "customTitle",
+        "tail" : "{\"type\":\"custom-title\",\"customTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\n{\"type\":\"custom-title\",\"customTitle\":\"\",\"sessionId\":\"s\"}\n{\"type\":\"custom-title\",\"customTitle\":\"  \",\"sessionId\":\"s\"}\n"
+      },
+      "name" : "customTitle: an empty title is skipped"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "customTitle",
+        "tail" : "{\"type\":\"custom-title\",\"customTitle\":\"Login bug\",\"sessionId\":\"s\"}\n{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\ne\",\"customTitle\":\"Newer\",\"sessionId\":\"s\"}\n"
+      },
+      "name" : "customTitle: a record cut off by the tail is skipped"
+    },
+    {
+      "expected" : "Login bug",
+      "input" : {
+        "fn" : "customTitle",
+        "tail" : "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"fix login\"}}\r\n{\"type\":\"custom-title\",\"customTitle\":\"Login bug\",\"sessionId\":\"s\"}\r\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}\r\n"
+      },
+      "name" : "customTitle: windows line ends"
     }
   ]
 }

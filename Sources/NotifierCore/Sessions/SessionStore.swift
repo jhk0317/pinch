@@ -12,7 +12,8 @@ public struct SessionStore: Codable, Equatable, Sendable {
     static let inputNotifications: Set<String> = ["elicitation_dialog", "elicitation_url_dialog"]
     /// Claude resumes by itself after a background task with a synthetic prompt that starts like this.
     static let selfResumePrefix = "<task-notification>"
-    static let namePromptLength = 20
+    /// Prompts that Claude Code or another session sent, not the person: they don't name the session.
+    static let notTypedPrefixes = [selfResumePrefix, "<cross-session-message"]
     /// How long to wait before alerting for a Stop inside a Stop-hook loop: Claude usually starts the
     /// next round within this time, and that cancels the alert.
     public static let stopHookDelay: TimeInterval = 15
@@ -53,7 +54,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
 
         switch e.event {
         case "UserPromptSubmit":
-            if let prompt = e.prompt, !prompt.hasPrefix(Self.selfResumePrefix) { session.lastPrompt = prompt }
+            if let prompt = e.prompt, Self.isTyped(prompt) { session.lastPrompt = prompt }
             // A prompt the user typed starts a turn: what runs in the background now is not what this
             // turn will wait for. A self-resume (a task finished) continues the same turn.
             if !(e.prompt?.hasPrefix(Self.selfResumePrefix) ?? false) { session.taskIDsAtPrompt = session.backgroundTaskIDs }
@@ -181,16 +182,30 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return [.retract(sessionID: id)]
     }
 
-    /// Folder name, plus the start of the last prompt when another session shares the folder name.
-    public func displayName(for id: String) -> String {
+    /// A prompt with words in it that the person sent (not a task's or another session's message).
+    static func isTyped(_ prompt: String) -> Bool {
+        !PromptText.flat(prompt).isEmpty && !notTypedPrefixes.contains { prompt.hasPrefix($0) }
+    }
+
+    /// Names the session by its title (a transcript's `custom-title`: what the Desktop app calls the
+    /// session, or `/rename`). A blank title changes nothing. Returns whether the name changed.
+    @discardableResult
+    public mutating func setTitle(_ title: String, for id: String) -> Bool {
+        let title = PromptText.flat(title)
+        guard !title.isEmpty, let session = sessions[id], session.title != title else { return false }
+        sessions[id]?.title = title
+        return true
+    }
+
+    /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt
+    /// when another session shares the folder name. The title or the prompt's start is cut at `maxLength`.
+    public func displayName(for id: String, maxLength: Int = AppPreferences().nameLength.characters) -> String {
         guard let session = sessions[id] else { return id }
+        if let title = session.title { return PromptText.cut(title, to: maxLength) }
         let name = session.folderName
         let shared = sessions.values.contains { $0.id != id && $0.hasActivity && $0.folderName == name }
-        guard shared, let prompt = session.lastPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !prompt.isEmpty
-        else { return name }
-        let flat = prompt.replacingOccurrences(of: "\n", with: " ")
-        return "\(name) · \(flat.prefix(Self.namePromptLength))"
+        guard shared, let prompt = session.lastPrompt.map(PromptText.forName), !prompt.isEmpty else { return name }
+        return "\(name) · \(PromptText.cut(prompt, to: maxLength))"
     }
 
     /// Needs-attention first (newest first), then working, background, looping, idle.
@@ -218,6 +233,19 @@ public struct SessionStore: Codable, Equatable, Sendable {
 /// by looking only at the last `user`/`assistant` entry (docs/verification.md).
 public enum TranscriptProbe {
     public static let interruptMarker = "[Request interrupted by user"
+
+    /// The session's title: the last `{"type":"custom-title","customTitle":…}` record that names one.
+    /// Claude Code writes it again after each turn, so the tail of a long transcript still has it.
+    public static func customTitle(tail: String) -> String? {
+        for line in tail.split(whereSeparator: \.isNewline).reversed() where line.contains("\"custom-title\"") {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  object["type"] as? String == "custom-title", let title = object["customTitle"] as? String
+            else { continue }
+            let flat = PromptText.flat(title)
+            if !flat.isEmpty { return flat }
+        }
+        return nil
+    }
 
     public static func wasInterrupted(tail: String) -> Bool {
         for line in tail.split(whereSeparator: \.isNewline).reversed() {
