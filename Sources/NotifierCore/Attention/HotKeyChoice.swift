@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// The global shortcut that jumps to the newest session waiting for you (Carbon key codes and
 /// modifier masks, so the app can register it without any permission).
 public enum HotKeyChoice: String, Codable, Sendable, CaseIterable {
@@ -40,5 +42,17 @@ public enum BubbleText {
     public static func parts(format: String) -> (prefix: String, suffix: String) {
         guard let range = format.range(of: "%@") else { return ("", " " + format) }
         return (String(format[..<range.lowerBound]), String(format[range.upperBound...]))
+    }
+
+    /// The name as long as its row still fits `maxWidth`, cut with "…" otherwise (never below one character), so a
+    /// long name can't push the bubble past the room beside Clawd. `rowWidth` measures the whole row for a name.
+    public static func fitted(_ name: String, maxWidth: CGFloat, rowWidth: (String) -> CGFloat) -> String {
+        guard rowWidth(name) > maxWidth, name.count > 1 else { return name }
+        var low = 1, high = name.count - 1   // the longest cut that fits is in low...high, or it is 1
+        while low < high {
+            let mid = (low + high + 1) / 2
+            if rowWidth(PromptText.cut(name, to: mid)) <= maxWidth { low = mid } else { high = mid - 1 }
+        }
+        return PromptText.cut(name, to: low)
     }
 }

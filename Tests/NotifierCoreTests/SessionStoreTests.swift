@@ -224,9 +224,16 @@ func preToolUseMeansSelfResume(from: SessionState) {
     _ = s.apply(ev("SessionStart", "c", cwd: "/c/api"), waitingGrace: grace)
     _ = s.apply(ev("SessionStart", "d", cwd: "/d/web"), waitingGrace: grace)
     #expect(s.displayName(for: "a") == "api · fix login")
-    #expect(s.displayName(for: "b") == "api · write docs for the whole publi…")
+    #expect(s.displayName(for: "b") == "api · write docs for the w…")
+    #expect(s.displayName(for: "b", maxLength: 30) == "api · write docs for the whole publi…")
     #expect(s.displayName(for: "c") == "api")
     #expect(s.displayName(for: "d") == "web")
+}
+
+/// Without a length a name is the menu's: short whatever the bubble's length is (Settings › Session name length),
+/// because 1.0.2's long names pushed the menu past 600 pt.
+@Test func menuNamesStayShort() {
+    #expect(SessionStore.menuNameLength == NameLength.short.characters)
 }
 
 @Test func orderedForMenu() {

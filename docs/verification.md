@@ -61,3 +61,8 @@ Applied in code:
 - The helper drops leading `<system-reminder>` blocks before it cuts the prompt to 200 characters. A prompt that starts with `<task-notification>` or `<cross-session-message` does not replace the last prompt.
 - The name drops paste tags and joins lines. The title or the prompt's start is cut at 20, 30 (default) or 45 characters, set in Settings.
 - A bubble on screen is redrawn when the name length changes or a session gets a new title; a rebounce alone does not redraw it (found in QA).
+
+Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prompts at Long):
+- The bubble lives in the overlay panel, which had 520 pt left of Clawd and 80 pt right of it. A bubble over 474 pt moved right of Clawd and only 78 pt of it showed. Measured with the bubble's fonts: `71-ml-ads · ` and a Korean prompt made 381 pt at Short, 476 pt at Medium and 620 pt at Long; an English prompt made 519 pt at Long. Korean characters are almost twice as wide as Latin ones, so Medium overflowed too. QA had used English names with a short folder (`Repo`), which stayed under 474 pt.
+- Now the panel has 800 pt on each side of Clawd (within the screen). The bubble is no wider than the room on the roomier side (`OverlayGeometry.maxBubbleWidth`); a longer name is cut with "…" so the row's words still show (`BubbleText.fitted`).
+- The menu's rows put the state at a right tab stop at 380 pt; a 45-character Korean name is about 510 pt, so the menu grew past 600 pt. The menu's names stay at 20 characters whatever the setting (`SessionStore.menuNameLength`).

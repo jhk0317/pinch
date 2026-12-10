@@ -185,7 +185,7 @@ final class AppModel {
         }
         refreshTitles(events.filter { Self.titleEvents.contains($0.event) }.map(\.sessionID))
         commands += settleAcknowledged(now: Date())
-        let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(displayName(for: $0.id))" }
+        let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(menuName(for: $0.id))" }
         debugLog.debug("drained \(events.count) events; menu: \(rows, privacy: .public)")
         present(commands)
     }
@@ -418,8 +418,10 @@ final class AppModel {
     /// Any session still at work: when none is, checking the last alert earns a dance (spec §5.9).
     var isAnySessionWorking: Bool { store.sessions.values.contains { $0.hasActivity && $0.state == .working } }
 
-    /// The session's name in the bubble and the menu, at the length chosen in Settings.
+    /// The bubble's name, as long as Settings › Session name length allows.
     func displayName(for id: String) -> String { store.displayName(for: id, maxLength: preferences.nameLength.characters) }
+    /// The menu's name, short whatever that setting is (SessionStore.menuNameLength).
+    func menuName(for id: String) -> String { store.displayName(for: id) }
 
     /// The hook setup for the settings file Claude Code actually reads.
     var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.claudeSettingsPath) }

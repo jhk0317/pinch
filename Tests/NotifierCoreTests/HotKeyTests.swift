@@ -24,3 +24,12 @@ import Testing
     #expect(BubbleText.parts(format: "Fertig: %@") == ("Fertig: ", ""))
     #expect(BubbleText.parts(format: "no placeholder") == ("", " no placeholder"))
 }
+
+/// A name too wide for the room beside Clawd loses its end ("…"), so the rest of the row ("끝났어요!") still shows.
+@Test func aNameTooWideForTheBubbleIsCutToFit() {
+    let row: (String) -> CGFloat = { CGFloat(($0.count + 6) * 10) }   // the name plus a 6-character suffix
+    #expect(BubbleText.fitted("71-ml-ads · 지금", maxWidth: 400, rowWidth: row) == "71-ml-ads · 지금")
+    #expect(BubbleText.fitted("abcdefghij", maxWidth: 120, rowWidth: row) == "abcde…")
+    #expect(BubbleText.fitted("abcde fghij", maxWidth: 130, rowWidth: row) == "abcde…")
+    #expect(BubbleText.fitted("abcdefghij", maxWidth: 10, rowWidth: row) == "a…")
+}
