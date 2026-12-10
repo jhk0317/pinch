@@ -157,10 +157,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         redraw()
     }
 
-    /// The status item's frame in screen coordinates, and its screen.
+    /// Clawd's spot in the status item, in screen coordinates, and its screen. Only Clawd's slot, not the usage
+    /// beside it, so the jump starts where Clawd sits.
     var anchor: (rect: NSRect, screen: NSScreen)? {
         guard let button = item.button, let window = button.window, let screen = window.screen else { return nil }
-        return (window.convertToScreen(button.convert(button.bounds, to: nil)), screen)
+        let imageRect = button.cell?.imageRect(forBounds: button.bounds) ?? button.bounds
+        let slot = OverlayGeometry.clawdSlot(inButton: button.bounds, imageRect: imageRect, spriteWidth: Self.spriteSize.width)
+        return (window.convertToScreen(button.convert(slot, to: nil)), screen)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
