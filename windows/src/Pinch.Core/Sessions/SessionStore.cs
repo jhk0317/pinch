@@ -204,8 +204,11 @@ public sealed class SessionStore
         return true;
     }
 
-    /// <summary>The name at the default length.</summary>
-    public string DisplayName(string id) => DisplayName(id, new AppPreferences().NameLength.Characters());
+    /// <summary>The menu's names stay this short whatever the bubble's length: a long name made the Mac 1.0.2 menu over 600 pt wide.</summary>
+    public static readonly int MenuNameLength = NameLength.Short.Characters();
+
+    /// <summary>The menu's name (<see cref="MenuNameLength"/>).</summary>
+    public string DisplayName(string id) => DisplayName(id, MenuNameLength);
 
     /// <summary>
     /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt when

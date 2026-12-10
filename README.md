@@ -61,7 +61,7 @@ shows the session's name, the state, how long ago it changed and the app the ses
 name is the session's title when it has one (the name the Claude desktop app shows, or one you set
 with `/rename`), and the folder name otherwise. When two sessions without a title run in the same
 folder, the start of each one's last prompt tells them apart. Settings › Alerts › Session name length
-sets how much of a name the bubble and the menu show. Click a row to go to that session.
+sets how much of a name the bubble shows; the menu keeps names short. Click a row to go to that session.
 
 The menu-bar Clawd types while any session is working.
 

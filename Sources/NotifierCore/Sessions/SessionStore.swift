@@ -197,9 +197,13 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return true
     }
 
+    /// The menu's names stay this short whatever the bubble's length: a long name made 1.0.2's menu over 600 pt wide.
+    public static let menuNameLength = NameLength.short.characters
+
     /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt
-    /// when another session shares the folder name. The title or the prompt's start is cut at `maxLength`.
-    public func displayName(for id: String, maxLength: Int = AppPreferences().nameLength.characters) -> String {
+    /// when another session shares the folder name. The title or the prompt's start is cut at `maxLength`
+    /// (the menu's length unless given).
+    public func displayName(for id: String, maxLength: Int = menuNameLength) -> String {
         guard let session = sessions[id] else { return id }
         if let title = session.title { return PromptText.cut(title, to: maxLength) }
         let name = session.folderName

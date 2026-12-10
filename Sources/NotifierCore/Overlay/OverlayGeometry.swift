@@ -13,8 +13,12 @@ public struct OverlayGeometry: Equatable, Sendable {
     /// Room for five bubble lines plus "+N" (6 × 18 pt rows + padding), with headroom.
     public static let maxBubbleHeight: CGFloat = 160
     static let bubbleGap: CGFloat = 10
-    static let leftRoom: CGFloat = 520
-    static let rightRoom: CGFloat = 80
+    /// Keeps the bubble off the panel's edge.
+    static let bubbleMargin: CGFloat = 4
+    /// Room for the bubble on each side of Clawd, within the screen. A long name (Settings › Session name length)
+    /// needs about 620 pt; 1.0.2 had 520 pt on the left and 80 pt on the right, so a long bubble moved right and
+    /// was cut off by the panel's edge.
+    static let bubbleRoom: CGFloat = 800
 
     public let panel: CGRect
     public let start: CGPoint
@@ -33,8 +37,8 @@ public struct OverlayGeometry: Equatable, Sendable {
         // The bubble hangs down from Clawd's top, so the panel extends far enough below to hold the tallest one.
         let bubbleTop = landing.y + landedSize.height + 6
         let minY = min(landing.y - 16, bubbleTop - maxBubbleHeight - 4)
-        let minX = max(screenFrame.minX, landing.x - leftRoom)
-        let maxX = min(screenFrame.maxX, start.x + rightRoom)
+        let minX = max(screenFrame.minX, landing.x - bubbleRoom)
+        let maxX = min(screenFrame.maxX, landing.x + bubbleRoom)
         let panel = CGRect(x: minX, y: minY, width: maxX - minX, height: screenFrame.maxY - minY)
         return OverlayGeometry(
             panel: panel,
@@ -42,11 +46,25 @@ public struct OverlayGeometry: Equatable, Sendable {
             landing: CGPoint(x: landing.x - panel.minX, y: landing.y - panel.minY))
     }
 
-    /// Left of Clawd with its top just above Clawd's head; on the right when the left side is too narrow.
+    /// The widest bubble that fits beside Clawd inside the panel, on whichever side has more room. The bubble cuts
+    /// a name that would make it wider (BubbleText.fitted).
+    public var maxBubbleWidth: CGFloat {
+        let sprite = spriteRect
+        let left = sprite.minX - Self.bubbleGap - Self.bubbleMargin
+        let right = panel.width - Self.bubbleMargin - sprite.maxX - Self.bubbleGap
+        return max(left, right)
+    }
+
+    /// Left of Clawd with its top just above Clawd's head; on the right when it only fits there (Clawd near the
+    /// screen's left edge). A bubble wider than `maxBubbleWidth` goes on the side with more room.
     public func bubbleOrigin(size: CGSize) -> CGPoint {
         let sprite = spriteRect
-        var x = sprite.minX - Self.bubbleGap - size.width
-        if x < 4 { x = sprite.maxX + Self.bubbleGap }
+        let left = sprite.minX - Self.bubbleGap - size.width
+        let right = sprite.maxX + Self.bubbleGap
+        let fitsLeft = left >= Self.bubbleMargin
+        let fitsRight = right + size.width <= panel.width - Self.bubbleMargin
+        let roomierLeft = sprite.minX >= panel.width - sprite.maxX
+        let x = fitsLeft || (!fitsRight && roomierLeft) ? left : right
         let y = max(4, sprite.maxY + 6 - size.height)
         return CGPoint(x: x, y: y)
     }

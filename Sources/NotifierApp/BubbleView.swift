@@ -34,10 +34,18 @@ final class BubbleView: NSView {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Sets the rows and resizes itself to fit them. A usage notice goes on top.
-    func show(lines: [AttentionLine], overflow: Int, notices: [(text: String, good: Bool)] = [], name: (String) -> String) {
+    /// Sets the rows and resizes itself to fit them, no wider than `maxWidth`: a longer name is cut to fit
+    /// (BubbleText.fitted). A usage notice goes on top.
+    func show(lines: [AttentionLine], overflow: Int, notices: [(text: String, good: Bool)] = [], maxWidth: CGFloat,
+              name: (String) -> String) {
+        let rowRoom = maxWidth - Self.padding.left - Self.padding.right
         rows = notices.map { Row(sessionID: nil, text: Self.noticeText($0.text, good: $0.good), isNotice: true) }
-        rows += lines.map { Row(sessionID: $0.sessionID, text: Self.text(for: $0, name: name($0.sessionID))) }
+        rows += lines.map { line in
+            let fitted = BubbleText.fitted(name(line.sessionID), maxWidth: rowRoom) {
+                ceil(Self.text(for: line, name: $0).size().width)
+            }
+            return Row(sessionID: line.sessionID, text: Self.text(for: line, name: fitted))
+        }
         if overflow > 0 {
             rows.append(Row(sessionID: nil, text: NSAttributedString(
                 string: L10n.f("bubble.more", overflow),
