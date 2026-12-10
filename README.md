@@ -57,9 +57,11 @@ shortcut in Settings. **Dismiss all** in the menu clears every alert.
 
 Click Clawd in the menu bar to list your sessions. Sessions waiting for you come first and are marked
 with an orange dot; working sessions have three gray dots that hop while the menu is open. Each row
-shows the folder name, the state, how long ago it changed and the app the session runs in. When two
-sessions run in the same folder, the start of each one's last prompt tells them apart. Click a row
-to go to that session.
+shows the session's name, the state, how long ago it changed and the app the session runs in. The
+name is the session's title when it has one (the name the Claude desktop app shows, or one you set
+with `/rename`), and the folder name otherwise. When two sessions without a title run in the same
+folder, the start of each one's last prompt tells them apart. Settings › Alerts › Session name length
+sets how much of a name the bubble and the menu show. Click a row to go to that session.
 
 The menu-bar Clawd types while any session is working.
 
@@ -147,9 +149,9 @@ new version, the download. The usage refresh runs your own Claude Code, which ta
 it always does.
 
 The app reads the hook events, plus the end of a session's transcript to notice when you press Esc or
-deny a permission. It keeps the first 200 characters of each session's last prompt in
-`~/Library/Application Support/Pinch/state.json`, so the menu can tell sessions in the same folder
-apart.
+deny a permission and to find the session's title. It keeps each session's title and the first 200
+characters of its last prompt in `~/Library/Application Support/Pinch/state.json`, so the menu can
+tell sessions in the same folder apart.
 
 ## How Pinch works with Claude Code hooks
 

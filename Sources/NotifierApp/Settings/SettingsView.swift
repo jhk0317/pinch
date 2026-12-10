@@ -312,6 +312,9 @@ struct AlertSettings: View {
                         .disabled(!model.preferences.value.soundEnabled)
                 }
                 seconds(L10n.t("settings.grace"), \.waitingGrace, [3, 5, 10])
+                Picker(L10n.t("settings.nameLength"), selection: model.binding(\.nameLength)) {
+                    ForEach(NameLength.allCases, id: \.self) { Text(L10n.t("settings.nameLength.\($0.rawValue)")).tag($0) }
+                }
             }
             Section(L10n.t("settings.sharing")) {
                 Toggle(L10n.t("settings.sharing.enabled"), isOn: model.binding(\.quietWhileSharing))

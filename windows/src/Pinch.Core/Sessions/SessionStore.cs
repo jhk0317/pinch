@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 
 namespace Pinch.Core;
@@ -19,7 +18,8 @@ public sealed class SessionStore
 
     /// <summary>Claude resumes by itself after a background task with a synthetic prompt that starts like this.</summary>
     const string SelfResumePrefix = "<task-notification>";
-    const int NamePromptLength = 20;
+    /// <summary>Prompts that Claude Code or another session sent, not the person: they don't name the session.</summary>
+    static readonly string[] NotTypedPrefixes = [SelfResumePrefix, "<cross-session-message"];
 
     /// <summary>How long to wait before alerting for a Stop inside a Stop-hook loop.</summary>
     public const double StopHookDelay = 15;
@@ -63,7 +63,7 @@ public sealed class SessionStore
         switch (e.Event)
         {
             case "UserPromptSubmit":
-                if (e.Prompt is { } prompt && !prompt.StartsWith(SelfResumePrefix, StringComparison.Ordinal)) session.LastPrompt = prompt;
+                if (e.Prompt is { } prompt && IsTyped(prompt)) session.LastPrompt = prompt;
                 // A prompt the user typed starts a turn: what runs in the background now is not what this turn
                 // will wait for. A self-resume (a task finished) continues the same turn.
                 if (!(e.Prompt?.StartsWith(SelfResumePrefix, StringComparison.Ordinal) ?? false)) session.TaskIdsAtPrompt = session.BackgroundTaskIds;
@@ -188,17 +188,38 @@ public sealed class SessionStore
     public IReadOnlyList<StoreEffect> MarkContinued(string id) =>
         Sessions.Remove(id) ? [new StoreEffect.Retract(id)] : [];
 
-    /// <summary>Folder name, plus the start of the last prompt when another session shares the folder name.</summary>
-    public string DisplayName(string id)
+    /// <summary>A prompt with words in it that the person sent (not a task's or another session's message).</summary>
+    static bool IsTyped(string prompt) =>
+        PromptText.Flat(prompt).Length > 0 && !NotTypedPrefixes.Any(p => prompt.StartsWith(p, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Names the session by its title (a transcript's <c>custom-title</c>: what the Desktop app calls the session,
+    /// or <c>/rename</c>). A blank title changes nothing. Returns whether the name changed.
+    /// </summary>
+    public bool SetTitle(string title, string id)
+    {
+        var flat = PromptText.Flat(title);
+        if (flat.Length == 0 || !Sessions.TryGetValue(id, out var session) || session.Title == flat) return false;
+        session.Title = flat;
+        return true;
+    }
+
+    /// <summary>The name at the default length.</summary>
+    public string DisplayName(string id) => DisplayName(id, new AppPreferences().NameLength.Characters());
+
+    /// <summary>
+    /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt when
+    /// another session shares the folder name. The title or the prompt's start is cut at <paramref name="maxLength"/>.
+    /// </summary>
+    public string DisplayName(string id, int maxLength)
     {
         if (!Sessions.TryGetValue(id, out var session)) return id;
+        if (session.Title is { } title) return PromptText.Cut(title, maxLength);
         var name = session.FolderName;
         var shared = Sessions.Values.Any(s => s.Id != id && s.HasActivity && s.FolderName == name);
-        var prompt = session.LastPrompt?.Trim();
-        if (!shared || string.IsNullOrEmpty(prompt)) return name;
-        var flat = new StringInfo(prompt.Replace("\n", " "));
-        var start = flat.LengthInTextElements > NamePromptLength ? flat.SubstringByTextElements(0, NamePromptLength) : flat.String;
-        return $"{name} · {start}";
+        var prompt = session.LastPrompt is { } last ? PromptText.ForName(last) : "";
+        if (!shared || prompt.Length == 0) return name;
+        return $"{name} · {PromptText.Cut(prompt, maxLength)}";
     }
 
     /// <summary>Needs-attention first (newest first), then working, background, looping, idle.</summary>
@@ -226,6 +247,30 @@ public sealed class SessionStore
 public static class TranscriptProbe
 {
     public const string InterruptMarker = "[Request interrupted by user";
+
+    /// <summary>
+    /// The session's title: the last <c>{"type":"custom-title","customTitle":…}</c> record that names one.
+    /// Claude Code writes it again after each turn, so the tail of a long transcript still has it.
+    /// </summary>
+    public static string? CustomTitle(string tail)
+    {
+        foreach (var line in tail.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Reverse())
+        {
+            if (!line.Contains("\"custom-title\"", StringComparison.Ordinal)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var t) || t.ValueKind != JsonValueKind.String
+                    || t.GetString() != "custom-title" || !root.TryGetProperty("customTitle", out var title)
+                    || title.ValueKind != JsonValueKind.String) continue;
+                var flat = PromptText.Flat(title.GetString()!);
+                if (flat.Length > 0) return flat;
+            }
+            catch (JsonException) { }
+        }
+        return null;
+    }
 
     public static bool WasInterrupted(string tail)
     {

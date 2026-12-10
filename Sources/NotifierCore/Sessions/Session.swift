@@ -25,8 +25,10 @@ public struct Session: Codable, Equatable, Sendable {
     public var lastPrompt: String?
     public var waitingDetail: String?
     public var origin: Origin
-    /// The session transcript (JSONL); read to detect Esc and permission denials.
+    /// The session transcript (JSONL); read to detect Esc and permission denials, and for the title.
     public var transcriptPath: String?
+    /// The session's title from its transcript (the Desktop app's name for it, or `/rename`); names it.
+    public var title: String?
     /// False until the session sends anything besides `SessionStart`. Claude Code keeps pre-warmed
     /// spare sessions alive that only ever send `SessionStart`; they stay out of the menu.
     public var hasActivity = false

@@ -42,7 +42,7 @@ public enum HookPayload {
             cwd: fields["cwd"] as? String,
             projectDir: environment["CLAUDE_PROJECT_DIR"].flatMap { $0.isEmpty ? nil : $0 },
             transcriptPath: fields["transcript_path"] as? String,
-            prompt: truncated(fields["prompt"] as? String),
+            prompt: truncated((fields["prompt"] as? String).map(PromptText.withoutInjectedContext)),
             notificationType: fields["notification_type"] as? String,
             message: truncated(fields["message"] as? String),
             toolName: fields["tool_name"] as? String,

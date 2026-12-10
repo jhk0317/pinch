@@ -48,6 +48,10 @@
 "settings.rebounce" = "다시 튀는 간격";
 "settings.rebounce.sound" = "다시 튈 때마다 소리도 내기";
 "settings.grace" = "승인 대기 알림 전 기다리는 시간";
+"settings.nameLength" = "세션 이름 길이";
+"settings.nameLength.short" = "짧게";
+"settings.nameLength.medium" = "보통";
+"settings.nameLength.long" = "길게";
 "settings.seconds" = "%d초";
 "settings.sound" = "소리";
 "settings.sound.enabled" = "소리 켜기";

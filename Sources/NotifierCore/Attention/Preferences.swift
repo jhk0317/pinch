@@ -20,6 +20,20 @@ public enum SharingQuietMode: String, Codable, Sendable, CaseIterable {
     case both
 }
 
+/// How much of a session's own name (its title, or the start of its last prompt) the bubble and the
+/// menu show: a laptop screen has less room than a large desktop one.
+public enum NameLength: String, Codable, Sendable, CaseIterable {
+    case short, medium, long
+
+    public var characters: Int {
+        switch self {
+        case .short: 20
+        case .medium: 30
+        case .long: 45
+        }
+    }
+}
+
 /// User settings (spec §5.7). Every key is optional when decoding, so older or partial
 /// stored values fall back to the defaults below.
 public struct AppPreferences: Codable, Equatable, Sendable {
@@ -58,6 +72,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var usageOfferDismissed = false
     /// How often Pinch runs `claude -p /usage` when the numbers are older than this (seconds; 0 = never).
     public var usageRefreshInterval: TimeInterval = UsageRefreshPolicy.defaultInterval
+    public var nameLength: NameLength = .medium
 
     public init() {}
 
@@ -89,6 +104,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         usageOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .usageOfferDismissed) ?? d.usageOfferDismissed
         usageRefreshInterval = UsageRefreshPolicy.normalizedInterval(
             try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval)
+        nameLength = try c.decodeIfPresent(NameLength.self, forKey: .nameLength) ?? d.nameLength
     }
 
     public func isSnoozed(at now: Date) -> Bool {

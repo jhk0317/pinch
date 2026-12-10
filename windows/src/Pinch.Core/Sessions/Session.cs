@@ -32,6 +32,8 @@ public sealed class Session
     public string? WaitingDetail { get; set; }
     public required Origin Origin { get; set; }
     public string? TranscriptPath { get; set; }
+    /// <summary>The session's title from its transcript (the Desktop app's name for it, or <c>/rename</c>); names it.</summary>
+    public string? Title { get; set; }
     /// <summary>A session that only started (a spare, or one never used) stays out of the menu.</summary>
     public bool HasActivity { get; set; }
     /// <summary>The background tasks still running at this session's last <c>Stop</c>.</summary>

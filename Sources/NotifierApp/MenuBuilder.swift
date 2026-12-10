@@ -47,7 +47,7 @@ final class MenuBuilder: NSObject {
             let item = NSMenuItem(title: "", action: #selector(openSession(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = session.id
-            let name = model.store.displayName(for: session.id)
+            let name = model.displayName(for: session.id)
             item.attributedTitle = Self.row(session, name: name, now: now, lifts: TypingDots.lifts(at: 0))
             if SessionMarker(session.state) == .working { waveRows.append((item, session, name)) }
             menu.addItem(item)

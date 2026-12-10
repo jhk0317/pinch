@@ -168,10 +168,11 @@ private func json(_ effect: StoreEffect) -> Any {
     }
 }
 
-private func json(_ session: Session, in store: SessionStore) -> Any {
+private func json(_ session: Session, in store: SessionStore, prefs: AppPreferences) -> Any {
     ["id": session.id, "state": session.state.rawValue, "since": session.stateSince.timeIntervalSince1970,
      "lastEventAt": session.lastEventAt.timeIntervalSince1970, "cwd": session.cwd, "prompt": session.lastPrompt ?? NSNull(),
-     "detail": session.waitingDetail ?? NSNull(), "activity": session.hasActivity, "name": store.displayName(for: session.id),
+     "detail": session.waitingDetail ?? NSNull(), "activity": session.hasActivity,
+     "name": store.displayName(for: session.id, maxLength: prefs.nameLength.characters),
      "transcript": session.transcriptPath ?? NSNull()]
 }
 
@@ -244,11 +245,29 @@ private func line(_ any: Any) throws -> AttentionLine {
                     "effects": effects.map(json), "commands": commands.map(V.json), "taken": taken,
                     "out": center.isOut, "badge": center.badgeCount, "overflow": center.overflow, "pending": center.hasPendingWork,
                     "lines": center.lines.map(V.json), "visible": center.visibleLines.map(\.sessionID),
-                    "sessions": store.sessions.values.sorted { $0.id < $1.id }.map { json($0, in: store) },
+                    "sessions": store.sessions.values.sorted { $0.id < $1.id }.map { json($0, in: store, prefs: prefs) },
                     "menu": store.orderedForMenu.map(\.id),
                 ] as [String: Any])
             }
             return results
+        case "names":
+            // Events and titles in order; then every session's name at the prefs' length.
+            let prefs = try V.decode(AppPreferences.self, input["prefs"])
+            var store = SessionStore()
+            for case let step as [String: Any] in input["steps"] as? [Any] ?? [] {
+                if let event = step["event"] {
+                    _ = store.apply(try V.decode(HookEvent.self, event), waitingGrace: prefs.waitingGrace)
+                } else if let title = step["title"] as? String, let id = step["session"] as? String {
+                    store.setTitle(title, for: id)
+                } else {
+                    throw VectorError.badInput("step \(step.keys.sorted())")
+                }
+            }
+            return Dictionary(uniqueKeysWithValues: store.sessions.keys.map {
+                ($0, store.displayName(for: $0, maxLength: prefs.nameLength.characters))
+            })
+        case "customTitle":
+            return TranscriptProbe.customTitle(tail: input["tail"] as? String ?? "") ?? NSNull()
         case "transcript":
             return TranscriptProbe.wasInterrupted(tail: input["tail"] as? String ?? "")
         case "continuedIn":

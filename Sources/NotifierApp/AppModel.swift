@@ -26,6 +26,10 @@ final class AppModel {
     static let pruneInterval: TimeInterval = 30
     static let interruptStaleness: TimeInterval = 15
     static let transcriptTailBytes = 16 * 1024
+    /// Claude Code writes a session's title again after each turn; a large tool result can push it further back.
+    static let titleTailBytes = 64 * 1024
+    /// After these a session's title is looked up: it starts, gets a prompt, or may alert.
+    static let titleEvents: Set<String> = ["SessionStart", "UserPromptSubmit", "Stop", "PermissionRequest", "Notification"]
 
     let appName: String
     let paths: AppPaths
@@ -117,6 +121,7 @@ final class AppModel {
             self?.applyHotKey()
             self?.updateStatusLineConfig()
             self?.refreshUI()
+            self?.overlay?.refreshBubble()
         }
         hotKey.onPress = { [weak self] in self?.jumpToNewest() }
         applyHotKey()
@@ -178,8 +183,9 @@ final class AppModel {
             let effects = store.apply(event, waitingGrace: preferences.waitingGrace)
             commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, sharing: sharing, isLookingAt: lookingAt)
         }
+        refreshTitles(events.filter { Self.titleEvents.contains($0.event) }.map(\.sessionID))
         commands += settleAcknowledged(now: Date())
-        let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(store.displayName(for: $0.id))" }
+        let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(displayName(for: $0.id))" }
         debugLog.debug("drained \(events.count) events; menu: \(rows, privacy: .public)")
         present(commands)
     }
@@ -194,6 +200,7 @@ final class AppModel {
         if fullPass {
             lastPrune = now
             commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive) + dropContinued(), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+            refreshTitles(store.sessions.keys)   // a rename between turns
         }
         commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
         // A background wait quiet for 2 minutes is a finished turn (a dev server never wakes Claude up).
@@ -233,6 +240,17 @@ final class AppModel {
             effects += store.markContinued(session.id)
         }
         return effects
+    }
+
+    /// A session's title (the Desktop app's name for it, or `/rename`) is in its transcript, not in a hook event.
+    private func refreshTitles(_ ids: some Sequence<String>) {
+        var renamed = false
+        for id in Set(ids) {
+            guard let path = store.sessions[id]?.transcriptPath, let tail = Self.tail(of: path, bytes: Self.titleTailBytes),
+                  let title = TranscriptProbe.customTitle(tail: tail) else { continue }
+            if store.setTitle(title, for: id) { renamed = true }
+        }
+        if renamed { overlay?.refreshBubble() }
     }
 
     private func present(_ commands: [PresentationCommand]) {
@@ -400,7 +418,8 @@ final class AppModel {
     /// Any session still at work: when none is, checking the last alert earns a dance (spec §5.9).
     var isAnySessionWorking: Bool { store.sessions.values.contains { $0.hasActivity && $0.state == .working } }
 
-    func displayName(for id: String) -> String { store.displayName(for: id) }
+    /// The session's name in the bubble and the menu, at the length chosen in Settings.
+    func displayName(for id: String) -> String { store.displayName(for: id, maxLength: preferences.nameLength.characters) }
 
     /// The hook setup for the settings file Claude Code actually reads.
     var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.claudeSettingsPath) }

@@ -46,3 +46,18 @@ Follow-ups applied in code:
 - `KnownApp.claudeDesktop = com.anthropic.claudefordesktop`.
 
 Spike hooks removed from `.claude/settings.local.json`, and the local log deleted (2026-11-29).
+
+## Session titles (2026-12-10)
+
+Reported by a user of the Desktop app (Code tab): sessions there often share a folder, and the bubble read `Repo · <system-reminder> Li`, because the `prompt` of a Desktop `UserPromptSubmit` can start with a `<system-reminder>…</system-reminder>` block. A prompt that another session sent starts with `<cross-session-message from="…">`.
+
+Seen in a local Desktop transcript (`entrypoint` `claude-desktop`):
+- The title is a `{"type":"custom-title","customTitle":"…","sessionId":"…"}` line. Claude Code writes it again after each turn, next to `last-prompt` and `agent-name` lines, so it stays near the end of the file. `/rename` in the CLI writes the same record.
+- Almost every session also has `{"type":"ai-title","aiTitle":"…"}` lines (Claude Code's own summary). Pinch does not use them: they would rename every CLI session.
+- The CLI wraps pasted text in `<pasted_content id="…">…</pasted_content>` inside the prompt.
+
+Applied in code:
+- `TranscriptProbe.customTitle` reads the last non-blank title from the last 64 KB of the transcript, after `SessionStart`, `UserPromptSubmit`, `Stop`, `PermissionRequest` and `Notification`, and on each prune pass. A title, once found, is kept.
+- The helper drops leading `<system-reminder>` blocks before it cuts the prompt to 200 characters. A prompt that starts with `<task-notification>` or `<cross-session-message` does not replace the last prompt.
+- The name drops paste tags and joins lines. The title or the prompt's start is cut at 20, 30 (default) or 45 characters, set in Settings.
+- A bubble on screen is redrawn when the name length changes or a session gets a new title; a rebounce alone does not redraw it (found in QA).

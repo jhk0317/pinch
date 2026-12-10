@@ -24,6 +24,23 @@ public enum SharingQuietMode { MuteSound, NoJump, Both }
 public enum HotKeyChoice { ControlOptionSpace, ControlOptionJ, CommandShiftJ, Off }
 
 /// <summary>
+/// How much of a session's own name (its title, or the start of its last prompt) the bubble and the menu show:
+/// a laptop screen has less room than a large desktop one.
+/// </summary>
+[JsonConverter(typeof(CamelEnum<NameLength>))]
+public enum NameLength { Short, Medium, Long }
+
+public static class NameLengths
+{
+    public static int Characters(this NameLength length) => length switch
+    {
+        NameLength.Short => 20,
+        NameLength.Long => 45,
+        _ => 30,
+    };
+}
+
+/// <summary>
 /// User settings (Mac spec §5.7, §5.11). Every key is optional when decoding, so older or partial stored
 /// values fall back to the defaults below. Port of <c>Preferences.swift</c>; same JSON.
 /// </summary>
@@ -60,6 +77,7 @@ public sealed class AppPreferences
         set => usageRefreshInterval = UsageRefreshPolicy.NormalizedInterval(value);
     }
     double usageRefreshInterval = UsageRefreshPolicy.DefaultInterval;
+    public NameLength NameLength { get; set; } = NameLength.Medium;
 
     public static AppPreferences FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, PinchJsonContext.Default.AppPreferences) ?? new AppPreferences();

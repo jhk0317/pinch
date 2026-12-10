@@ -1160,6 +1160,246 @@
         "tty" : "/dev/ttys003"
       },
       "name" : "make: a background task without an id leaves the ids out"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "fix login",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "<system-reminder>\nThe user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. The user's repository rules. \n</system-reminder>\n\nfix login",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: a system reminder before the prompt is left out before the prompt is cut"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "fix login",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "<system-reminder>a</system-reminder><system-reminder>\nb\n</system-reminder>\nfix login",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: several reminders before the prompt are left out"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "<system-reminder>\nctx\n</system-reminder>\n",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: a prompt that is only a reminder is empty"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "<system-reminder>\nctx",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "<system-reminder>\nctx",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: an unclosed reminder is sent as it is"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "fix login\n<system-reminder>x</system-reminder>",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "fix login\n<system-reminder>x</system-reminder>",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: a reminder after the prompt stays"
+    },
+    {
+      "expected" : {
+        "event" : "UserPromptSubmit",
+        "origin" : {
+          "attended" : true,
+          "bundle_id" : "com.googlecode.iterm2",
+          "claude_pid" : 4242,
+          "entrypoint" : "cli",
+          "iterm_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "term_program" : "iTerm.app",
+          "term_session_id" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "tty" : "/dev/ttys003"
+        },
+        "prompt" : "<system-reminders>x</system-reminders>",
+        "session_id" : "s",
+        "ts" : 1795877716.5,
+        "v" : 1
+      },
+      "input" : {
+        "claudePID" : 4242,
+        "env" : {
+          "__CFBundleIdentifier" : "com.googlecode.iterm2",
+          "CLAUDE_CODE_ENTRYPOINT" : "cli",
+          "CLAUDE_CODE_SESSION_ATTENDED" : "1",
+          "HOME" : "/Users/j",
+          "ITERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF",
+          "TERM_PROGRAM" : "iTerm.app",
+          "TERM_SESSION_ID" : "w0t1p0:6F1C2D3E-0000-4000-8000-ABCDEFABCDEF"
+        },
+        "fn" : "make",
+        "now" : 1795877716.5,
+        "payload" : {
+          "hook_event_name" : "UserPromptSubmit",
+          "prompt" : "<system-reminders>x</system-reminders>",
+          "session_id" : "s"
+        },
+        "tty" : "/dev/ttys003"
+      },
+      "name" : "make: a tag that only starts like a reminder stays"
     }
   ]
 }

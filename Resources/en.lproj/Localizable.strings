@@ -48,6 +48,10 @@
 "settings.rebounce" = "Bounce again every";
 "settings.rebounce.sound" = "Play the sound again on each bounce";
 "settings.grace" = "Wait before alerting for approval";
+"settings.nameLength" = "Session name length";
+"settings.nameLength.short" = "Short";
+"settings.nameLength.medium" = "Medium";
+"settings.nameLength.long" = "Long";
 "settings.seconds" = "%d seconds";
 "settings.sound" = "Sound";
 "settings.sound.enabled" = "Play a sound";
