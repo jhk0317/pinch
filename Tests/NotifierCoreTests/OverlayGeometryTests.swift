@@ -70,3 +70,13 @@ private func onLaptop(anchorX: CGFloat) -> OverlayGeometry {
     let g = geometry(anchor: nil)
     #expect(g.panel.origin.x + g.start.x == screen.maxX - CGFloat(120))
 }
+
+@Test func theJumpStartsFromClawdNotTheMiddleOfTheItem() {
+    // Review of the usage figure choice: with "45% · 주 85%" beside Clawd the item is about 90 pt wide, and the jump
+    // started from its middle, about 40 pt right of Clawd.
+    let button = CGRect(x: 0, y: 0, width: 96, height: 24)
+    let image = CGRect(x: 4, y: 4, width: 28, height: 16)   // Clawd's slot plus the gap before the numbers
+    let slot = OverlayGeometry.clawdSlot(inButton: button, imageRect: image, spriteWidth: 24)
+    #expect(slot.midX == CGFloat(4 + 12))
+    #expect(slot.midY == button.midY)
+}

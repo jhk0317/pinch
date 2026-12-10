@@ -75,6 +75,7 @@ public class PreferencesTests
     {
         var p = Decode("""{"soundID":"pen"}""");
         Assert.True(p.UsageMenuBar == UsageMenuBarMode.Always && p.UsageInTerminal && p.UsageLimitBack && !p.UsageOfferDismissed && !p.UsageUnderOwnLine);
+        Assert.Equal(UsageMenuBarFigure.Auto, p.UsageMenuBarFigure);
         Assert.Equal([80, 100], p.SessionThresholds);
         Assert.Equal([80, 100], p.WeeklyThresholds);
     }
@@ -84,12 +85,14 @@ public class PreferencesTests
     {
         var p = new AppPreferences
         {
-            UsageMenuBar = UsageMenuBarMode.WhenWarning, UsageInTerminal = false, SessionThresholds = [50, 90], WeeklyThresholds = [],
+            UsageMenuBar = UsageMenuBarMode.WhenWarning, UsageMenuBarFigure = UsageMenuBarFigure.Both, UsageInTerminal = false,
+            SessionThresholds = [50, 90], WeeklyThresholds = [],
             UsageLimitBack = false, UsageOfferDismissed = true, UsageUnderOwnLine = true,
         };
         var back = RoundTrip(p);
         Assert.Equal(p.ToJson(), back.ToJson());
         Assert.Empty(back.WeeklyThresholds);
+        Assert.Equal(UsageMenuBarFigure.Both, back.UsageMenuBarFigure);
     }
 
     [Fact]

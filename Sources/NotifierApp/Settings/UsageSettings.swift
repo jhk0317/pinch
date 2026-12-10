@@ -30,6 +30,12 @@ struct UsageSettings: View {
                     Text(L10n.t("settings.usage.menuBar.whenWarning")).tag(UsageMenuBarMode.whenWarning)
                     Text(L10n.t("settings.usage.menuBar.off")).tag(UsageMenuBarMode.off)
                 }
+                Picker(L10n.t("settings.usage.menuBarFigure"), selection: model.binding(\.usageMenuBarFigure)) {
+                    ForEach(UsageMenuBarFigure.allCases, id: \.self) { figure in
+                        Text(L10n.t("settings.usage.menuBarFigure.\(figure.rawValue)")).tag(figure)
+                    }
+                }
+                .disabled(model.preferences.value.usageMenuBar == .off)
                 if model.usageChained {
                     Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
                 } else {

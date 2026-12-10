@@ -16,7 +16,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var hidden = false
     private var screensAsleep = false
     /// Usage beside Clawd (spec §5.11): "42%", or "W 85%" for the week, colored by level.
-    private var usage: (weekly: Bool, percent: Int, pace: UsagePaceStatus)?
+    private var usage: [UsageMenuBarItem] = []
     /// What the sequencer is playing, so an unchanged state never restarts it.
     private var playing: String?
     private lazy var sequencer = FrameSequencer.on(spriteLayer) { [weak self] in self?.spriteFrames[$0] }
@@ -61,8 +61,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if newlyBroken { shake() }
     }
 
-    func setUsage(_ usage: (weekly: Bool, percent: Int, pace: UsagePaceStatus)?) {
-        let same = usage?.weekly == self.usage?.weekly && usage?.percent == self.usage?.percent && usage?.pace == self.usage?.pace
+    /// The figures beside Clawd (UsageDisplay.menuBarItems); none leaves Clawd alone.
+    func setUsage(_ usage: [UsageMenuBarItem]) {
+        let same = usage.count == self.usage.count
+            && zip(usage, self.usage).allSatisfy { $0.weekly == $1.weekly && $0.percent == $1.percent && $0.pace == $1.pace }
         guard !same else { return }
         self.usage = usage
         redraw()
@@ -72,27 +74,38 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     /// item keeps its width and its neighbours don't shift with every jump.
     private func updateTitle() {
         guard let button = item.button else { return }
-        guard let usage else {
+        guard !usage.isEmpty else {
             if button.imagePosition != .imageOnly {
                 button.attributedTitle = NSAttributedString()
                 button.imagePosition = .imageOnly
             }
             return
         }
-        let color = hidden ? NSColor.clear : UsageMenuView.textNSColor(usage.pace)
-        let text = usage.weekly ? L10n.f("usage.menuBar.weekly", usage.percent) : L10n.f("usage.menuBar.session", usage.percent)
-        button.attributedTitle = NSAttributedString(string: text, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold),
-            .foregroundColor: color,
-        ])
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
+        let title = NSMutableAttributedString()
+        for (index, figure) in usage.enumerated() {
+            // Both figures: "45% · 주 85%", each in its pace's color, the dot in the secondary color.
+            if index > 0 {
+                title.append(NSAttributedString(string: " · ", attributes: [
+                    .font: font, .foregroundColor: hidden ? NSColor.clear : NSColor.secondaryLabelColor,
+                ]))
+            }
+            let text = figure.weekly ? L10n.f("usage.menuBar.weekly", figure.percent) : L10n.f("usage.menuBar.session", figure.percent)
+            title.append(NSAttributedString(string: text, attributes: [
+                .font: font, .foregroundColor: hidden ? NSColor.clear : UsageMenuView.textNSColor(figure.pace),
+            ]))
+        }
+        button.attributedTitle = title
         button.imagePosition = .imageLeft
     }
 
     /// The usage beside Clawd in words, for VoiceOver (the button's label would hide its title).
     var usageDescription: String? {
-        guard let usage else { return nil }
-        let amount = usage.weekly ? L10n.f("a11y.usageWeekly", usage.percent) : L10n.f("a11y.usageSession", usage.percent)
-        return amount + ", " + L10n.t(UsageMenuView.key(usage.pace))
+        guard !usage.isEmpty else { return nil }
+        return usage.map { figure in
+            let amount = figure.weekly ? L10n.f("a11y.usageWeekly", figure.percent) : L10n.f("a11y.usageSession", figure.percent)
+            return amount + ", " + L10n.t(UsageMenuView.key(figure.pace))
+        }.joined(separator: ", ")
     }
 
     func setAccessibilityLabel(_ label: String) {
@@ -144,10 +157,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         redraw()
     }
 
-    /// The status item's frame in screen coordinates, and its screen.
+    /// Clawd's spot in the status item, in screen coordinates, and its screen. Only Clawd's slot, not the usage
+    /// beside it, so the jump starts where Clawd sits.
     var anchor: (rect: NSRect, screen: NSScreen)? {
         guard let button = item.button, let window = button.window, let screen = window.screen else { return nil }
-        return (window.convertToScreen(button.convert(button.bounds, to: nil)), screen)
+        let imageRect = button.cell?.imageRect(forBounds: button.bounds) ?? button.bounds
+        let slot = OverlayGeometry.clawdSlot(inButton: button.bounds, imageRect: imageRect, spriteWidth: Self.spriteSize.width)
+        return (window.convertToScreen(button.convert(slot, to: nil)), screen)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -162,7 +178,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private func redraw() {
         // The button image holds the space and the badge only; it changes rarely. With usage beside
         // Clawd it also carries a little clear room on its right, so the number doesn't touch Clawd.
-        let trailing = usage == nil ? 0 : Self.usageGap
+        let trailing = usage.isEmpty ? 0 : Self.usageGap
         let key = "\(badge)|\(warning)|\(trailing)"
         let image = imageCache[key] ?? Self.compose(sprite: nil, badge: badge, warning: warning, trailing: trailing)
         imageCache[key] = image

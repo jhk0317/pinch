@@ -64,6 +64,8 @@ public sealed class AppPreferences
     public string? ClaudeSettingsPath { get; set; }
     public HotKeyChoice HotKey { get; set; } = HotKeyChoice.ControlOptionJ;
     public UsageMenuBarMode UsageMenuBar { get; set; } = UsageMenuBarMode.Always;
+    /// <summary>Which figure shows next to Clawd (the Mac's Settings › Usage shown).</summary>
+    public UsageMenuBarFigure UsageMenuBarFigure { get; set; } = UsageMenuBarFigure.Auto;
     public bool UsageInTerminal { get; set; } = true;
     public bool UsageUnderOwnLine { get; set; }
     public int[] SessionThresholds { get; set; } = [.. UsageThresholds.Defaults];

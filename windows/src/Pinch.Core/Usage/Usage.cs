@@ -207,8 +207,41 @@ public static class UsageLevels
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageMenuBarMode>))]
 public enum UsageMenuBarMode { Always, WhenWarning, Off }
 
+/// <summary>
+/// Which figure shows next to Clawd (the Mac's Settings › Usage shown). <c>Auto</c> is the rule from before the choice:
+/// the session, or the week when it is further along its pace.
+/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageMenuBarFigure>))]
+public enum UsageMenuBarFigure { Session, Weekly, Auto, Both }
+
 public static class UsageDisplay
 {
+    /// <summary>
+    /// The figures to show for the user's choice, the session first. With <c>WhenWarning</c> only yellow or red figures
+    /// show. A window with no reading, or past its reset, doesn't show; only <c>Auto</c> falls back to the other window.
+    /// </summary>
+    public static IReadOnlyList<(bool Weekly, int Percent, UsagePaceStatus Pace)> MenuBarItems(UsageReading? reading, UsageMenuBarMode mode,
+        UsageMenuBarFigure figure, DateTimeOffset now)
+    {
+        if (figure == UsageMenuBarFigure.Auto) return MenuBar(reading, mode, now) is { } shown ? [shown] : [];
+        if (mode == UsageMenuBarMode.Off || reading is null) return [];
+        var current = reading.Current(now);
+        UsageWindowKind[] kinds = figure switch
+        {
+            UsageMenuBarFigure.Session => [UsageWindowKind.Session],
+            UsageMenuBarFigure.Weekly => [UsageWindowKind.Weekly],
+            _ => [UsageWindowKind.Session, UsageWindowKind.Weekly],
+        };
+        var items = new List<(bool Weekly, int Percent, UsagePaceStatus Pace)>();
+        foreach (var kind in kinds)
+        {
+            if (current.Window(kind) is not { } window || UsagePace.Of(window, kind, now) is not { } pace) continue;
+            if (mode != UsageMenuBarMode.Always && pace.Status < UsagePaceStatus.Near) continue;
+            items.Add((kind == UsageWindowKind.Weekly, (int)Math.Floor(window.UsedPercentage), pace.Status));
+        }
+        return items;
+    }
+
     /// <summary>
     /// The session percentage, or the week's ("W 85%") when the week is further along its pace or the session window
     /// is missing, with the pace's color. null when there's nothing to show in this mode.

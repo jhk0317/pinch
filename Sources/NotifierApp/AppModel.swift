@@ -405,7 +405,8 @@ final class AppModel {
         statusItem?.update(working: working, badge: attention.badgeCount,
                            sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
                            warning: preferences.onboardingDone && !health.isHealthy)
-        statusItem?.setUsage(UsageDisplay.menuBar(usageInstalled ? usage : nil, mode: preferences.usageMenuBar, now: Date()))
+        statusItem?.setUsage(UsageDisplay.menuBarItems(usageInstalled ? usage : nil, mode: preferences.usageMenuBar,
+                                                       figure: preferences.usageMenuBarFigure, now: Date()))
         let label = attention.badgeCount > 0
             ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
             : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName)

@@ -54,12 +54,14 @@ import Testing
 @Test func usageSettingsDefaultForPeopleUpdatingFromOlderVersions() throws {
     let p = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"soundID":"pen"}"#.utf8))
     #expect(p.usageMenuBar == .always && p.usageInTerminal && p.usageLimitBack && !p.usageOfferDismissed && !p.usageUnderOwnLine)
+    #expect(p.usageMenuBarFigure == .auto)
     #expect(p.sessionThresholds == [80, 100] && p.weeklyThresholds == [80, 100])
 }
 
 @Test func usageSettingsRoundTrip() throws {
     var p = AppPreferences()
     p.usageMenuBar = .whenWarning
+    p.usageMenuBarFigure = .both
     p.usageInTerminal = false
     p.sessionThresholds = [50, 90]
     p.weeklyThresholds = []

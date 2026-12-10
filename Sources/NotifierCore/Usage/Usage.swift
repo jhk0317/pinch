@@ -183,11 +183,33 @@ public enum UsageMenuBarMode: String, Codable, Sendable, CaseIterable {
     case always, whenWarning, off
 }
 
+/// Which figure shows next to Clawd (Settings › Usage shown; the maintainer's request, 2026-12-10). `auto` is the
+/// rule from before the choice: the session, or the week when it is further along its pace.
+public enum UsageMenuBarFigure: String, Codable, Sendable, CaseIterable {
+    case session, weekly, auto, both
+}
+
+/// One figure next to Clawd: which window, its whole percentage, and its pace's color.
+public typealias UsageMenuBarItem = (weekly: Bool, percent: Int, pace: UsagePaceStatus)
+
 public enum UsageDisplay {
+    /// The figures to show for the user's choice, the session first. With `whenWarning` only yellow or red figures
+    /// show. A window with no reading, or past its reset, doesn't show; only `auto` falls back to the other window.
+    public static func menuBarItems(_ reading: UsageReading?, mode: UsageMenuBarMode, figure: UsageMenuBarFigure, now: Date)
+        -> [UsageMenuBarItem] {
+        if figure == .auto { return menuBar(reading, mode: mode, now: now).map { [$0] } ?? [] }
+        guard mode != .off, let reading = reading?.current(now: now) else { return [] }
+        let kinds: [UsageWindowKind] = figure == .session ? [.session] : figure == .weekly ? [.weekly] : [.session, .weekly]
+        return kinds.compactMap { kind in
+            guard let window = reading.window(kind), let pace = UsagePace.of(window, kind: kind, now: now),
+                  mode == .always || pace.status >= .near else { return nil }
+            return (kind == .weekly, Int(window.usedPercentage.rounded(.down)), pace.status)
+        }
+    }
+
     /// The session percentage, or the week's ("W 85%") when the week is further along its pace or the
     /// session window is missing, with the pace's color. nil when there's nothing to show in this mode.
-    public static func menuBar(_ reading: UsageReading?, mode: UsageMenuBarMode, now: Date)
-        -> (weekly: Bool, percent: Int, pace: UsagePaceStatus)? {
+    public static func menuBar(_ reading: UsageReading?, mode: UsageMenuBarMode, now: Date) -> UsageMenuBarItem? {
         guard mode != .off, let reading = reading?.current(now: now) else { return nil }
         func entry(_ window: UsageWindow?, _ kind: UsageWindowKind) -> (weekly: Bool, pct: Double, pace: UsagePaceStatus)? {
             guard let window, let pace = UsagePace.of(window, kind: kind, now: now) else { return nil }

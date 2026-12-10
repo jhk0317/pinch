@@ -62,6 +62,11 @@ import Testing
             guard let mode = UsageMenuBarMode(rawValue: input["mode"] as? String ?? "") else { throw VectorError.badInput("mode") }
             let shown = UsageDisplay.menuBar(try V.reading(input["reading"]), mode: mode, now: try V.date(input["now"]))
             return shown.map { ["weekly": $0.weekly, "percent": $0.percent, "pace": "\($0.pace)"] }
+        case "menuBarItems":
+            guard let mode = UsageMenuBarMode(rawValue: input["mode"] as? String ?? "") else { throw VectorError.badInput("mode") }
+            guard let figure = UsageMenuBarFigure(rawValue: input["figure"] as? String ?? "") else { throw VectorError.badInput("figure") }
+            return UsageDisplay.menuBarItems(try V.reading(input["reading"]), mode: mode, figure: figure, now: try V.date(input["now"]))
+                .map { ["weekly": $0.weekly, "percent": $0.percent, "pace": "\($0.pace)"] }
         case "pace":
             guard let kind = UsageWindowKind(rawValue: input["kind"] as? String ?? "") else { throw VectorError.badInput("kind") }
             let window = try V.reading(["session": input["window"] ?? NSNull(), "weekly": NSNull(), "observedAt": 0])?.session
@@ -540,5 +545,22 @@ private func installOp(_ input: [String: Any]) throws -> Any? {
         case let op:
             throw VectorError.unknownOp(op ?? "nil")
         }
+    }
+}
+
+/// "Auto" is today's rule: every `menuBar` case gives the same figure through `menuBarItems`.
+@Test func autoIsTheMenuBarRule() throws {
+    let url = Vectors.directory.appendingPathComponent("usage.json")
+    let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    let cases = try #require(root["cases"] as? [[String: Any]]).compactMap { $0["input"] as? [String: Any] }
+        .filter { $0["fn"] as? String == "menuBar" }
+    #expect(cases.count >= 8)
+    for input in cases {
+        let mode = try #require(UsageMenuBarMode(rawValue: input["mode"] as? String ?? ""))
+        let reading = try V.reading(input["reading"]), now = try V.date(input["now"])
+        let old = UsageDisplay.menuBar(reading, mode: mode, now: now)
+        let items = UsageDisplay.menuBarItems(reading, mode: mode, figure: .auto, now: now)
+        #expect(items.count == (old == nil ? 0 : 1))
+        #expect(items.first?.weekly == old?.weekly && items.first?.percent == old?.percent && items.first?.pace == old?.pace)
     }
 }

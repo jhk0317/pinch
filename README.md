@@ -86,6 +86,8 @@ The menu-bar Clawd types while any session is working.
 This part is optional. Pinch shows your Claude session (5-hour) and weekly usage next to Clawd and at
 the top of the menu. The color follows your pace, which is the share of the window that has passed:
 green while usage is under 70% of the pace, yellow from 70%, and red once usage reaches the pace.
+Next to Clawd you see the session figure, or the week's (`W 85%`) when the week is further along its
+pace; Settings › Usage › Usage shown can fix it to the session or the week, or show both.
 Each time usage crosses a threshold you set (80% and 100% by default), Clawd hops a few times and
 goes back on its own. It hops once more when a limit resets.
 

@@ -212,6 +212,11 @@
 "settings.usage.menuBar.always" = "항상";
 "settings.usage.menuBar.whenWarning" = "노랑이나 빨강일 때만";
 "settings.usage.menuBar.off" = "끄기";
+"settings.usage.menuBarFigure" = "표시할 사용량";
+"settings.usage.menuBarFigure.session" = "세션";
+"settings.usage.menuBarFigure.weekly" = "주간";
+"settings.usage.menuBarFigure.auto" = "자동";
+"settings.usage.menuBarFigure.both" = "둘 다";
 "settings.usage.terminal" = "Claude Code status line에 표시";
 "settings.usage.alerts" = "알림";
 "settings.usage.limitBack" = "한도가 풀리면 알리기";

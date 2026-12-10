@@ -53,6 +53,10 @@ public class UsageVectorTests
                 Time(input["now"])) is { } shown
             ? new JsonObject { ["weekly"] = shown.Weekly, ["percent"] = shown.Percent, ["pace"] = Camel(shown.Pace) }
             : null,
+        "menuBarItems" => new JsonArray(UsageDisplay.MenuBarItems(Reading(input["reading"]),
+                Enum.Parse<UsageMenuBarMode>(Str(input["mode"])!, ignoreCase: true),
+                Enum.Parse<UsageMenuBarFigure>(Str(input["figure"])!, ignoreCase: true), Time(input["now"]))
+            .Select(i => (JsonNode)new JsonObject { ["weekly"] = i.Weekly, ["percent"] = i.Percent, ["pace"] = Camel(i.Pace) }).ToArray()),
         // Rounded here, not in Pinch: the two languages print doubles differently.
         "pace" => UsagePace.Of(Reading(new JsonObject { ["session"] = input["window"]!.DeepClone(), ["weekly"] = null, ["observedAt"] = 0.0 })!.Session!,
                 Enum.Parse<UsageWindowKind>(Str(input["kind"])!, ignoreCase: true), Time(input["now"])) is { } pace

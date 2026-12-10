@@ -46,6 +46,12 @@ public struct OverlayGeometry: Equatable, Sendable {
             landing: CGPoint(x: landing.x - panel.minX, y: landing.y - panel.minY))
     }
 
+    /// Where Clawd sits in the status item's button: the start of the image, as wide as the sprite, as tall as the
+    /// button. The jump starts from here; the whole item would put it right of Clawd when usage shows beside it.
+    public static func clawdSlot(inButton bounds: CGRect, imageRect: CGRect, spriteWidth: CGFloat) -> CGRect {
+        CGRect(x: imageRect.minX, y: bounds.minY, width: spriteWidth, height: bounds.height)
+    }
+
     /// The widest bubble that fits beside Clawd inside the panel, on whichever side has more room. The bubble cuts
     /// a name that would make it wider (BubbleText.fitted).
     public var maxBubbleWidth: CGFloat {

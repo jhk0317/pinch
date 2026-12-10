@@ -212,6 +212,11 @@
 "settings.usage.menuBar.always" = "Always";
 "settings.usage.menuBar.whenWarning" = "When yellow or red";
 "settings.usage.menuBar.off" = "Off";
+"settings.usage.menuBarFigure" = "Usage shown";
+"settings.usage.menuBarFigure.session" = "Session";
+"settings.usage.menuBarFigure.weekly" = "Weekly";
+"settings.usage.menuBarFigure.auto" = "Auto";
+"settings.usage.menuBarFigure.both" = "Both";
 "settings.usage.terminal" = "Show in Claude Code's status line";
 "settings.usage.alerts" = "Alerts";
 "settings.usage.limitBack" = "When a limit resets";
