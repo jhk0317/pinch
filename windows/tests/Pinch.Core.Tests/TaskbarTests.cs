@@ -123,7 +123,46 @@ public class TaskbarTests
         Assert.Equal([UsageWindowKind.Session, UsageWindowKind.Weekly], content.Rows.Select(r => r.Kind));
         Assert.Equal([42, 11], content.Rows.Select(r => r.Percent));
         Assert.Equal(Now.AddHours(1), content.Rows[0].ResetsAt);
-        Assert.Equal(UsageDisplay.MenuBar(Reading(42, 11), UsageMenuBarMode.Always, Now), content.Compact);
+        Assert.Equal([UsageDisplay.MenuBar(Reading(42, 11), UsageMenuBarMode.Always, Now)!.Value], content.Compact);
+    }
+
+    /// <summary>Settings › Usage › Usage shown (Mac 1.0.4): the compact figures and the detailed rows follow the choice.</summary>
+    [Fact]
+    public void TheUsageShownPicksTheFiguresAndRows()
+    {
+        var reading = Reading(42, 11);
+        var session = TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Session, Now)!;
+        Assert.Equal([false], session.Compact.Select(c => c.Weekly));
+        Assert.Equal([UsageWindowKind.Session], session.Rows.Select(r => r.Kind));
+        var weekly = TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Weekly, Now)!;
+        Assert.Equal([(true, 11)], weekly.Compact.Select(c => (c.Weekly, c.Percent)));
+        Assert.Equal([UsageWindowKind.Weekly], weekly.Rows.Select(r => r.Kind));
+        var both = TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Both, Now)!;
+        Assert.Equal([(false, 42), (true, 11)], both.Compact.Select(c => (c.Weekly, c.Percent)));
+        Assert.Equal([UsageWindowKind.Session, UsageWindowKind.Weekly], both.Rows.Select(r => r.Kind));
+        // Auto is the rule from before the choice: one figure, both rows.
+        var auto = TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Auto, Now)!;
+        Assert.Single(auto.Compact);
+        Assert.Equal(2, auto.Rows.Count);
+    }
+
+    [Fact]
+    public void AFixedFigureWithoutItsWindowShowsClawdOnly()
+    {
+        // The session reset: "Session" has nothing to show; "Auto" falls back to the week.
+        var reading = Reading(90, 11, sessionReset: Now.AddMinutes(-5));
+        Assert.Null(TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Session, Now));
+        Assert.Equal([true], TaskbarContent.For(reading, UsageMenuBarMode.Always, UsageMenuBarFigure.Auto, Now)!.Compact.Select(c => c.Weekly));
+        Assert.Null(TaskbarContent.For(reading, UsageMenuBarMode.Off, UsageMenuBarFigure.Both, Now));
+    }
+
+    [Fact]
+    public void BothWhenYellowOrRedShowsOnlyTheWindowsThatAre()
+    {
+        // 90% of the session an hour before its reset is red; 11% of the week is comfortable.
+        var content = TaskbarContent.For(Reading(90, 11), UsageMenuBarMode.WhenWarning, UsageMenuBarFigure.Both, Now)!;
+        Assert.Equal([false], content.Compact.Select(c => c.Weekly));
+        Assert.Equal([UsageWindowKind.Session], content.Rows.Select(r => r.Kind));
     }
 
     [Fact]
@@ -191,11 +230,35 @@ public class TaskbarTests
     public void TheWidestBubbleStaysInsideThePanel(double widgetX)
     {
         var g = TaskbarGeometry.Compute(Screen, Work, new RectD(widgetX, 1046, 32, 20));
-        var size = new SizeD(TaskbarGeometry.MaxBubbleWidth, TaskbarGeometry.MaxBubbleHeight);
+        var size = new SizeD(g.MaxBubbleWidth, TaskbarGeometry.MaxBubbleHeight);
         var o = g.BubbleOrigin(size);
         Assert.True(o.X >= 0 && o.X + size.Width <= g.Panel.Width, $"x {o.X}..{o.X + size.Width} in 0..{g.Panel.Width}");
         Assert.True(o.Y >= 0 && o.Y + size.Height <= g.Panel.Height);
-        Assert.Equal(420 + 22, TaskbarGeometry.MaxBubbleWidth);
+        // Beside Clawd, never over it.
+        Assert.True(o.X + size.Width <= g.SpriteRect.Left || o.X >= g.SpriteRect.Right, $"widget {widgetX}");
+    }
+
+    /// <summary>
+    /// Mac 1.0.3: a 45-character Korean name made a bubble wider than the room there was (442 DIPs here); the row lost its
+    /// end. Now there is room for it left of Clawd, where the widget usually sits (near the clock).
+    /// </summary>
+    [Fact]
+    public void ALongNameStaysLeftOfClawd()
+    {
+        var g = TaskbarGeometry.Compute(Screen, Work, new RectD(1500, 1046, 32, 20));
+        var size = new SizeD(700, 60);
+        var o = g.BubbleOrigin(size);
+        Assert.True(o.X >= 0 && o.X + size.Width <= g.SpriteRect.Left);
+        Assert.True(g.MaxBubbleWidth >= 700);
+    }
+
+    [Fact]
+    public void ABubbleTooWideForBothSidesGoesOnTheRoomierOne()
+    {
+        var narrow = new RectD(0, 0, 1024, 768);
+        var g = TaskbarGeometry.Compute(narrow, new RectD(0, 0, 1024, 720), new RectD(300, 734, 32, 20));
+        var o = g.BubbleOrigin(new SizeD(g.MaxBubbleWidth + 100, 60));
+        Assert.Equal(g.SpriteRect.Right + 10, o.X);
     }
 
     [Fact]

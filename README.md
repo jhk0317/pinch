@@ -103,7 +103,7 @@ When a 5-hour session resets, Pinch starts the next one right away, so the reset
 sooner. It runs `claude -p hi --model haiku` once, with no tools, a one-line system prompt, hooks
 turned off and no saved session, and ignores the answer. Unlike `/usage`, this message reaches a
 model and uses a little of your plan. It goes out a minute after a session ends, also while you are away
-or the screen is locked (a Mac that is asleep sends it when it wakes), but not while the week is at
+or the screen is locked (a Mac or PC that is asleep sends it when it wakes), but not while the week is at
 its limit. A minute later Pinch runs `/usage` once, even while you are away, to learn when the new
 session ends. Turn it off in Settings › Usage › Start the next session right away.
 
@@ -142,6 +142,9 @@ WSL.
   key, and installs an update while you are away.
 - The first-run window asks before it changes Claude Code's `settings.json`, in Windows and in each
   WSL distro it finds.
+- Settings › Usage › Usage shown picks the figures in the compact taskbar display, as next to the Mac's
+  Clawd; in the detailed one it picks the rows (Auto keeps both). A session in WSL keeps its folder name:
+  Pinch doesn't read titles from WSL transcripts.
 
 ## Updates
 

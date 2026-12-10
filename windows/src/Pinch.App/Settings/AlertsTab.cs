@@ -4,7 +4,7 @@ namespace Pinch.App.Settings;
 
 /// <summary>
 /// Alerts (inventory §1.2): stay or bounce once, the rebounce interval and its sound (stay mode only), the wait before an
-/// approval alert, and screen-sharing quiet with what it holds back. The one Windows caption says what counts as sharing
+/// approval alert, how much of a session's name the bubble shows (Mac 1.0.2), and screen-sharing quiet with what it holds back. The one Windows caption says what counts as sharing
 /// (Windows spec §5.4).
 /// </summary>
 public sealed class AlertsTab : ISettingsTab
@@ -30,6 +30,9 @@ public sealed class AlertsTab : ISettingsTab
         main.Add(form.Toggle(s.T("settings.rebounce.sound"), () => model.Prefs.SoundOnRebounce, on => prefs.Update(p => p.SoundOnRebounce = on),
             enabled: () => model.Prefs.SoundEnabled), Stay);
         main.Add(form.Picker(s.T("settings.grace"), Seconds(3, 5, 10), () => model.Prefs.WaitingGrace, v => prefs.Update(p => p.WaitingGrace = v)));
+        main.Add(form.Picker(s.T("settings.nameLength"),
+            [.. Enum.GetValues<NameLength>().Select(l => (l, s.T("settings.nameLength." + l.ToString().ToLowerInvariant())))],
+            () => model.Prefs.NameLength, length => prefs.Update(p => p.NameLength = length)));
 
         var sharing = form.AddSection(s.T("settings.sharing"));
         sharing.Add(form.Toggle(s.T("settings.sharing.enabled"), () => model.Prefs.QuietWhileSharing, on => prefs.Update(p => p.QuietWhileSharing = on)));

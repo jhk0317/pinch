@@ -4,7 +4,7 @@ namespace Pinch.App.Settings;
 
 /// <summary>
 /// Usage (inventory §1.3): Pinch's status line on or off (also after "Not Now" on the menu's offer; a failure in red
-/// under it), the claude.ai page, auto-refresh, starting the next session when one resets, where the numbers show (next to Clawd, the Windows taskbar style, the
+/// under it), the claude.ai page, auto-refresh, starting the next session when one resets, where the numbers show (next to Clawd and which ones, Mac 1.0.4; the Windows taskbar style, the
 /// terminal line or a line under the user's own), and the thresholds for Clawd's short jumps.
 /// </summary>
 public sealed class UsageTab : ISettingsTab
@@ -45,6 +45,10 @@ public sealed class UsageTab : ISettingsTab
             [(UsageMenuBarMode.Always, s.T("settings.usage.menuBar.always")), (UsageMenuBarMode.WhenWarning, s.T("settings.usage.menuBar.whenWarning")),
              (UsageMenuBarMode.Off, s.T("settings.usage.menuBar.off"))],
             () => model.Prefs.UsageMenuBar, mode => prefs.Update(p => p.UsageMenuBar = mode)));
+        display.Add(form.Picker(s.T("settings.usage.menuBarFigure"),
+            [.. Enum.GetValues<UsageMenuBarFigure>().Select(f => (f, s.T("settings.usage.menuBarFigure." + f.ToString().ToLowerInvariant())))],
+            () => model.Prefs.UsageMenuBarFigure, figure => prefs.Update(p => p.UsageMenuBarFigure = figure),
+            enabled: () => model.Prefs.UsageMenuBar != UsageMenuBarMode.Off));
         display.Add(form.Picker(s.T("settings.taskbarStyle"),
             [(TaskbarStyle.Detailed, s.T("settings.taskbarStyle.detailed")), (TaskbarStyle.Compact, s.T("settings.taskbarStyle.compact")),
              (TaskbarStyle.TrayOnly, s.T("settings.taskbarStyle.trayOnly"))],
