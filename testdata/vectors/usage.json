@@ -1930,7 +1930,7 @@
         }
       ],
       "input" : {
-        "figure" : "worse",
+        "figure" : "auto",
         "fn" : "menuBarItems",
         "mode" : "always",
         "now" : 100000,
@@ -1946,7 +1946,7 @@
           }
         }
       },
-      "name" : "menuBarItems: worse picks the week past its pace"
+      "name" : "menuBarItems: auto picks the week past its pace"
     },
     {
       "expected" : [
@@ -2039,7 +2039,7 @@
         }
       ],
       "input" : {
-        "figure" : "worse",
+        "figure" : "auto",
         "fn" : "menuBarItems",
         "mode" : "whenWarning",
         "now" : 100000,
@@ -2055,7 +2055,7 @@
           }
         }
       },
-      "name" : "menuBarItems: whenWarning with worse shows the red week"
+      "name" : "menuBarItems: whenWarning with auto shows the red week"
     },
     {
       "expected" : [
@@ -2125,7 +2125,7 @@
         }
       ],
       "input" : {
-        "figure" : "worse",
+        "figure" : "auto",
         "fn" : "menuBarItems",
         "mode" : "whenWarning",
         "now" : 100000,
@@ -2141,7 +2141,7 @@
           }
         }
       },
-      "name" : "menuBarItems: both yellow, worse is the session"
+      "name" : "menuBarItems: both yellow, auto is the session"
     },
     {
       "expected" : [
@@ -2175,7 +2175,7 @@
         }
       ],
       "input" : {
-        "figure" : "worse",
+        "figure" : "auto",
         "fn" : "menuBarItems",
         "mode" : "always",
         "now" : 100000,
@@ -2191,7 +2191,7 @@
           }
         }
       },
-      "name" : "menuBarItems: worse falls back to the week after the session reset"
+      "name" : "menuBarItems: auto falls back to the week after the session reset"
     },
     {
       "expected" : [

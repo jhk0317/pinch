@@ -75,7 +75,7 @@ public class PreferencesTests
     {
         var p = Decode("""{"soundID":"pen"}""");
         Assert.True(p.UsageMenuBar == UsageMenuBarMode.Always && p.UsageInTerminal && p.UsageLimitBack && !p.UsageOfferDismissed && !p.UsageUnderOwnLine);
-        Assert.Equal(UsageMenuBarFigure.Worse, p.UsageMenuBarFigure);
+        Assert.Equal(UsageMenuBarFigure.Auto, p.UsageMenuBarFigure);
         Assert.Equal([80, 100], p.SessionThresholds);
         Assert.Equal([80, 100], p.WeeklyThresholds);
     }

@@ -60,7 +60,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     // Usage (spec §5.11).
     public var usageMenuBar: UsageMenuBarMode = .always
     /// Which figure shows next to Clawd (Settings › Usage shown).
-    public var usageMenuBarFigure: UsageMenuBarFigure = .worse
+    public var usageMenuBarFigure: UsageMenuBarFigure = .auto
     /// Print "Session 42% · Weekly 18%" in Claude Code's status line.
     public var usageInTerminal = true
     /// With the user's own status line chained: also print Pinch's line under it (off by default).

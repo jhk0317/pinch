@@ -208,22 +208,22 @@ public static class UsageLevels
 public enum UsageMenuBarMode { Always, WhenWarning, Off }
 
 /// <summary>
-/// Which figure shows next to Clawd (the Mac's Settings › Usage shown). <c>Worse</c> is the rule from before the choice:
+/// Which figure shows next to Clawd (the Mac's Settings › Usage shown). <c>Auto</c> is the rule from before the choice:
 /// the session, or the week when it is further along its pace.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageMenuBarFigure>))]
-public enum UsageMenuBarFigure { Session, Weekly, Worse, Both }
+public enum UsageMenuBarFigure { Session, Weekly, Auto, Both }
 
 public static class UsageDisplay
 {
     /// <summary>
     /// The figures to show for the user's choice, the session first. With <c>WhenWarning</c> only yellow or red figures
-    /// show. A window with no reading, or past its reset, doesn't show; only <c>Worse</c> falls back to the other window.
+    /// show. A window with no reading, or past its reset, doesn't show; only <c>Auto</c> falls back to the other window.
     /// </summary>
     public static IReadOnlyList<(bool Weekly, int Percent, UsagePaceStatus Pace)> MenuBarItems(UsageReading? reading, UsageMenuBarMode mode,
         UsageMenuBarFigure figure, DateTimeOffset now)
     {
-        if (figure == UsageMenuBarFigure.Worse) return MenuBar(reading, mode, now) is { } shown ? [shown] : [];
+        if (figure == UsageMenuBarFigure.Auto) return MenuBar(reading, mode, now) is { } shown ? [shown] : [];
         if (mode == UsageMenuBarMode.Off || reading is null) return [];
         var current = reading.Current(now);
         UsageWindowKind[] kinds = figure switch

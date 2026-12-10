@@ -548,8 +548,8 @@ private func installOp(_ input: [String: Any]) throws -> Any? {
     }
 }
 
-/// "More urgent" is today's rule: every `menuBar` case gives the same figure through `menuBarItems`.
-@Test func moreUrgentIsTheMenuBarRule() throws {
+/// "Auto" is today's rule: every `menuBar` case gives the same figure through `menuBarItems`.
+@Test func autoIsTheMenuBarRule() throws {
     let url = Vectors.directory.appendingPathComponent("usage.json")
     let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     let cases = try #require(root["cases"] as? [[String: Any]]).compactMap { $0["input"] as? [String: Any] }
@@ -559,7 +559,7 @@ private func installOp(_ input: [String: Any]) throws -> Any? {
         let mode = try #require(UsageMenuBarMode(rawValue: input["mode"] as? String ?? ""))
         let reading = try V.reading(input["reading"]), now = try V.date(input["now"])
         let old = UsageDisplay.menuBar(reading, mode: mode, now: now)
-        let items = UsageDisplay.menuBarItems(reading, mode: mode, figure: .worse, now: now)
+        let items = UsageDisplay.menuBarItems(reading, mode: mode, figure: .auto, now: now)
         #expect(items.count == (old == nil ? 0 : 1))
         #expect(items.first?.weekly == old?.weekly && items.first?.percent == old?.percent && items.first?.pace == old?.pace)
     }
