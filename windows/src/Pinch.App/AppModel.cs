@@ -22,6 +22,10 @@ public sealed class AppModel : IDisposable
     const double InterruptStaleness = 15;
     static readonly TimeSpan HealthCheckInterval = TimeSpan.FromSeconds(60);
     const int TranscriptTailBytes = 16 * 1024;
+    /// <summary>Claude Code writes a session's title again after each turn; a large tool result can push it further back.</summary>
+    const int TitleTailBytes = 64 * 1024;
+    /// <summary>After these a session's title is looked up: it starts, gets a prompt, or may alert (Mac 1.0.2).</summary>
+    static readonly HashSet<string> TitleEvents = ["SessionStart", "UserPromptSubmit", "Stop", "PermissionRequest", "Notification"];
     /// <summary>How often Claude Code's state file is looked at (its write time; read only when it changed).</summary>
     static readonly TimeSpan ClaudeStateCheckInterval = TimeSpan.FromSeconds(2);
     public const string UsagePageUrl = "https://claude.ai/settings/usage";
@@ -105,6 +109,8 @@ public sealed class AppModel : IDisposable
     public event Action<IReadOnlyList<PresentationCommand>>? Present;
     public event Action<RestingMood>? RestingMoodChanged;
     public event Action<bool>? ScreensAsleepChanged;
+    /// <summary>A session's name may read differently now (a new title, or Settings › Session name length): a bubble on screen redraws.</summary>
+    public event Action? NamesChanged;
 
     public AppModel(Dispatcher dispatcher, IReadOnlyDictionary<string, string> environment, string appDirectory)
     {
@@ -125,6 +131,7 @@ public sealed class AppModel : IDisposable
             ApplyHotKey();
             UpdateStatusLineConfig();
             StateChanged?.Invoke();
+            NamesChanged?.Invoke();
         };
         if (Snapshot.Load(Paths.StateFile) is { } snapshot)
         {
@@ -272,6 +279,7 @@ public sealed class AppModel : IDisposable
             var effects = store.Apply(e, Prefs.WaitingGrace);
             commands.AddRange(attention.Handle(effects, Prefs, DateTimeOffset.Now, quiet, Sharing, IsLookingAt));
         }
+        RefreshTitles(events.Where(e => TitleEvents.Contains(e.Event)).Select(e => e.SessionId));
         commands.AddRange(SettleAcknowledged(DateTimeOffset.Now));
         Log.Write($"drained {events.Count} events");
         PresentCommands(commands);
@@ -301,6 +309,7 @@ public sealed class AppModel : IDisposable
                 .Select(s => s.Origin.ClaudePid!.Value).ToHashSet();
             var effects = store.Prune(now, pid => wslPids.Contains(pid) || ProcessLiveness.IsAlive(pid)).Concat(DropContinued()).ToList();
             commands.AddRange(attention.Handle(effects, Prefs, now, false, Sharing, IsLookingAt));
+            RefreshTitles(store.Sessions.Keys);   // a rename between turns
         }
         commands.AddRange(attention.Handle(DetectInterrupts(now, fullPass), Prefs, now, false, Sharing, IsLookingAt));
         commands.AddRange(attention.Tick(Prefs, now, Sharing, IsLookingAt));
@@ -329,6 +338,23 @@ public sealed class AppModel : IDisposable
             if (TranscriptProbe.WasInterrupted(tail)) effects.AddRange(store.MarkInterrupted(session.Id, now));
         }
         return effects;
+    }
+
+    /// <summary>
+    /// A session's title (the Claude desktop app's name for it, or <c>/rename</c>) is in its transcript, not in a hook event
+    /// (Mac 1.0.2). A WSL session's transcript has a Linux path, which isn't read here (nor for Esc).
+    /// </summary>
+    void RefreshTitles(IEnumerable<string> ids)
+    {
+        var renamed = false;
+        foreach (var id in ids.Distinct().ToList())
+        {
+            if (!store.Sessions.TryGetValue(id, out var session) || session.TranscriptPath is not { } path
+                || Tail(path, TitleTailBytes) is not { } tail || TranscriptProbe.CustomTitle(tail) is not { } title) continue;
+            if (store.SetTitle(title, id)) renamed = true;
+        }
+        // The menu and the saved state follow with PresentCommands, which both callers run next.
+        if (renamed) NamesChanged?.Invoke();
     }
 
     /// <summary>Sessions whose conversation Claude Code moved into another session (their transcript ends in <c>continued-in</c>).</summary>
@@ -639,7 +665,7 @@ public sealed class AppModel : IDisposable
         var state = snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
         if (target is NavigationTarget.Console console)
             state = state with { ForegroundConsolePid = ConsoleInFront(snapshot, console.ClaudePid) ? console.ClaudePid : null };
-        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), DisplayName(id));
+        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), FullName(id));
         if (looking ? lookedAt.Add(id) : lookedAt.Remove(id))
             Log.Write(looking
                 ? $"looking at {id} ({SessionNavigator.Describe(target)}; front tab \"{state.ForegroundTabs.FirstOrDefault(t => t.Selected)?.Title}\", idle {state.IdleSeconds:0} s)"
@@ -672,7 +698,7 @@ public sealed class AppModel : IDisposable
     {
         Log.Write("activate " + sessionId);
         if (sessionId != TestSessionId && store.Sessions.TryGetValue(sessionId, out var session))
-            navigator.Reveal(session, DisplayName(sessionId));
+            navigator.Reveal(session, FullName(sessionId));
         Acknowledge(sessionId);
     }
 
@@ -1260,7 +1286,14 @@ public sealed class AppModel : IDisposable
     /// <summary>The warning look (Mac): only once onboarding is done, so a first run isn't greeted by a warning.</summary>
     public bool HooksBroken => Prefs.OnboardingDone && Health != HookHealth.Ok;
     public bool JumpSnoozed => Prefs.StopsJump(DateTimeOffset.Now, Sharing);
-    public string DisplayName(string id) => store.DisplayName(id);
+    /// <summary>The bubble's name, as long as Settings › Session name length allows.</summary>
+    public string DisplayName(string id) => store.DisplayName(id, Prefs.NameLength.Characters());
+    /// <summary>The menu's name, short whatever that setting is (<see cref="SessionStore.MenuNameLength"/>, Mac 1.0.3).</summary>
+    public string MenuName(string id) => store.DisplayName(id);
+    /// <summary>
+    /// The whole name, to find the session's terminal tab by its title: a cut one ("…") would never be a tab's title.
+    /// </summary>
+    string FullName(string id) => store.DisplayName(id, int.MaxValue);
 
     // MARK: state file
 

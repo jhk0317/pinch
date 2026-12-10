@@ -134,6 +134,9 @@ WSL.
   key, and installs an update while you are away.
 - The first-run window asks before it changes Claude Code's `settings.json`, in Windows and in each
   WSL distro it finds.
+- Settings › Usage › Usage shown picks the figures in the compact taskbar display, as next to the Mac's
+  Clawd; in the detailed one it picks the rows (Auto keeps both). A session in WSL keeps its folder name:
+  Pinch doesn't read titles from WSL transcripts.
 
 ## Updates
 

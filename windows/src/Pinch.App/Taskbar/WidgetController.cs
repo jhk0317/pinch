@@ -7,11 +7,12 @@ namespace Pinch.App.Taskbar;
 /// <summary>What the widget shows, taken from the model on the app's thread and handed to the widget's thread.</summary>
 public sealed record WidgetState(
     int Badge, bool Broken, bool JumpSnoozed, bool Working, bool ScreensAsleep,
-    UsageReading? Usage, UsageMenuBarMode UsageMode, TaskbarStyle Style, Strings Strings, System.Globalization.CultureInfo Culture)
+    UsageReading? Usage, UsageMenuBarMode UsageMode, UsageMenuBarFigure UsageFigure, TaskbarStyle Style, Strings Strings,
+    System.Globalization.CultureInfo Culture)
 {
     public static WidgetState From(AppModel model) => new(
         model.Attention.BadgeCount, model.HooksBroken, model.JumpSnoozed, model.IsAnySessionWorking, model.ScreensAsleep,
-        model.Usage, model.Prefs.UsageMenuBar, model.Preferences.Windows.TaskbarStyle, model.Strings, model.Culture);
+        model.Usage, model.Prefs.UsageMenuBar, model.Prefs.UsageMenuBarFigure, model.Preferences.Windows.TaskbarStyle, model.Strings, model.Culture);
 }
 
 /// <summary>
@@ -131,9 +132,9 @@ public sealed class WidgetController : IDisposable
 
     void UpdateUsage(WidgetState s, DateTimeOffset now)
     {
-        var usage = TaskbarContent.For(s.Usage, s.UsageMode, now);
+        var usage = TaskbarContent.For(s.Usage, s.UsageMode, s.UsageFigure, now);
         var text = usage is null ? null : UsageWords(s, usage, now);
-        var key = usage is null ? "none" : string.Join('|', usage.Rows.Select(r => $"{r.Percent},{r.Pace},{text!.Reset(r)}")) + $"|{text!.Compact}|{s.Style}|{host.FreeWidth:0}|{TaskbarTheme.Current().Light}|{s.Badge}|{s.Broken}";
+        var key = usage is null ? "none" : string.Join('|', usage.Rows.Select(r => $"{r.Percent},{r.Pace},{text!.Reset(r)}")) + $"|{string.Join(',', text!.Compact.Select(c => c.Text + c.Pace))}|{s.Style}|{host.FreeWidth:0}|{TaskbarTheme.Current().Light}|{s.Badge}|{s.Broken}";
         if (key == usageKey) return;
         usageKey = key;
         if (usage is null || text is null)
@@ -157,7 +158,8 @@ public sealed class WidgetController : IDisposable
         string Reset(TaskbarRow row) => row.Kind == UsageWindowKind.Session
             ? UsageText.Duration(row.ResetsAt - now, s.Strings)
             : UsageText.Day(row.ResetsAt.ToLocalTime(), s.Culture);
-        var compact = s.Strings.F(usage.Compact.Weekly ? "usage.menuBar.weekly" : "usage.menuBar.session", usage.Compact.Percent);
+        var compact = usage.Compact
+            .Select(c => (s.Strings.F(c.Weekly ? "usage.menuBar.weekly" : "usage.menuBar.session", c.Percent), c.Pace)).ToList();
         return new WidgetUsageText(s.Strings.T("taskbar.session"), s.Strings.T("taskbar.weekly"), Reset, compact);
     }
 
