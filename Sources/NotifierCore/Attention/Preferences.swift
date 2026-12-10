@@ -59,6 +59,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var hotKey: HotKeyChoice = .controlOptionJ
     // Usage (spec §5.11).
     public var usageMenuBar: UsageMenuBarMode = .always
+    /// Which figure shows next to Clawd (Settings › Usage shown).
+    public var usageMenuBarFigure: UsageMenuBarFigure = .worse
     /// Print "Session 42% · Weekly 18%" in Claude Code's status line.
     public var usageInTerminal = true
     /// With the user's own status line chained: also print Pinch's line under it (off by default).
@@ -96,6 +98,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         claudeSettingsPath = try c.decodeIfPresent(String.self, forKey: .claudeSettingsPath)
         hotKey = try c.decodeIfPresent(HotKeyChoice.self, forKey: .hotKey) ?? d.hotKey
         usageMenuBar = try c.decodeIfPresent(UsageMenuBarMode.self, forKey: .usageMenuBar) ?? d.usageMenuBar
+        usageMenuBarFigure = try c.decodeIfPresent(UsageMenuBarFigure.self, forKey: .usageMenuBarFigure) ?? d.usageMenuBarFigure
         usageInTerminal = try c.decodeIfPresent(Bool.self, forKey: .usageInTerminal) ?? d.usageInTerminal
         usageUnderOwnLine = try c.decodeIfPresent(Bool.self, forKey: .usageUnderOwnLine) ?? d.usageUnderOwnLine
         sessionThresholds = try c.decodeIfPresent([Int].self, forKey: .sessionThresholds) ?? d.sessionThresholds

@@ -1866,6 +1866,462 @@
         "startedAt" : 1061
       },
       "name" : "refreshOutcome: numbers saved a minute or more before the run, and not again"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "comfortable",
+          "percent" : 20,
+          "weekly" : false
+        }
+      ],
+      "input" : {
+        "figure" : "session",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: session is the session even when the week is over its pace"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "weekly",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: weekly is the week"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "worse",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: worse picks the week past its pace"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "comfortable",
+          "percent" : 20,
+          "weekly" : false
+        },
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: both shows the session, then the week"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "session",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: whenWarning hides a green session"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "weekly",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: whenWarning shows a red week"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "worse",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: whenWarning with worse shows the red week"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "over",
+          "percent" : 60,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 60
+          }
+        }
+      },
+      "name" : "menuBarItems: whenWarning with both keeps only the red week"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "near",
+          "percent" : 30,
+          "weekly" : false
+        },
+        {
+          "pace" : "near",
+          "percent" : 40,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 30
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 40
+          }
+        }
+      },
+      "name" : "menuBarItems: both yellow, whenWarning with both shows both"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "near",
+          "percent" : 30,
+          "weekly" : false
+        }
+      ],
+      "input" : {
+        "figure" : "worse",
+        "fn" : "menuBarItems",
+        "mode" : "whenWarning",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 30
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 40
+          }
+        }
+      },
+      "name" : "menuBarItems: both yellow, worse is the session"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "session",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 99000,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 30
+          }
+        }
+      },
+      "name" : "menuBarItems: session after its reset shows nothing"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "comfortable",
+          "percent" : 30,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "worse",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 99000,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 30
+          }
+        }
+      },
+      "name" : "menuBarItems: worse falls back to the week after the session reset"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "comfortable",
+          "percent" : 30,
+          "weekly" : true
+        }
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 99000,
+            "usedPercentage" : 99
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 30
+          }
+        }
+      },
+      "name" : "menuBarItems: both after the session reset is the week alone"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "weekly",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : null
+        }
+      },
+      "name" : "menuBarItems: weekly without a week shows nothing"
+    },
+    {
+      "expected" : [
+        {
+          "pace" : "comfortable",
+          "percent" : 20,
+          "weekly" : false
+        }
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 20
+          },
+          "weekly" : null
+        }
+      },
+      "name" : "menuBarItems: both without a week is the session alone"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "off",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 90
+          }
+        }
+      },
+      "name" : "menuBarItems: off shows nothing with both"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "session",
+        "fn" : "menuBarItems",
+        "mode" : "off",
+        "now" : 100000,
+        "reading" : {
+          "observedAt" : 100000,
+          "session" : {
+            "resetsAt" : 110800,
+            "usedPercentage" : 90
+          },
+          "weekly" : {
+            "resetsAt" : 402400,
+            "usedPercentage" : 90
+          }
+        }
+      },
+      "name" : "menuBarItems: off shows nothing with session"
+    },
+    {
+      "expected" : [
+
+      ],
+      "input" : {
+        "figure" : "both",
+        "fn" : "menuBarItems",
+        "mode" : "always",
+        "now" : 100000,
+        "reading" : null
+      },
+      "name" : "menuBarItems: no reading"
     }
   ]
 }
