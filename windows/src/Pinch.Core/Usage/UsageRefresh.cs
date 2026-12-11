@@ -214,14 +214,18 @@ public static class ClaudeLocator
     }
 }
 
-/// <summary>Runs <c>claude -p /usage</c> with a time limit and returns what it printed; a timeout stops everything it started.</summary>
+/// <summary>
+/// Runs <c>claude -p /usage</c> (or other <c>arguments</c>, such as <see cref="SessionKickoffCommand.Arguments"/>) with a time
+/// limit and returns what it printed; a timeout stops everything it started.
+/// </summary>
 public static class UsageCommandRunner
 {
     public sealed record Result(int ExitCode, string Output);
 
+    /// <param name="arguments">What <c>claude</c> gets; <c>/usage</c> with <paramref name="settingsFile"/> when not given.</param>
     /// <param name="extra">Added to Pinch's own environment (<see cref="UsageCommand.EnvironmentFor"/>); defaults to <see cref="UsageCommand.Environment"/>.</param>
     public static async Task<Result> RunAsync(string executable, string directory, double timeoutSeconds, string? settingsFile = null,
-        IReadOnlyDictionary<string, string>? extra = null)
+        IReadOnlyDictionary<string, string>? extra = null, IReadOnlyList<string>? arguments = null)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -234,7 +238,7 @@ public static class UsageCommandRunner
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
-        foreach (var argument in UsageCommand.Arguments(settingsFile ?? UsageCommand.Settings)) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments ?? UsageCommand.Arguments(settingsFile ?? UsageCommand.Settings)) start.ArgumentList.Add(argument);
         start.Environment.Remove("CLAUDE_CONFIG_DIR");
         foreach (var (key, value) in extra ?? UsageCommand.Environment) start.Environment[key] = value;
         Process process;

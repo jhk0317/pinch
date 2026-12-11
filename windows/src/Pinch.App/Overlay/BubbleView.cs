@@ -10,7 +10,8 @@ namespace Pinch.App.Overlay;
 
 /// <summary>
 /// The speech bubble next to the landed Clawd (the Mac's BubbleView, spec §5.3): one clickable row per unchecked
-/// session, a usage notice on top, and "+N more". Each line starts with a drawn dot (<see cref="StatusDot"/>, Mac 0.4.4). Rows longer than <see cref="TaskbarGeometry.BubbleRowMaxWidth"/> end in "…".
+/// session, a usage notice on top, and "+N more". Each line starts with a drawn dot (<see cref="StatusDot"/>, Mac 0.4.4). The bubble is no wider than the room beside
+/// Clawd: a longer name is cut with "…" so the rest of its row still shows (<see cref="BubbleText.Fitted"/>, Mac 1.0.3).
 /// </summary>
 public sealed class BubbleView : Border
 {
@@ -19,6 +20,8 @@ public sealed class BubbleView : Border
     static readonly FontFamily Body = new("Segoe UI Variable Text, Segoe UI");
     static readonly FontFamily Mono = new("Cascadia Mono, Consolas");
     const double RowSpacing = 3;
+    /// <summary>The bubble's side padding (11 + 11).</summary>
+    const double SidePadding = 22;
 
     readonly StackPanel rows = new();
 
@@ -36,13 +39,15 @@ public sealed class BubbleView : Border
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
     }
 
-    /// <summary>Sets the rows; a usage notice goes on top.</summary>
-    public void Show(IReadOnlyList<AttentionLine> lines, int overflow, IReadOnlyList<(string Text, bool Good)> notices, Func<string, string> name, Strings strings)
+    /// <summary>Sets the rows, no wider than <paramref name="maxWidth"/> (the bubble's padding included); a usage notice goes on top.</summary>
+    public void Show(IReadOnlyList<AttentionLine> lines, int overflow, IReadOnlyList<(string Text, bool Good)> notices, double maxWidth,
+        Func<string, string> name, Strings strings)
     {
+        var rowRoom = Math.Max(1, maxWidth - SidePadding);
         rows.Children.Clear();
         foreach (var (text, good) in notices)
         {
-            var row = Row();
+            var row = Row(rowRoom);
             AddDot(row, StatusDots.ForNotice(good));
             row.Inlines.Add(new Run(text) { FontWeight = FontWeights.SemiBold });
             row.MouseLeftButtonUp += (_, e) => { e.Handled = true; NoticeClicked?.Invoke(); };
@@ -52,18 +57,15 @@ public sealed class BubbleView : Border
         {
             var done = line.Kind == AlertKind.Done;
             var (prefix, suffix) = BubbleText.Parts(strings.T(done ? "bubble.done" : "bubble.waiting"));
-            var row = Row();
-            AddDot(row, StatusDots.For(line.Kind));
-            row.Inlines.Add(new Run(prefix));
-            row.Inlines.Add(new Run(name(line.SessionId)) { FontFamily = Mono, FontWeight = FontWeights.Bold });
-            row.Inlines.Add(new Run(suffix));
+            var fitted = BubbleText.Fitted(name(line.SessionId), rowRoom, n => RowWidth(LineRow(line.Kind, prefix, n, suffix, double.PositiveInfinity)));
+            var row = LineRow(line.Kind, prefix, fitted, suffix, rowRoom);
             var id = line.SessionId;
             row.MouseLeftButtonUp += (_, e) => { e.Handled = true; Selected?.Invoke(id); };
             Add(row);
         }
         if (overflow > 0)
         {
-            var more = Row();
+            var more = Row(rowRoom);
             more.Text = strings.F("bubble.more", overflow);
             more.FontSize = 11;
             more.Foreground = More;
@@ -72,6 +74,24 @@ public sealed class BubbleView : Border
         // The dot is a drawing; screen readers get only the words.
         AutomationProperties.SetName(this, string.Join(", ", rows.Children.OfType<TextBlock>()
             .Select(t => new TextRange(t.ContentStart, t.ContentEnd).Text.Replace("￼", "").Trim())));
+    }
+
+    /// <summary>One session's row: the dot, then the words around its name.</summary>
+    static TextBlock LineRow(AlertKind kind, string prefix, string name, string suffix, double maxWidth)
+    {
+        var row = Row(maxWidth);
+        AddDot(row, StatusDots.For(kind));
+        row.Inlines.Add(new Run(prefix));
+        row.Inlines.Add(new Run(name) { FontFamily = Mono, FontWeight = FontWeights.Bold });
+        row.Inlines.Add(new Run(suffix));
+        return row;
+    }
+
+    /// <summary>The row's width on one line, in DIPs, rounded up as the layout will.</summary>
+    static double RowWidth(TextBlock row)
+    {
+        row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(row.DesiredSize.Width);
     }
 
     /// <summary>The Mac's StatusDotImage: a 7 px dot on the middle of the capitals, then a space in the bold font.</summary>
@@ -88,11 +108,18 @@ public sealed class BubbleView : Border
         rows.Children.Add(row);
     }
 
-    static TextBlock Row() => new()
+    /// <summary>A row; one longer than <paramref name="maxWidth"/> still ends in "…" (a long notice; a name is fitted first).</summary>
+    static TextBlock Row(double maxWidth)
     {
-        FontFamily = Body, FontSize = 12, Foreground = Ink, Background = Brushes.Transparent,
-        MaxWidth = TaskbarGeometry.BubbleRowMaxWidth, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = System.Windows.Input.Cursors.Hand,
-    };
+        var row = new TextBlock
+        {
+            FontFamily = Body, FontSize = 12, Foreground = Ink, Background = Brushes.Transparent,
+            MaxWidth = maxWidth, TextTrimming = TextTrimming.CharacterEllipsis, Cursor = System.Windows.Input.Cursors.Hand,
+        };
+        // As in the bubble, so a row measured before it is added has the width it will have there.
+        TextOptions.SetTextFormattingMode(row, TextFormattingMode.Display);
+        return row;
+    }
 
     static SolidColorBrush Frozen(byte r, byte g, byte b)
     {
