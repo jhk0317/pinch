@@ -45,6 +45,19 @@ public class NavigationTests
         Assert.Equal(0, TerminalTabs.Pick([Tab(0, "✳ Claude Code"), Tab(1, "PowerShell")], "app")!.Index);
     }
 
+    /// <summary>A CLI session is named <c>folder · aiTitle</c>; Claude Code's tab shows the ai-title alone (seen 2026-12-11).</summary>
+    [Fact]
+    public void TabIsFoundByTheAiTitleWhenTheNameHasTheFolder()
+    {
+        string[] names = ["pinch · 맥 개선 사항의 Windows 포팅", "맥 개선 사항의 Windows 포팅"];
+        var tabs = new[] { Tab(0, "✳ Claude Code"), Tab(1, "◐ 맥 개선 사항의 Windows 포팅") };
+        Assert.Equal(1, TerminalTabs.Pick(tabs, names)!.Index);
+        Assert.Null(TerminalTabs.Pick(tabs, names[0]));   // the name alone is no tab's title
+        var sel = new[] { Tab(0, "✳ Claude Code"), Tab(1, "◐ 맥 개선 사항의 Windows 포팅", sel: true) };
+        Assert.True(FocusRules.IsLookingAt(Wt, new FocusState(1, "WindowsTerminal.exe", sel, null), 2, names));
+        Assert.False(FocusRules.IsLookingAt(Wt, new FocusState(1, "WindowsTerminal.exe", sel, null), 2, names[0]));
+    }
+
     [Fact]
     public void ClaudeTitlesIncludeTaskNamesAfterClaudeGlyphs()
     {

@@ -345,8 +345,9 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>
-    /// A session's title (the Claude desktop app's name for it, or <c>/rename</c>) is in its transcript, not in a hook event
-    /// (Mac 1.0.2). A WSL session's transcript has a Linux path, which isn't read here (nor for Esc).
+    /// A session's titles (the Claude desktop app's name for it or <c>/rename</c>, and Claude Code's own) are in its
+    /// transcript, not in a hook event (Mac 1.0.2, 2026-12-11). A WSL session's transcript has a Linux path, which isn't
+    /// read here (nor for Esc).
     /// </summary>
     void RefreshTitles(IEnumerable<string> ids)
     {
@@ -354,8 +355,9 @@ public sealed class AppModel : IDisposable
         foreach (var id in ids.Distinct().ToList())
         {
             if (!store.Sessions.TryGetValue(id, out var session) || session.TranscriptPath is not { } path
-                || Tail(path, TitleTailBytes) is not { } tail || TranscriptProbe.CustomTitle(tail) is not { } title) continue;
-            if (store.SetTitle(title, id)) renamed = true;
+                || Tail(path, TitleTailBytes) is not { } tail) continue;
+            if (TranscriptProbe.CustomTitle(tail) is { } title && store.SetTitle(title, id)) renamed = true;
+            if (TranscriptProbe.AiTitle(tail) is { } aiTitle && store.SetAiTitle(aiTitle, id)) renamed = true;
         }
         // The menu and the saved state follow with PresentCommands, which both callers run next.
         if (renamed) NamesChanged?.Invoke();
@@ -743,7 +745,7 @@ public sealed class AppModel : IDisposable
         var state = snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
         if (target is NavigationTarget.Console console)
             state = state with { ForegroundConsolePid = ConsoleInFront(snapshot, console.ClaudePid) ? console.ClaudePid : null };
-        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), FullName(id));
+        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), store.TabNames(id));
         if (looking ? lookedAt.Add(id) : lookedAt.Remove(id))
             Log.Write(looking
                 ? $"looking at {id} ({SessionNavigator.Describe(target)}; front tab \"{state.ForegroundTabs.FirstOrDefault(t => t.Selected)?.Title}\", idle {state.IdleSeconds:0} s)"
@@ -776,7 +778,7 @@ public sealed class AppModel : IDisposable
     {
         Log.Write("activate " + sessionId);
         if (sessionId != TestSessionId && store.Sessions.TryGetValue(sessionId, out var session))
-            navigator.Reveal(session, FullName(sessionId));
+            navigator.Reveal(session, store.TabNames(sessionId));
         Acknowledge(sessionId);
     }
 
@@ -1368,10 +1370,6 @@ public sealed class AppModel : IDisposable
     public string DisplayName(string id) => store.DisplayName(id, Prefs.NameLength.Characters());
     /// <summary>The menu's name, short whatever that setting is (<see cref="SessionStore.MenuNameLength"/>, Mac 1.0.3).</summary>
     public string MenuName(string id) => store.DisplayName(id);
-    /// <summary>
-    /// The whole name, to find the session's terminal tab by its title: a cut one ("…") would never be a tab's title.
-    /// </summary>
-    string FullName(string id) => store.DisplayName(id, int.MaxValue);
 
     // MARK: state file
 

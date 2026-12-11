@@ -28,3 +28,20 @@ The Swift code is the reference (`testdata/vectors/README.md`).
   (a real send answered in one word, exit 0), and a development copy whose saved session had ended sent once on
   its first tick, then refreshed `/usage`.
 - Not checked yet: a send while the screen is locked, and after the PC wakes from sleep.
+
+## A session without a title is named after Claude Code's own title (Mac: branch `session-ai-title`)
+
+- Seen: a CLI session shows `folder · aiTitle` (e.g. `jinho · openscience 프롬프트 및 하네스 설계 분석`) instead of
+  the folder alone; a `custom-title` still wins. Spec: `docs/superpowers/specs/2026-12-11-ai-title-names-design.md`.
+- Core: `Session.AiTitle`, `SessionStore.SetAiTitle`, the `DisplayName` order, `TranscriptProbe.AiTitle`, and
+  `MenuRowText.FittedName` (with the Windows menu's geometry). The `aiTitle` and `names` vectors in `attention.json` pass.
+- App: `AppModel.RefreshTitles` reads the `ai-title` with the `custom-title`, every prune pass. The menu window cuts a
+  session's name with "…" to end 16 px before its state (`MenuWindow.SessionRowName`, measured in the menu's font), so
+  a long name no longer widens the menu toward its 640 px cap; the old 48-character cut is gone.
+- Tab matching: Claude Code titles its Windows Terminal tab with the `ai-title` after a spinner (seen 2026-12-11:
+  `◑ 맥 개선 사항의 Windows 포팅`), never with `folder · aiTitle`. A session's tab is now found by its whole name or its
+  `ai-title` (`SessionStore.TabNames`, used by `FocusRules.IsLookingAt` and `SessionNavigator`). Before, with several
+  Claude Code tabs, a CLI session's tab was never told apart by its folder name.
+- Checked on Windows: this session's transcript and live tab gave `pinch · 맥 개선 사항의 Windows 포팅` and picked its
+  tab (none by the whole name alone); a development copy seeded with four sessions read their titles from the
+  transcripts and drew the menu 400 px wide with the long names cut before the state.

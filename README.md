@@ -59,9 +59,11 @@ Click Clawd in the menu bar to list your sessions. Sessions waiting for you come
 with an orange dot; working sessions have three gray dots that hop while the menu is open. Each row
 shows the session's name, the state, how long ago it changed and the app the session runs in. The
 name is the session's title when it has one (the name the Claude desktop app shows, or one you set
-with `/rename`), and the folder name otherwise. When two sessions without a title run in the same
-folder, the start of each one's last prompt tells them apart. Settings › Alerts › Session name length
-sets how much of a name the bubble shows; the menu keeps names short. Click a row to go to that session.
+with `/rename`). Otherwise it is the folder name followed by the title Claude Code gives the session
+after its first prompt, like `api · Fix the login redirect`. Before that title exists, the folder
+name alone, and when two such sessions run in the same folder, the start of each one's last prompt
+tells them apart. Settings › Alerts › Session name length sets how much of a name the bubble shows;
+the menu keeps names short and cuts them to fit beside the state. Click a row to go to that session.
 
 The menu-bar Clawd types while any session is working.
 
@@ -145,6 +147,8 @@ WSL.
 - Settings › Usage › Usage shown picks the figures in the compact taskbar display, as next to the Mac's
   Clawd; in the detailed one it picks the rows (Auto keeps both). A session in WSL keeps its folder name:
   Pinch doesn't read titles from WSL transcripts.
+- A session named `folder · title` is found in Windows Terminal by its title alone too, which is what
+  Claude Code shows in its tab.
 
 ## Updates
 
@@ -162,7 +166,7 @@ new version, the download. The usage refresh and the message that starts the nex
 own Claude Code, which talks to Anthropic as it always does.
 
 The app reads the hook events, plus the end of a session's transcript to notice when you press Esc or
-deny a permission and to find the session's title. It keeps each session's title and the first 200
+deny a permission and to find the session's titles. It keeps each session's titles and the first 200
 characters of its last prompt in `~/Library/Application Support/Pinch/state.json`, so the menu can
 tell sessions in the same folder apart.
 

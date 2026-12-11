@@ -197,16 +197,27 @@ public struct SessionStore: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Keeps Claude Code's own title for the session (a transcript's `ai-title`). A blank one changes
+    /// nothing. Returns whether it changed.
+    @discardableResult
+    public mutating func setAITitle(_ aiTitle: String, for id: String) -> Bool {
+        let aiTitle = PromptText.flat(aiTitle)
+        guard !aiTitle.isEmpty, let session = sessions[id], session.aiTitle != aiTitle else { return false }
+        sessions[id]?.aiTitle = aiTitle
+        return true
+    }
+
     /// The menu's names stay this short whatever the bubble's length: a long name made 1.0.2's menu over 600 pt wide.
     public static let menuNameLength = NameLength.short.characters
 
-    /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt
-    /// when another session shares the folder name. The title or the prompt's start is cut at `maxLength`
-    /// (the menu's length unless given).
+    /// The session's title when it has one. Otherwise the folder name, then Claude Code's own title for the
+    /// session, or without one the start of the last prompt when another session shares the folder name.
+    /// The title, or what follows the folder, is cut at `maxLength` (the menu's length unless given).
     public func displayName(for id: String, maxLength: Int = menuNameLength) -> String {
         guard let session = sessions[id] else { return id }
         if let title = session.title { return PromptText.cut(title, to: maxLength) }
         let name = session.folderName
+        if let aiTitle = session.aiTitle { return "\(name) · \(PromptText.cut(aiTitle, to: maxLength))" }
         let shared = sessions.values.contains { $0.id != id && $0.hasActivity && $0.folderName == name }
         guard shared, let prompt = session.lastPrompt.map(PromptText.forName), !prompt.isEmpty else { return name }
         return "\(name) · \(PromptText.cut(prompt, to: maxLength))"
@@ -241,9 +252,19 @@ public enum TranscriptProbe {
     /// The session's title: the last `{"type":"custom-title","customTitle":…}` record that names one.
     /// Claude Code writes it again after each turn, so the tail of a long transcript still has it.
     public static func customTitle(tail: String) -> String? {
-        for line in tail.split(whereSeparator: \.isNewline).reversed() where line.contains("\"custom-title\"") {
+        lastTitle(type: "custom-title", field: "customTitle", tail: tail)
+    }
+
+    /// Claude Code's own title for the session: the last `{"type":"ai-title","aiTitle":…}` record that names
+    /// one. It appears after the first prompt and, like `custom-title`, is written again after each turn.
+    public static func aiTitle(tail: String) -> String? {
+        lastTitle(type: "ai-title", field: "aiTitle", tail: tail)
+    }
+
+    private static func lastTitle(type: String, field: String, tail: String) -> String? {
+        for line in tail.split(whereSeparator: \.isNewline).reversed() where line.contains("\"\(type)\"") {
             guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
-                  object["type"] as? String == "custom-title", let title = object["customTitle"] as? String
+                  object["type"] as? String == type, let title = object[field] as? String
             else { continue }
             let flat = PromptText.flat(title)
             if !flat.isEmpty { return flat }

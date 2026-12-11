@@ -67,14 +67,16 @@ public static class MenuBuilder
 
     // MARK: rows
 
-    /// <summary>The drawn marker and the name on the left; "Done · 1m · Windows Terminal" on the right.</summary>
+    /// <summary>
+    /// The drawn marker and the name on the left; "Done · 1m · Windows Terminal" on the right. The window cuts the name
+    /// to end before the state (<see cref="MenuRowText"/>).
+    /// </summary>
     public static MenuEntry SessionRow(Session session, string name, Strings s, DateTimeOffset now)
     {
         var meta = new List<string> { s.T("state." + Camel(session.State)) };
         if (session.State != SessionState.Idle) meta.Add(Elapsed(session.StateSince, now, s));
         meta.Add(AppLabel.For(session.Origin));
-        var shown = name.Length > 48 ? name[..47] + "…" : name;
-        return new(shown, Shortcut: string.Join(" · ", meta), Marker: SessionMarkers.For(session.State));
+        return new(name, Shortcut: string.Join(" · ", meta), Marker: SessionMarkers.For(session.State));
     }
 
     public static string Elapsed(DateTimeOffset since, DateTimeOffset now, Strings s)

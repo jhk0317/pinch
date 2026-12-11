@@ -53,7 +53,7 @@ Reported by a user of the Desktop app (Code tab): sessions there often share a f
 
 Seen in a local Desktop transcript (`entrypoint` `claude-desktop`):
 - The title is a `{"type":"custom-title","customTitle":"…","sessionId":"…"}` line. Claude Code writes it again after each turn, next to `last-prompt` and `agent-name` lines, so it stays near the end of the file. `/rename` in the CLI writes the same record.
-- Almost every session also has `{"type":"ai-title","aiTitle":"…"}` lines (Claude Code's own summary). Pinch does not use them: they would rename every CLI session.
+- Almost every session also has `{"type":"ai-title","aiTitle":"…"}` lines, Claude Code's own summary. 1.0.2 left them out ("they would rename every CLI session"); since 2026-12-11 a session without a `custom-title` is named `folder · aiTitle` (spec `docs/superpowers/specs/2026-12-11-ai-title-names-design.md`).
 - The CLI wraps pasted text in `<pasted_content id="…">…</pasted_content>` inside the prompt.
 
 Applied in code:
@@ -61,6 +61,8 @@ Applied in code:
 - The helper drops leading `<system-reminder>` blocks before it cuts the prompt to 200 characters. A prompt that starts with `<task-notification>` or `<cross-session-message` does not replace the last prompt.
 - The name drops paste tags and joins lines. The title or the prompt's start is cut at 20, 30 (default) or 45 characters, set in Settings.
 - A bubble on screen is redrawn when the name length changes or a session gets a new title; a rebounce alone does not redraw it (found in QA).
+- `TranscriptProbe.aiTitle` reads the last non-blank `ai-title` from the same tail at the same times (2026-12-11). Seen in 40 CLI transcripts: it appears right after the first prompt, has one value per session, and its last copy was at most 31 KB from the end.
+- With `folder · aiTitle` the usual name, a long folder plus the 20 characters after it ran past the menu's state column (380 pt right tab): `claude-notification · ` and 20 Korean characters made a 542 pt row (measured in review, 2026-12-11), as 1.0.3's wide menu. The menu now cuts a name with "…" to end 12 pt before the state (`MenuRowText.fittedName`, measured in the menu font).
 
 Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prompts at Long):
 - The bubble lives in the overlay panel, which had 520 pt left of Clawd and 80 pt right of it. A bubble over 474 pt moved right of Clawd and only 78 pt of it showed. Measured with the bubble's fonts: `71-ml-ads · ` and a Korean prompt made 381 pt at Short, 476 pt at Medium and 620 pt at Long; an English prompt made 519 pt at Long. Korean characters are almost twice as wide as Latin ones, so Medium overflowed too. QA had used English names with a short folder (`Repo`), which stayed under 474 pt.

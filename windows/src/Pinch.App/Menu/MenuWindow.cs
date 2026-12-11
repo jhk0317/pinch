@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -267,15 +268,34 @@ public sealed class MenuWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChevronWidth) });
         if (entry.Checked) grid.Children.Add(Cell(new TextBlock { Text = "✓", Foreground = foreground, HorizontalAlignment = HorizontalAlignment.Center }, 0));
         if (Mark(entry) is { } mark) grid.Children.Add(Cell(mark, 1));
-        var text = new TextBlock { Text = entry.Text, Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis };
+        var text = new TextBlock { Text = SessionRowName(entry), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis };
         grid.Children.Add(Cell(text, 2));
         if (entry.Shortcut is { Length: > 0 } right)
-            grid.Children.Add(Cell(new TextBlock { Text = right, Foreground = entry.Enabled ? theme.Secondary : theme.Disabled, Margin = new Thickness(16, 0, 0, 0) }, 3));
+            grid.Children.Add(Cell(new TextBlock { Text = right, Foreground = entry.Enabled ? theme.Secondary : theme.Disabled, Margin = new Thickness(MenuRowText.Gap, 0, 0, 0) }, 3));
         if (entry.Children is not null)
             grid.Children.Add(Cell(new TextBlock { Text = "›", FontSize = 15, Foreground = foreground, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) }, 4));
         var view = new Border { Height = RowHeight, CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Child = grid, ToolTip = entry.ToolTip };
         AutomationProperties.SetName(view, entry.Shortcut is { Length: > 0 } s ? entry.Text + ", " + s : entry.Text);
         return view;
+    }
+
+    /// <summary>The mark's width with the room after it (<see cref="Mark"/>).</summary>
+    const double MarkWidth = 18 + 4;
+    /// <summary>Where a row's grey text ends, from the row's start, in a menu as wide as <see cref="MenuWidth"/>.</summary>
+    const double StateRight = MenuWidth - 2 * 1 - 2 * (Inset - 1) - ChevronWidth;
+
+    /// <summary>
+    /// A session row's name, cut with "…" to end before its state (<see cref="MenuRowText.FittedName"/>): a long
+    /// <c>folder · aiTitle</c> name would otherwise widen the menu up to <see cref="MaxMenuWidth"/>. Other rows as given.
+    /// </summary>
+    string SessionRowName(MenuEntry entry)
+    {
+        if (entry.Marker is null || entry.Shortcut is not { Length: > 0 } state) return entry.Text;
+        var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double Width(string text) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 12, Brushes.Black,
+            null, TextFormattingMode.Display, pixelsPerDip).WidthIncludingTrailingWhitespace;
+        return MenuRowText.FittedName(entry.Text, StateRight, Gutter + MarkWidth, Width(state), Width);
     }
 
     static UIElement Cell(FrameworkElement element, int column)
