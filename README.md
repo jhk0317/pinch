@@ -147,6 +147,8 @@ WSL.
 - Settings › Usage › Usage shown picks the figures in the compact taskbar display, as next to the Mac's
   Clawd; in the detailed one it picks the rows (Auto keeps both). A session in WSL keeps its folder name:
   Pinch doesn't read titles from WSL transcripts.
+- A session named `folder · title` is found in Windows Terminal by its title alone too, which is what
+  Claude Code shows in its tab.
 
 ## Updates
 

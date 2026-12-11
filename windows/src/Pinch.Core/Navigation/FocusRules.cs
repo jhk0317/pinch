@@ -8,7 +8,11 @@ public static class FocusRules
 {
     public const double IdleLimitSeconds = 60;
 
-    public static bool IsLookingAt(NavigationTarget target, FocusState focus, int claudeSessionsInWindowsTerminal, string sessionName = "")
+    public static bool IsLookingAt(NavigationTarget target, FocusState focus, int claudeSessionsInWindowsTerminal, string sessionName = "") =>
+        IsLookingAt(target, focus, claudeSessionsInWindowsTerminal, [sessionName]);
+
+    /// <param name="sessionNames">The titles the session's tab may have (<see cref="SessionStore.TabNames"/>).</param>
+    public static bool IsLookingAt(NavigationTarget target, FocusState focus, int claudeSessionsInWindowsTerminal, IReadOnlyList<string> sessionNames)
     {
         if (focus.IdleSeconds >= IdleLimitSeconds) return false;
         switch (target)
@@ -16,7 +20,7 @@ public static class FocusRules
             case NavigationTarget.WindowsTerminal:
                 if (!IsWindowsTerminal(focus.ForegroundProcess)) return false;
                 // Only an exact title counts here (a task summary that merely mentions the name is another session's).
-                var named = focus.ForegroundTabs.Where(t => TerminalTabs.IsExactly(t.Title, sessionName)).ToList();
+                var named = focus.ForegroundTabs.Where(t => TerminalTabs.IsAny(t.Title, sessionNames)).ToList();
                 if (named is [{ Selected: true }]) return true;
                 return claudeSessionsInWindowsTerminal == 1
                     && focus.ForegroundTabs.Any(t => t.Selected && TerminalTabs.IsClaudeTitle(t.Title));

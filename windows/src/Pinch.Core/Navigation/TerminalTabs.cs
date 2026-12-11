@@ -14,20 +14,31 @@ public static class TerminalTabs
     /// only contains the name is never taken: Claude Code's titles are task summaries, so a short folder name ("app")
     /// is often part of another session's title ("◐ Update mapping tests").
     /// </summary>
-    public static TabInfo? PickByName(IReadOnlyList<TabInfo> tabs, string sessionName)
+    public static TabInfo? PickByName(IReadOnlyList<TabInfo> tabs, string sessionName) => PickByName(tabs, [sessionName]);
+
+    /// <summary>
+    /// The one tab whose title is any of the session's names (its whole name, and Claude Code's own title for it, which
+    /// Claude Code puts in the tab: <see cref="SessionStore.TabNames"/>); null when none or several.
+    /// </summary>
+    public static TabInfo? PickByName(IReadOnlyList<TabInfo> tabs, IReadOnlyList<string> sessionNames)
     {
-        var named = tabs.Where(t => IsExactly(t.Title, sessionName)).ToList();
+        var named = tabs.Where(t => IsAny(t.Title, sessionNames)).ToList();
         return named.Count == 1 ? named[0] : null;
     }
 
-    /// <summary>The tab titled with the session's name, else the only Claude Code tab; null when that isn't certain.</summary>
-    public static TabInfo? Pick(IReadOnlyList<TabInfo> tabs, string sessionName)
+    public static TabInfo? Pick(IReadOnlyList<TabInfo> tabs, string sessionName) => Pick(tabs, [sessionName]);
+
+    /// <summary>The tab titled with one of the session's names, else the only Claude Code tab; null when that isn't certain.</summary>
+    public static TabInfo? Pick(IReadOnlyList<TabInfo> tabs, IReadOnlyList<string> sessionNames)
     {
-        if (tabs.Count(t => IsExactly(t.Title, sessionName)) > 1) return null;
-        if (PickByName(tabs, sessionName) is { } byName) return byName;
+        if (tabs.Count(t => IsAny(t.Title, sessionNames)) > 1) return null;
+        if (PickByName(tabs, sessionNames) is { } byName) return byName;
         var claude = tabs.Where(t => IsClaudeTitle(t.Title)).ToList();
         return claude.Count == 1 ? claude[0] : null;
     }
+
+    /// <summary>The title is exactly one of the names (<see cref="IsExactly"/>).</summary>
+    public static bool IsAny(string title, IReadOnlyList<string> sessionNames) => sessionNames.Any(n => IsExactly(title, n));
 
     /// <summary>The title is the name itself, alone or after one spinner glyph and a space ("✳ alpha"); never a title that only contains it.</summary>
     public static bool IsExactly(string title, string sessionName)
