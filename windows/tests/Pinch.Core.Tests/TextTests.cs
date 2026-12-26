@@ -120,4 +120,14 @@ public class TextTests
         Assert.Equal("VS Code", AppLabel.For(new Origin { TermProgram = "vscode" }));
         Assert.Equal("Claude Code", AppLabel.For(new Origin()));
     }
+
+    /// <summary>Like the Mac's KnownApp.label: the VS Code extension and the Claude desktop app are known by their entrypoint.</summary>
+    [Fact]
+    public void AppLabelKnowsAppsByEntrypoint()
+    {
+        Assert.Equal("VS Code", AppLabel.For(new Origin { Entrypoint = "claude-vscode" }));
+        Assert.Equal("VS Code", AppLabel.For(new Origin { TermProgram = "vscode", WtSession = "x" }));
+        Assert.Equal("Desktop", AppLabel.For(new Origin { Entrypoint = "claude-desktop" }));
+        Assert.Equal("Desktop", AppLabel.For(new Origin { Entrypoint = "claude-desktop-3p", WtSession = "x" }));
+    }
 }

@@ -69,6 +69,26 @@ Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prom
 - Now the panel has 800 pt on each side of Clawd (within the screen). The bubble is no wider than the room on the roomier side (`OverlayGeometry.maxBubbleWidth`); a longer name is cut with "…" so the row's words still show (`BubbleText.fitted`).
 - The menu's rows put the state at a right tab stop at 380 pt; a 45-character Korean name is about 510 pt, so the menu grew past 600 pt. The menu's names stay at 20 characters whatever the setting (`SessionStore.menuNameLength`).
 
+## Windows: VS Code and the Claude desktop app (2026-12-27)
+
+Reported on Windows: VS Code alerts go only on a click, and the desktop app's alerts don't come. Windows 11 (26300),
+VS Code 1.151.1, desktop app 1.11847.5.0 (MSIX), with the app's own CLI (2.1.170) and the CLI installed on the PC.
+
+The desktop app itself was not run. Its Code tab was imitated: its CLI with `CLAUDE_CODE_ENTRYPOINT=claude-desktop`,
+stream-json in and out, `--setting-sources=user,project,local`, the user's Pinch hooks and a mock API.
+- `SessionStart`, `UserPromptSubmit` and `Stop` arrive, and the turn alerts. The same inside the app's MSIX container:
+  the helper's file lands in the real `%LOCALAPPDATA%` when the events folder already exists.
+- A permission request and `AskUserQuestion` each send `PreToolUse` and `PermissionRequest`, and no `Notification` was seen.
+- Closing the CLI's input after a turn sent no `SessionEnd`.
+- **A turn that leaves a background shell running sends `Stop` with one task, and Pinch never alerted**, even for one
+  200 s old. The only case here without an alert. After the fix the 200 s old one alerts.
+
+VS Code, a window open on `courseworks` with a terminal running in `courseworks/course36`:
+- The terminal had `TERM_PROGRAM=vscode` and, as VS Code was started from Windows Terminal, that tab's `WT_SESSION`.
+- A click on the `course36` session raised that window.
+- Two alerts in one window, one clicked: the other stayed with no input, and went after a mouse move in the window. An
+  alert for another folder stayed.
+
 ## Codex (2026-12-27)
 
 Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.

@@ -31,6 +31,22 @@ public static class FocusRules
         }
     }
 
+    /// <summary>Input this soon after an alert appeared was meant for what the person was already doing.</summary>
+    public const double NoticeSeconds = 3;
+
+    /// <summary>
+    /// The keyboard or mouse was used after the alert was shown and while the window in front now was in front (since
+    /// <paramref name="frontSince"/>), so the click or Alt+Tab that brought it forward doesn't count. For a session in
+    /// VS Code or the Claude desktop app, whose window doesn't tell which terminal panel or chat is on screen: its alert
+    /// always shows, and goes once this is true while that window is in front.
+    /// </summary>
+    public static bool HasUsedSince(DateTimeOffset shownAt, DateTimeOffset frontSince, double idleSeconds, DateTimeOffset now)
+    {
+        var sinceShown = (now - shownAt).TotalSeconds;
+        var sinceFront = (now - frontSince).TotalSeconds;
+        return sinceShown - idleSeconds >= NoticeSeconds && idleSeconds < sinceFront;
+    }
+
     /// <summary>
     /// The console window that hosts claude: the window of the nearest process in <paramref name="chain"/> (claude,
     /// then its ancestors, nearest first) that owns one. A console further up the chain is another window (e.g. the

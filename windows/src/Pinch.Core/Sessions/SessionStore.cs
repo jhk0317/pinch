@@ -14,7 +14,6 @@ public sealed class SessionStore
         "PermissionRequest", "Notification", "Stop", "SessionEnd",
     ];
     static readonly HashSet<string> InputNotifications = ["elicitation_dialog", "elicitation_url_dialog"];
-    static readonly HashSet<string> GraceEntrypoints = ["claude-vscode", "claude-desktop"];
 
     /// <summary>Claude resumes by itself after a background task with a synthetic prompt that starts like this.</summary>
     const string SelfResumePrefix = "<task-notification>";
@@ -89,7 +88,7 @@ public sealed class SessionStore
                 session.WaitingDetail = e.ToolName;
                 // CLI sessions send Notification(permission_prompt) only while the prompt is still open after
                 // ~6 s; other clients fall back to the grace period.
-                if (e.Origin.Entrypoint is { } ep && GraceEntrypoints.Contains(ep))
+                if (e.Origin.IsClaudeDesktop || e.Origin.Entrypoint == "claude-vscode")
                     effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at.AddSeconds(waitingGrace)));
                 break;
             case "Notification":

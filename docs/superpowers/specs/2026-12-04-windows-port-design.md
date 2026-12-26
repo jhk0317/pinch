@@ -107,9 +107,10 @@ Mac용 Pinch가 해결하는 문제(어느 Claude Code 세션이 끝났는지 �
 |---|---|---|---|
 | Windows Terminal | 프로세스 조상에 `WindowsTerminal.exe`, `WT_SESSION` | 그 세션이 있는 창을 앞으로. 정확한 탭은 UI Automation으로 확인될 때만 선택 | 그 탭이 선택돼 있음을 확인할 수 있을 때만. 아니면 알린다 |
 | 기본 콘솔 창 (conhost) | 프로세스의 콘솔 창 | 그 창을 앞으로 | 그 창이 맨 앞일 때 |
-| VS Code | `TERM_PROGRAM=vscode`, `cwd` | 그 폴더 창을 앞으로 | 조용히 하지 않는다 |
+| VS Code | `TERM_PROGRAM=vscode`, `cwd` | 그 폴더(없으면 가장 가까운 상위 폴더)를 연 창을 앞으로 | 알림은 항상 띄우고, 뜬 뒤 그 창에서 입력이 있으면 거둔다(2026-12-27) |
 | WSL 세션 | hook이 WSL에서 옴(§6.3) | 그 WSL 세션을 띄운 터미널 창을 앞으로 | 조용히 하지 않는다 |
-| 기타 (JetBrains, Claude 데스크톱 앱 등) | 프로세스 조상 | 그 앱을 앞으로 | 조용히 하지 않는다 |
+| Claude 데스크톱 앱 | `CLAUDE_CODE_ENTRYPOINT=claude-desktop`(또는 `claude-desktop-3p`) | 앱 창을 앞으로. 창이 없으면 앱을 다시 실행 | VS Code와 같다(2026-12-27) |
+| 기타 (JetBrains 등) | 프로세스 조상 | 그 앱을 앞으로 | 조용히 하지 않는다 |
 
 ### 5.4 화면 공유 중에는 조용히
 
@@ -276,6 +277,7 @@ Mac용 Pinch가 해결하는 문제(어느 Claude Code 세션이 끝났는지 �
    - 셸 형식 hook과 status line은 `claude.exe → Git\bin\bash.exe → Git\usr\bin\bash.exe → 명령` 순서로 돈다. 그래서 claude.exe는 바로 위가 아니라 두 단계 위에 있다.
    - Windows Terminal 창이 여러 개여도 `WindowsTerminal.exe`는 프로세스 하나다(창 셋이 같은 PID). **조상 PID만으로는 창을 고를 수 없다.**
    - **정한 것:** 세션 PID는 `CLAUDE_PID`를 먼저 쓰고, 없으면 조상에서 `claude.exe`를 찾는다. 실행 위치는 `WT_SESSION` → Windows Terminal, `TERM_PROGRAM=vscode` → VS Code, 그 밖에는 조상 프로세스 이름으로 가린다.
+   - **바뀜(2026-12-27):** Windows Terminal에서 `code .`로 연 VS Code는 그 탭의 `WT_SESSION`을 자기 터미널에 물려준다. 그래서 `TERM_PROGRAM=vscode`를 `WT_SESSION`보다 먼저 본다.
 2. **exec 형식과 공백·한글 경로:** 된다. `C:/.../pinch probe 홍 길동/probe-exec.exe`(슬래시 경로, `args: []`)를 Pinch와 똑같이 걸었더니, 모든 이벤트에서 stdin을 다 받고 돌았다. `async: true`도 정상이다.
    - **정한 것:** §6.3대로 exec 형식으로 건다.
 3. **status line 명령 모양:** 이 PC에서는 Claude Code가 status line을 Git Bash(`bash -c`)로 돌렸다. `~`는 bash가 `C:/Users/<user>`로 풀었다. PowerShell도 `~/...`로 시작하는 실행 파일 경로를 풀어서 실행한다(따로 확인).

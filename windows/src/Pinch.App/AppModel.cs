@@ -199,6 +199,10 @@ public sealed class AppModel : IDisposable
         var afterUpdate = Updates.Updater.TakeRelaunchMark(Preferences, DateTimeOffset.Now);
         if (afterUpdate) Log.Write("relaunched after an update: unchecked alerts come back");
         Drain(quiet: !afterUpdate);
+        // Background waits that went quiet while the app was off become done like the drained events: with the badge
+        // only, unless this is the relaunch after an update.
+        PresentCommands(attention.Handle(store.SettleBackgroundWaits(DateTimeOffset.Now, IsClaudeAlive()), Prefs, DateTimeOffset.Now,
+            !afterUpdate, Sharing, IsLookingAt));
         if (afterUpdate) PresentCommands(attention.Resume(Prefs, DateTimeOffset.Now, Sharing));
         watcher = new SpoolWatcher(Paths.Events, dispatcher, () => Drain(quiet: false));
         tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
@@ -308,15 +312,14 @@ public sealed class AppModel : IDisposable
         if (fullPass)
         {
             lastPrune = now;
-            // WSL sessions carry a Linux PID: they count as alive here and end with SessionEnd or the idle timeout.
-            var wslPids = store.Sessions.Values.Where(s => s.Origin.WslDistro is not null && s.Origin.ClaudePid is not null)
-                .Select(s => s.Origin.ClaudePid!.Value).ToHashSet();
-            var effects = store.Prune(now, pid => wslPids.Contains(pid) || ProcessLiveness.IsAlive(pid)).Concat(DropContinued()).ToList();
+            var effects = store.Prune(now, IsClaudeAlive()).Concat(DropContinued()).ToList();
             commands.AddRange(attention.Handle(effects, Prefs, now, false, Sharing, IsLookingAt));
             RefreshTitles(store.Sessions.Keys);   // a rename between turns
         }
         commands.AddRange(attention.Handle(DetectInterrupts(now, fullPass), Prefs, now, false, Sharing, IsLookingAt));
-        commands.AddRange(attention.Tick(Prefs, now, Sharing, IsLookingAt));
+        // A background wait quiet for 2 minutes is a finished turn (a dev server never wakes Claude up).
+        commands.AddRange(attention.Handle(store.SettleBackgroundWaits(now, IsClaudeAlive()), Prefs, now, false, Sharing, IsLookingAt));
+        commands.AddRange(attention.Tick(Prefs, now, Sharing, IsLookingAt, HasUsedSince));
         commands.AddRange(SettleAcknowledged(now));
         commands.AddRange(PollUsage(now));
         if (Prefs.SnoozeUntil is { } until && now >= until)
@@ -327,6 +330,17 @@ public sealed class AppModel : IDisposable
             updater.Tick(now);
             updater.InstallIfQuiet(UserActivity.IdleSeconds(), attention.HasPendingWork, blocked: uninstalling, now);
         }
+    }
+
+    /// <summary>
+    /// Whether a session's claude process still runs. WSL sessions carry a Linux PID: they count as alive here and end
+    /// with SessionEnd or the idle timeout.
+    /// </summary>
+    Func<int, bool> IsClaudeAlive()
+    {
+        var wslPids = store.Sessions.Values.Where(s => s.Origin.WslDistro is not null && s.Origin.ClaudePid is not null)
+            .Select(s => s.Origin.ClaudePid!.Value).ToHashSet();
+        return pid => wslPids.Contains(pid) || ProcessLiveness.IsAlive(pid);
     }
 
     /// <summary>Esc and permission denials send no hook event; the transcript shows them.</summary>
@@ -753,8 +767,30 @@ public sealed class AppModel : IDisposable
         return looking;
     }
 
+    /// <summary>
+    /// The person used the session's VS Code or Claude desktop window after its alert showed (FocusRules.HasUsedSince).
+    /// The windows are looked up only once there was such input and a window of that kind is in front.
+    /// </summary>
+    bool HasUsedSince(string id, DateTimeOffset shownAt)
+    {
+        var snapshot = focus.Latest;
+        if (!FocusRules.HasUsedSince(shownAt, snapshot.ForegroundSince, snapshot.State.IdleSeconds, snapshot.At)) return false;
+        if (snapshot.ForegroundWindow == IntPtr.Zero || ProcessWindows.ClassName(snapshot.ForegroundWindow) != ProcessWindows.ElectronClass) return false;
+        if (!store.Sessions.TryGetValue(id, out var session)) return false;
+        var target = NavigationTarget.Resolve(session.Origin, session.Cwd);
+        var used = target switch
+        {
+            NavigationTarget.VsCode code => ProcessWindows.VsCodeWindowFor(code.Folder, session.Origin.ClaudePid)?.Handle == snapshot.ForegroundWindow,
+            NavigationTarget.Desktop => ProcessWindows.ClaudeDesktopWindows().Any(w => w.Handle == snapshot.ForegroundWindow),
+            _ => false,
+        };
+        if (used) Log.Write($"used the window of {id} ({SessionNavigator.Describe(target)}) after its alert");
+        return used;
+    }
+
     /// <summary>Sessions whose tab is in Windows Terminal (WSL ones there too): with more than one, a Claude Code tab alone doesn't say which.</summary>
-    int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s => !string.IsNullOrEmpty(s.Origin.WtSession));
+    int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s =>
+        NavigationTarget.Resolve(s.Origin, s.Cwd) is NavigationTarget.WindowsTerminal or NavigationTarget.Wsl { WtSession: not null });
 
     /// <summary>
     /// The front window is the console window that hosts claude (the nearest console in its ancestry,

@@ -6,8 +6,9 @@ public static class AppLabel
     public static string For(Origin origin)
     {
         if (!string.IsNullOrEmpty(origin.WslDistro)) return "WSL · " + origin.WslDistro;
+        if (origin.IsClaudeDesktop) return "Desktop";
+        if (origin.IsVsCode) return "VS Code";
         if (!string.IsNullOrEmpty(origin.WtSession)) return "Windows Terminal";
-        if (origin.TermProgram == "vscode") return "VS Code";
         return "Claude Code";
     }
 }

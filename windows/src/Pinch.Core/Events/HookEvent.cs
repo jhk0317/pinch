@@ -24,6 +24,11 @@ public sealed record Origin
     [JsonPropertyName("wsl_distro")] public string? WslDistro { get; init; }
     [JsonPropertyName("wsl_pid")] public int? WslPid { get; init; }
 
+    /// <summary>The Claude desktop app's Code tab: <c>claude-desktop</c>, or <c>claude-desktop-3p</c> when the app uses another provider.</summary>
+    [JsonIgnore] public bool IsClaudeDesktop => Entrypoint is "claude-desktop" or "claude-desktop-3p";
+    /// <summary>The VS Code extension, or claude in a VS Code terminal.</summary>
+    [JsonIgnore] public bool IsVsCode => TermProgram == "vscode" || Entrypoint == "claude-vscode";
+
     public static Origin FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, PinchJsonContext.Default.Origin) ?? new Origin();
 }
