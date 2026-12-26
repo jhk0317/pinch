@@ -35,7 +35,17 @@ public enum CodexTerminal {
             return kept
         }
         let folder = canonical(cwd)
-        let matches = terminals.filter { canonical($0.cwd) == folder && !claimed.contains($0.pid) }
+        let here = terminals.filter { canonical($0.cwd) == folder }
+        let free = here.filter { !claimed.contains($0.pid) }
+        // Its terminal was closed; the server still reports the end of the turn. Keep the process that is gone, so
+        // the session goes too: the server's own lives on.
+        if let known, known.tty != nil, free.count != 1 {
+            var gone = known
+            gone.entrypoint = origin.entrypoint
+            return gone
+        }
+        // All taken: one of them moved on to this session (`/new`, `/resume`).
+        let matches = free.isEmpty ? here : free
         if matches.count == 1, let match = matches.first {
             result.termProgram = match.environment["TERM_PROGRAM"]
             result.itermSessionID = match.environment["ITERM_SESSION_ID"]

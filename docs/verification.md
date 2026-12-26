@@ -80,4 +80,7 @@ Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
 - `account/rateLimits/read` gives the 5-hour and weekly windows in about a second. Signed out it answers an error.
 - `SessionEnd` was not seen when a terminal quit while the shared server ran the session; the session goes once its `codex` process is gone.
 
-Not checked live: approval requests, Esc (`Interrupt`), the VS Code extension and the ChatGPT app.
+- Live through the shared server (QA): an approval request alerts after the 5 s grace, and approving, refusing with Esc, Esc during a turn, and a turn after `/new` (same terminal) all end in the right state.
+- When the terminal is killed in the middle of a turn, the server sends `Interrupt` afterwards. The session keeps the process that is gone, so the next prune pass drops it.
+
+Not checked live: the VS Code extension and the ChatGPT app.

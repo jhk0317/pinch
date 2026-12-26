@@ -239,10 +239,7 @@ final class AppModel {
         guard var events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
         for agent in Agent.allCases { health(for: agent).record(events.filter { ($0.agent ?? .claude) == agent }, now: Date()) }
         events.removeAll { $0.agent == .codex && $0.sessionID == HealthMonitor.selfTestSessionID }
-        if events.contains(where: { $0.agent == .codex }) {
-            codex.heard()
-            checkHealth()
-        }
+        if events.contains(where: { $0.agent == .codex }), codex.heard() { checkHealth() }
         let alerting: Set<String> = ["Stop", "PermissionRequest", "Notification"]
         focus = focusReader.read(needTerminalState: !quiet && (hasPendingWork || events.contains { alerting.contains($0.event) }))
         var commands: Commands = [:]
@@ -576,6 +573,7 @@ final class AppModel {
     func toolChanged(_ agent: Agent, installed: Bool) {
         preferencesStore.update { $0.setAgent(agent, used: installed) }
         if agent == .codex { if installed { codex.connected(now: Date()) } else { codex.forget() } }
+        if !uses(agent) { dismiss(attention[agent]?.lines ?? []) }   // its character has no place to stay out from
         checkHealth()
     }
 
@@ -583,6 +581,13 @@ final class AppModel {
 
     /// The menu's "Connect Codex…": asks first, since it changes Codex's hooks.json.
     func offerCodex() {
+        Task {
+            await settingsModel.detectCodexHome()   // the file the question names must be the one Codex reads
+            askToConnectCodex()
+        }
+    }
+
+    private func askToConnectCodex() {
         let alert = NSAlert()
         alert.messageText = L10n.t("codex.offer.title")
         alert.informativeText = L10n.f("codex.offer.body", Self.tilde(hooks(for: .codex).settingsURL))
@@ -845,8 +850,12 @@ final class AppModel {
 
     /// "Dismiss all": acknowledge every waiting line at once.
     func acknowledgeAll() {
+        dismiss(attention.values.flatMap(\.lines))
+    }
+
+    private func dismiss(_ lines: [AttentionLine]) {
         var commands: Commands = [:]
-        for line in attention.values.flatMap(\.lines) { commands.merge(acknowledge(line.sessionID), uniquingKeysWith: +) }
+        for line in lines { commands.merge(acknowledge(line.sessionID), uniquingKeysWith: +) }
         commands.merge(settleAcknowledged(now: Date()), uniquingKeysWith: +)
         present(commands)
     }

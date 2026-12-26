@@ -15,7 +15,7 @@ APP="$SCRATCH/$(basename "$1")"
 EXE="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
 echo '{}' > "$SCRATCH/settings.json"
 
-NOTIFIER_ROOT="$SCRATCH/root" NOTIFIER_CLAUDE_SETTINGS="$SCRATCH/settings.json" \
+NOTIFIER_ROOT="$SCRATCH/root" NOTIFIER_CLAUDE_SETTINGS="$SCRATCH/settings.json" NOTIFIER_CODEX_HOME="$SCRATCH/codex" \
   "$EXE" -SUEnableAutomaticChecks NO -SUAutomaticallyUpdate NO -SUHasLaunchedBefore YES > "$SCRATCH/log" 2>&1 &
 PID=$!
 disown "$PID"

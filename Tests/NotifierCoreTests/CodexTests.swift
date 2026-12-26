@@ -158,6 +158,22 @@ private let served = Origin(itermSessionID: "w9t9p9:STALE", termSessionID: "STAL
     #expect(later.claudePID == 2 && later.itermSessionID == "w0t0p0:TAB2")
 }
 
+@Test func aNewSessionInTheSameTerminalFindsIt() {
+    // `/new`: the session before it still holds the terminal.
+    let found = CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(1), terminal(2, "/w/web")], claimed: [1, 2], known: nil)
+    #expect(found.claudePID == 1)
+    let two = CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(1), terminal(2)], claimed: [1, 2], known: nil)
+    #expect(two.tty == nil && two.bundleID == KnownApp.iterm)
+}
+
+@Test func aClosedTerminalIsntSwappedForTheServer() {
+    let known = CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(1)], claimed: [], known: nil)
+    #expect(CodexTerminal.resolve(served, cwd: "/w/api", terminals: [], claimed: [], known: known).claudePID == 1)
+    #expect(CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(2)], claimed: [2], known: known).claudePID == 1)
+    // Resumed in another terminal.
+    #expect(CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(3)], claimed: [], known: known).claudePID == 3)
+}
+
 @Test func aDirectHookIsTakenAtItsWordAndAnEditorsServerOpensTheEditor() {
     var direct = served
     direct.viaServer = nil

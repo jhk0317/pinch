@@ -51,9 +51,11 @@ final class CodexLink {
         asked = false
     }
 
-    /// Codex ran one of the hooks.
-    func heard() {
-        if trust != .trusted { trust = .trusted }
+    /// Codex ran one of the hooks. True when that is news.
+    func heard() -> Bool {
+        guard trust != .trusted else { return false }
+        trust = .trusted
+        return true
     }
 
     func forget() {

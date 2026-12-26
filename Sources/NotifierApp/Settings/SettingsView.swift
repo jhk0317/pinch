@@ -372,7 +372,12 @@ struct ToolSection: View {
                 }
             } else {
                 LabeledContent(L10n.t("settings.hooks.missing")) {
-                    Button(L10n.t("codex.offer.connect")) { model.installHooks(for: agent) }
+                    Button(L10n.t("codex.offer.connect")) {
+                        Task {
+                            if agent == .codex { await model.detectCodexHome() } else { await model.detectClaudeConfig() }
+                            model.installHooks(for: agent)
+                        }
+                    }
                 }
             }
             if let message = model.messages[agent] {
