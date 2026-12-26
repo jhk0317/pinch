@@ -1,7 +1,8 @@
 # Windows catch-up
 
 What the Mac app gained since 1.0.1, and where it is in the Windows app. `Config/app.env` keeps
-`WINDOWS_RELEASE=true` only while the Windows app has everything the release ships, checked on Windows.
+`WINDOWS_RELEASE=true` only while the Windows app has everything the release ships, checked on Windows. One exception:
+1.1.0 ships for both, with Codex support on the Mac alone (its release notes say so).
 
 The Swift code is the reference (`testdata/vectors/README.md`).
 
