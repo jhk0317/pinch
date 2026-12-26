@@ -17,12 +17,15 @@ public struct Origin: Codable, Equatable, Sendable {
     /// Windows: the WSL distro and the Linux PID of `claude` when the session runs inside WSL.
     public var wslDistro: String?
     public var wslPID: Int32?
+    /// Codex: the hook ran in a Codex app server, not in the terminal the session shows in (`CodexTerminal`).
+    public var viaServer: Bool?
 
     public init(
         termProgram: String? = nil, itermSessionID: String? = nil, termSessionID: String? = nil,
         bundleID: String? = nil, entrypoint: String? = nil, attended: Bool? = nil,
         claudePID: Int32? = nil, tty: String? = nil,
-        wtSession: String? = nil, wslDistro: String? = nil, wslPID: Int32? = nil
+        wtSession: String? = nil, wslDistro: String? = nil, wslPID: Int32? = nil,
+        viaServer: Bool? = nil
     ) {
         self.termProgram = termProgram
         self.itermSessionID = itermSessionID
@@ -35,6 +38,7 @@ public struct Origin: Codable, Equatable, Sendable {
         self.wtSession = wtSession
         self.wslDistro = wslDistro
         self.wslPID = wslPID
+        self.viaServer = viaServer
     }
 
     enum CodingKeys: String, CodingKey {
@@ -49,6 +53,7 @@ public struct Origin: Codable, Equatable, Sendable {
         case wtSession = "wt_session"
         case wslDistro = "wsl_distro"
         case wslPID = "wsl_pid"
+        case viaServer = "via_server"
     }
 }
 
@@ -80,6 +85,10 @@ public struct HookEvent: Codable, Equatable, Sendable {
     public var sessionCronCount: Int?
     /// `Stop.stop_hook_active`: this Stop comes from Claude continuing because a Stop hook blocked.
     public var stopHookActive: Bool?
+    /// The tool whose hook this is; none from a helper older than Codex support, or for Claude Code.
+    public var agent: Agent?
+    /// Codex: the turn this belongs to.
+    public var turnID: String?
     public var origin: Origin
 
     public init(
@@ -87,7 +96,8 @@ public struct HookEvent: Codable, Equatable, Sendable {
         cwd: String? = nil, projectDir: String? = nil, transcriptPath: String? = nil, prompt: String? = nil,
         notificationType: String? = nil, message: String? = nil, toolName: String? = nil,
         source: String? = nil, reason: String? = nil, backgroundTaskCount: Int? = nil,
-        backgroundTaskIDs: [String]? = nil, sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, origin: Origin = Origin()
+        backgroundTaskIDs: [String]? = nil, sessionCronCount: Int? = nil, stopHookActive: Bool? = nil, agent: Agent? = nil, turnID: String? = nil,
+        origin: Origin = Origin()
     ) {
         self.v = v
         self.ts = ts
@@ -106,6 +116,8 @@ public struct HookEvent: Codable, Equatable, Sendable {
         self.backgroundTaskIDs = backgroundTaskIDs
         self.sessionCronCount = sessionCronCount
         self.stopHookActive = stopHookActive
+        self.agent = agent
+        self.turnID = turnID
         self.origin = origin
     }
 
@@ -124,6 +136,7 @@ public struct HookEvent: Codable, Equatable, Sendable {
         case backgroundTaskIDs = "background_task_ids"
         case sessionCronCount = "session_cron_count"
         case stopHookActive = "stop_hook_active"
-        case origin
+        case agent, origin
+        case turnID = "turn_id"
     }
 }

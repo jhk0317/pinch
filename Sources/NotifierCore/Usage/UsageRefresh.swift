@@ -136,8 +136,10 @@ public enum ClaudeLocator {
 
     /// Prints `<marker><claude>` then `<marker><PATH>`, after anything the rc files print. The file,
     /// not an alias: zsh `whence -p`, bash `type -P`, else `command -v`.
-    public static let probeScript = "printf '\\n\(marker)%s\\n\(marker)%s\\n' "
-        + "\"$(whence -p claude 2>/dev/null || type -P claude 2>/dev/null || command -v claude)\" \"$PATH\""
+    public static let probeScript = probeScript(for: "claude")
+
+    public static func probeScript(for command: String) -> String { "printf '\\n\(marker)%s\\n\(marker)%s\\n' "
+        + "\"$(whence -p \(command) 2>/dev/null || type -P \(command) 2>/dev/null || command -v \(command))\" \"$PATH\"" }
 
     public static func parseProbe(_ output: String) -> Found? {
         let values = output.components(separatedBy: "\n").filter { $0.hasPrefix(marker) }.map { String($0.dropFirst(marker.count)) }

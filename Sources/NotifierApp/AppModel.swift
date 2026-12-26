@@ -36,21 +36,29 @@ final class AppModel {
     let resources: URL
     let preferencesStore = PreferencesStore()
     private(set) var store = SessionStore()
-    private(set) var attention = AttentionCenter()
-    var presenter: Presenter = LoggingPresenter()
+    /// Each tool's alerts: its own badge, bounces and return.
+    private(set) var attention: [Agent: AttentionCenter] = [.claude: AttentionCenter(), .codex: AttentionCenter()]
+    /// Commands for each tool's character.
+    typealias Commands = [Agent: [PresentationCommand]]
     /// What the user is looking at, refreshed at most once per drain or tick.
     private var focus = FocusSnapshot(frontmostBundleID: nil, itermCurrentSessionUUID: nil, terminalSelectedTTY: nil, userIdleSeconds: 0)
     private let focusReader = FocusReader()
     /// The screen is shared, recorded or mirrored (checked every tick).
     private(set) var sharing = false
 
-    private var statusItem: StatusItemController?
-    private(set) var overlay: OverlayController?
+    private var menuBar: MenuBarController?
+    private var overlays: [Agent: OverlayController] = [:]
+    private let desk = BubbleDesk()
+    private(set) var soundPlayer: SoundPlayer?
+    /// The characters' art, small, for the menu's rows.
+    private(set) var faces: [Agent: NSImage] = [:]
     /// Created in `start()`, so a second copy that quits right away never checks for updates.
     private(set) var updater: Updater?
     private let windows = WindowPresenter()
     private lazy var settingsModel = SettingsViewModel(preferences: preferencesStore, health: health, app: self)
     let health = HealthMonitor()
+    let codexHealth = HealthMonitor()
+    let codex = CodexLink()
     private let hotKey = GlobalHotKey()
     private var registeredHotKey: HotKeyChoice?
     /// False when macOS refused the chosen shortcut (shown in Settings).
@@ -100,32 +108,51 @@ final class AppModel {
         try? FileManager.default.createDirectory(at: paths.events, withIntermediateDirectories: true)
         if let snapshot = Snapshot.load(from: paths.stateFile) {
             store = snapshot.store
-            attention = snapshot.attention
+            attention = [.claude: snapshot.attention, .codex: snapshot.codexAttention]
+            codexHealth.lastEventAt = snapshot.codexLastEventAt
+            codex.monitor = snapshot.codexUsage
             health.lastEventAt = snapshot.lastEventAt
             usageMonitor = snapshot.usage
         }
     }
 
     func start() {
-        let skinURL = resources.appendingPathComponent("Skins/clawd/skin.json")
-        if let skin = try? Skin.load(from: skinURL) {
-            let statusItem = StatusItemController(skin: skin)
-            statusItem.populateMenu = { [weak self] in self?.menu.populate($0) }
-            statusItem.menuClosed = { [weak self] in self?.menu.stopAnimating() }
-            self.statusItem = statusItem
-            let overlay = OverlayController(model: self, skin: skin, soundsDirectory: resources.appendingPathComponent("Sounds"))
-            overlay.onSelect = { [weak self] id in self?.activate(sessionID: id) }
-            self.overlay = overlay
-            presenter = overlay
-        } else {
-            debugLog.error("could not load skin at \(skinURL.path, privacy: .public)")
+        if !preferences.onboardingDone {   // the first character is of a tool the person has
+            let found = Agent.allCases.filter { hooks(for: $0).toolFound }
+            if !found.isEmpty { preferencesStore.update { $0.agents = found } }
         }
+        var skins: [Agent: Skin] = [:]
+        for agent in Agent.allCases {
+            let look = CharacterLook(agent), url = resources.appendingPathComponent("Skins/\(look.skinFolder)/skin.json")
+            guard let skin = try? Skin.load(from: url) else {
+                debugLog.error("could not load skin at \(url.path, privacy: .public)")
+                continue
+            }
+            skins[agent] = skin
+            faces[agent] = SpriteRenderer.image(skin: skin, frame: "idle", size: NSSize(width: look.menuSize.width * 12 / look.menuSize.height, height: 12))
+        }
+        let sounds = SoundPlayer(soundsDirectory: resources.appendingPathComponent("Sounds"))
+        soundPlayer = sounds
+        if !skins.isEmpty {
+            let menuBar = MenuBarController(skins: skins)
+            menuBar.populateMenu = { [weak self] in self?.menu.populate($0) }
+            menuBar.menuClosed = { [weak self] in self?.menu.stopAnimating() }
+            self.menuBar = menuBar
+            menuBar.show(menuBarPlan)
+        }
+        for (agent, skin) in skins {
+            let overlay = OverlayController(model: self, agent: agent, skin: skin, sounds: sounds, desk: desk)
+            overlay.onSelect = { [weak self] id in self?.activate(sessionID: id) }
+            overlays[agent] = overlay
+            desk.add(overlay)
+        }
+        codex.onChange = { [weak self] in self?.checkHealth() }
         menu.model = self
         preferencesStore.onChange = { [weak self] in
             self?.applyHotKey()
             self?.updateStatusLineConfig()
             self?.refreshUI()
-            self?.overlay?.refreshBubble()
+            self?.refreshBubble()
         }
         hotKey.onPress = { [weak self] in self?.jumpToNewest() }
         applyHotKey()
@@ -155,9 +182,10 @@ final class AppModel {
         drain(quiet: !afterUpdate)
         // Background waits that went quiet while the app was off become done like the drained events:
         // with the badge only, unless this is the relaunch after an update.
-        present(attention.handle(store.settleBackgroundWaits(now: Date(), isAlive: Self.isAlive), prefs: preferences, now: Date(),
-                                 quiet: !afterUpdate, sharing: sharing, isLookingAt: lookingAt))
-        if afterUpdate { present(attention.resume(prefs: preferences, now: Date(), sharing: sharing)) }
+        present(handle(store.settleBackgroundWaits(now: Date(), isAlive: Self.isAlive), now: Date(), quiet: !afterUpdate))
+        if afterUpdate {
+            present(eachAttention { $0.resume(prefs: preferences, now: Date(), sharing: sharing) })
+        }
         watcher = SpoolWatcher(directory: paths.events) { [weak self] in self?.drain(quiet: false) }
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -177,54 +205,107 @@ final class AppModel {
 
     // MARK: event flow
 
+    /// Runs one step on every tool's alerts and collects what each character should do.
+    private func eachAttention(_ step: (inout AttentionCenter) -> [PresentationCommand]) -> Commands {
+        var commands: Commands = [:]
+        for agent in Agent.allCases {
+            var center = attention[agent] ?? AttentionCenter()
+            commands[agent] = step(&center)
+            attention[agent] = center
+        }
+        return commands
+    }
+
+    /// Sends each effect to its session's tool. A retract goes to both: the session may be gone already, and
+    /// dropping an alert that isn't there does nothing.
+    private func handle(_ effects: [StoreEffect], now: Date, quiet: Bool = false, isLookingAt: ((String) -> Bool)? = nil) -> Commands {
+        var commands: Commands = [:]
+        for agent in Agent.allCases {
+            let own = effects.filter { effect in
+                guard case let .raise(id, _, _) = effect else { return true }
+                return (store.sessions[id]?.agent ?? .claude) == agent
+            }
+            commands[agent] = attention[agent]?.handle(own, prefs: preferences, now: now, quiet: quiet, sharing: sharing, isLookingAt: isLookingAt ?? lookingAt)
+        }
+        return commands
+    }
+
+    private var hasPendingWork: Bool { attention.values.contains(where: \.hasPendingWork) }
+    /// Sessions waiting for the user, over both tools.
+    var badgeCount: Int { attention.values.map(\.badgeCount).reduce(0, +) }
+    var newestLine: AttentionLine? { attention.values.compactMap(\.newestLine).max { $0.raisedAt < $1.raisedAt } }
+
     func drain(quiet: Bool) {
-        guard let events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
-        health.record(events, now: Date())
+        guard var events = try? EventSpool(directory: paths.events).drain(), !events.isEmpty else { return }
+        for agent in Agent.allCases { health(for: agent).record(events.filter { ($0.agent ?? .claude) == agent }, now: Date()) }
+        events.removeAll { $0.agent == .codex && $0.sessionID == HealthMonitor.selfTestSessionID }
+        if events.contains(where: { $0.agent == .codex }), codex.heard() { checkHealth() }
         let alerting: Set<String> = ["Stop", "PermissionRequest", "Notification"]
-        focus = focusReader.read(needTerminalState: !quiet && (attention.hasPendingWork || events.contains { alerting.contains($0.event) }))
-        var commands: [PresentationCommand] = []
-        for event in events {
+        focus = focusReader.read(needTerminalState: !quiet && (hasPendingWork || events.contains { alerting.contains($0.event) }))
+        var commands: Commands = [:]
+        var terminals: [TerminalProcess]?
+        for var event in events {
+            if event.agent == .codex, event.origin.viaServer == true {
+                let running = terminals ?? ProcessInspector.codexTerminals()
+                terminals = running
+                event.origin = findTerminal(event, among: running)
+            }
             let effects = store.apply(event, waitingGrace: preferences.waitingGrace)
-            commands += attention.handle(effects, prefs: preferences, now: Date(), quiet: quiet, sharing: sharing, isLookingAt: lookingAt)
+            commands.merge(handle(effects, now: Date(), quiet: quiet), uniquingKeysWith: +)
         }
         refreshTitles(events.filter { Self.titleEvents.contains($0.event) }.map(\.sessionID))
-        commands += settleAcknowledged(now: Date())
+        commands.merge(settleAcknowledged(now: Date()), uniquingKeysWith: +)
         let rows = store.orderedForMenu.map { "\($0.state.rawValue) \(menuName(for: $0.id))" }
         debugLog.debug("drained \(events.count) events; menu: \(rows, privacy: .public)")
         present(commands)
     }
 
+    /// Codex's shared server ran this hook: the session's own terminal, not the server's (`CodexTerminal`).
+    private func findTerminal(_ event: HookEvent, among terminals: [TerminalProcess]) -> Origin {
+        let claimed = store.sessions.values.filter { $0.agent == .codex && $0.id != event.sessionID && $0.origin.tty != nil }
+            .compactMap(\.origin.claudePID)
+        return CodexTerminal.resolve(event.origin, cwd: event.cwd ?? "", terminals: terminals, claimed: Set(claimed),
+                                     known: store.sessions[event.sessionID]?.origin)
+    }
+
     private func tick() {
         let now = Date()
-        var commands: [PresentationCommand] = []
+        var commands: Commands = [:]
         sharing = ScreenShareDetector.isActive
-        focus = focusReader.read(needTerminalState: attention.hasPendingWork)
+        focus = focusReader.read(needTerminalState: hasPendingWork)
         if now.timeIntervalSince(lastHealthCheck) >= Self.healthCheckInterval { checkHealth() }
         let fullPass = now.timeIntervalSince(lastPrune) >= Self.pruneInterval
         if fullPass {
             lastPrune = now
-            commands += attention.handle(store.prune(now: now, isAlive: Self.isAlive) + dropContinued(), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+            commands.merge(handle(store.prune(now: now, isAlive: Self.isAlive) + dropContinued(), now: now), uniquingKeysWith: +)
             refreshTitles(store.sessions.keys)   // a rename between turns
         }
-        commands += attention.handle(detectInterrupts(now: now, fullPass: fullPass), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+        commands.merge(handle(detectInterrupts(now: now, fullPass: fullPass), now: now), uniquingKeysWith: +)
         // A background wait quiet for 2 minutes is a finished turn (a dev server never wakes Claude up).
-        commands += attention.handle(store.settleBackgroundWaits(now: now, isAlive: Self.isAlive), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
-        commands += attention.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
-        commands += settleAcknowledged(now: now)
-        commands += pollUsage(now: now)
+        commands.merge(handle(store.settleBackgroundWaits(now: now, isAlive: Self.isAlive), now: now), uniquingKeysWith: +)
+        commands.merge(eachAttention { $0.tick(prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt) }, uniquingKeysWith: +)
+        commands.merge(settleAcknowledged(now: now), uniquingKeysWith: +)
+        commands.merge([.claude: pollUsage(now: now), .codex: pollCodex(now: now)], uniquingKeysWith: +)
         if let until = preferences.snoozeUntil, now >= until {
             preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
         }
         present(commands)
-        updater?.installIfQuiet(userIdleSeconds: focus.userIdleSeconds, hasPendingWork: attention.hasPendingWork,
+        updater?.installIfQuiet(userIdleSeconds: focus.userIdleSeconds, hasPendingWork: hasPendingWork,
                                 blocked: isUninstalling, now: now)
+    }
+
+    private func pollCodex(now: Date) -> [PresentationCommand] {
+        guard preferences.onboardingDone, uses(.codex) else { return [] }
+        let notices = codex.tick(now: now, hooks: hooks(for: .codex), preferences: preferences, userIdle: focus.userIdleSeconds,
+                                 locked: screensAsleep || Self.screenLocked)
+        return UsageMonitor.commands(for: notices, prefs: preferences, now: now, sharing: sharing)
     }
 
     /// Esc and permission denials send no hook event; the transcript shows them (docs/verification.md).
     /// Waiting sessions are checked every tick (a denial must beat the grace alert); working ones on the prune pass.
     private func detectInterrupts(now: Date, fullPass: Bool) -> [StoreEffect] {
         var effects: [StoreEffect] = []
-        for session in store.sessions.values {
+        for session in store.sessions.values where session.agent == .claude {   // Codex reports Esc
             let quietFor = now.timeIntervalSince(session.lastEventAt)
             let due = (session.state == .waiting && quietFor >= 1)
                 || (fullPass && session.state == .working && quietFor >= Self.interruptStaleness)
@@ -238,7 +319,7 @@ final class AppModel {
     /// `continued-in`). Their process stays alive to show it, so `prune` keeps them.
     private func dropContinued() -> [StoreEffect] {
         var effects: [StoreEffect] = []
-        for session in store.sessions.values {
+        for session in store.sessions.values where session.agent == .claude {
             guard let path = session.transcriptPath, let tail = Self.tail(of: path, bytes: 4096),
                   TranscriptProbe.continuedIn(tail: tail) != nil else { continue }
             effects += store.markContinued(session.id)
@@ -250,18 +331,33 @@ final class AppModel {
     /// transcript, not in a hook event.
     private func refreshTitles(_ ids: some Sequence<String>) {
         var renamed = false
+        var index: String?
         for id in Set(ids) {
+            if store.sessions[id]?.agent == .codex {
+                let file = hooks(for: .codex).settingsURL.deletingLastPathComponent().appendingPathComponent("session_index.jsonl")
+                let names = index ?? Self.tail(of: file.path, bytes: Self.titleTailBytes) ?? ""
+                index = names
+                if let title = CodexIndex.title(for: id, in: names), store.setAITitle(title, for: id) { renamed = true }
+                continue
+            }
             guard let path = store.sessions[id]?.transcriptPath,
                   let tail = Self.tail(of: path, bytes: Self.titleTailBytes) else { continue }
             if let title = TranscriptProbe.customTitle(tail: tail), store.setTitle(title, for: id) { renamed = true }
             if let aiTitle = TranscriptProbe.aiTitle(tail: tail), store.setAITitle(aiTitle, for: id) { renamed = true }
         }
-        if renamed { overlay?.refreshBubble() }
+        if renamed { refreshBubble() }
     }
 
-    private func present(_ commands: [PresentationCommand]) {
-        if !commands.isEmpty { presenter.perform(commands) }
-        overlay?.setRestingMood(ClawdMood.resting(lines: attention.lines, now: Date()))
+    private func refreshBubble() { overlays.values.forEach { $0.refreshBubble() } }
+
+    private func present(_ commands: Commands) {
+        for agent in Agent.allCases {
+            if let own = commands[agent], !own.isEmpty {
+                let presenter: Presenter = overlays[agent] ?? LoggingPresenter()
+                presenter.perform(own)
+            }
+            overlays[agent]?.setRestingMood(ClawdMood.resting(lines: attention[agent]?.lines ?? [], now: Date()))
+        }
         refreshUI()
         scheduleSave()
     }
@@ -271,12 +367,20 @@ final class AppModel {
     }
 
     /// Sessions the user checked (clicked, or looked at) become idle in the store (spec §5.1).
-    private func settleAcknowledged(now: Date) -> [PresentationCommand] {
-        var commands: [PresentationCommand] = []
-        for id in attention.takeAcknowledged() {
-            commands += attention.handle(store.acknowledge(id, now: now), prefs: preferences, now: now, sharing: sharing, isLookingAt: lookingAt)
+    private func settleAcknowledged(now: Date) -> Commands {
+        var commands: Commands = [:]
+        for agent in Agent.allCases {
+            for id in attention[agent]?.takeAcknowledged() ?? [] {
+                commands.merge(handle(store.acknowledge(id, now: now), now: now), uniquingKeysWith: +)
+            }
         }
         return commands
+    }
+
+    private func acknowledge(_ sessionID: String) -> Commands {
+        let holder = Agent.allCases.first { attention[$0]?.lines.contains { $0.sessionID == sessionID } ?? false }
+            ?? store.sessions[sessionID]?.agent ?? .claude
+        return [holder: attention[holder]?.acknowledge(sessionID: sessionID, prefs: preferences, now: Date(), sharing: sharing) ?? []]
     }
 
     // MARK: actions
@@ -289,30 +393,31 @@ final class AppModel {
         if sessionID == Self.testSessionID {
             _ = store.apply(HookEvent(ts: Date().timeIntervalSince1970, event: "SessionEnd", sessionID: sessionID), waitingGrace: 0)
         }
-        var commands = attention.acknowledge(sessionID: sessionID, prefs: preferences, now: Date(), sharing: sharing)
-        commands += settleAcknowledged(now: Date())
+        var commands = acknowledge(sessionID)
+        commands.merge(settleAcknowledged(now: Date()), uniquingKeysWith: +)
         present(commands)
     }
 
     /// A fake finished session, used by onboarding and settings to show what an alert looks like.
     func injectTestAlert(name: String) {
         let event = HookEvent(ts: Date().timeIntervalSince1970, event: "Stop", sessionID: Self.testSessionID,
-                              cwd: "/" + name, backgroundTaskCount: 0, sessionCronCount: 0, origin: Origin(entrypoint: "cli"))
-        present(attention.handle(store.apply(event, waitingGrace: 0), prefs: preferences, now: Date(), sharing: sharing, isLookingAt: { _ in false }))
+                              cwd: "/" + name, backgroundTaskCount: 0, sessionCronCount: 0,
+                              agent: preferences.agents.first, origin: Origin(entrypoint: "cli"))
+        present(handle(store.apply(event, waitingGrace: 0), now: Date(), isLookingAt: { _ in false }))
     }
 
     func snooze(_ mode: SnoozeMode, until: Date) {
         preferencesStore.update { $0.snoozeMode = mode; $0.snoozeUntil = until }
-        present(attention.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt))
+        present(eachAttention { $0.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt) })
     }
 
     func endSnooze() {
         preferencesStore.update { $0.snoozeMode = nil; $0.snoozeUntil = nil }
-        present(attention.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt))
+        present(eachAttention { $0.tick(prefs: preferences, now: Date(), sharing: sharing, isLookingAt: lookingAt) })
     }
 
     func openSettings(tab: Int? = nil) {
-        settingsModel.hooksInstalled = settingsModel.hooks.isInstalled
+        settingsModel.refreshInstalled()
         settingsModel.refreshUpdateState()
         settingsModel.refreshUsageState()
         windows.showController("settings", title: L10n.t("settings.title")) { SettingsTabController(model: settingsModel) }
@@ -326,7 +431,8 @@ final class AppModel {
     /// Asks first, then removes the hooks (stopping if that fails), the login item, Automation access,
     /// preferences, the data folder and the app, and quits.
     func confirmUninstall() {
-        let files = hooks.uninstallFiles
+        // Codex's file only when Pinch's hooks are in it: a Claude Code user needn't read about it.
+        let files = hooks.uninstallFiles + hooks(for: .codex).uninstallFiles.filter { Self.holdsHooks($0, marker: hooks.helperMarker) }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = L10n.f("uninstall.title", appName)
@@ -336,6 +442,11 @@ final class AppModel {
         NSApp.bringPinchForward()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         uninstall(settingsFiles: files)
+    }
+
+    private static func holdsHooks(_ url: URL, marker: String) -> Bool {
+        guard let data = try? SettingsFile(url: url).read() else { return false }
+        return (try? HookInstaller.uninstall(from: data, marker: marker)) != data
     }
 
     private func uninstall(settingsFiles files: [URL]) {
@@ -406,21 +517,40 @@ final class AppModel {
 
     // MARK: UI and persistence
 
+    /// The person uses this tool with Pinch.
+    func uses(_ agent: Agent) -> Bool { preferences.agents.contains(agent) }
+
+    private var menuBarPlan: [[Agent]] {
+        let newest = newestLine.flatMap { store.sessions[$0.sessionID]?.agent }
+        return MenuBarPlan.items(layout: preferences.menuBarLayout, agents: preferences.agents,
+                                 latest: MenuBarPlan.latest(newestAlert: newest, sessions: store.sessions.values))
+    }
+
     func refreshUI() {
-        let working = store.sessions.values.contains { $0.hasActivity && $0.state == .working }
-        statusItem?.update(working: working, badge: attention.badgeCount,
-                           sleeping: preferences.stopsJump(at: Date(), sharing: sharing),
-                           warning: preferences.onboardingDone && !health.isHealthy)
-        statusItem?.setUsage(UsageDisplay.menuBarItems(usageInstalled ? usage : nil, mode: preferences.usageMenuBar,
-                                                       figure: preferences.usageMenuBarFigure, now: Date()))
-        let label = attention.badgeCount > 0
-            ? L10n.f("a11y.statusPending", appName, attention.badgeCount)
-            : L10n.f(health.isHealthy ? "a11y.statusIdle" : "a11y.statusBroken", appName)
-        statusItem?.setAccessibilityLabel([label, statusItem?.usageDescription].compactMap { $0 }.joined(separator: ", "))
+        let now = Date(), plan = menuBarPlan
+        menuBar?.show(plan)
+        // One character for both tools speaks for both: their sessions, their work, a problem with either.
+        let shared = plan == [[plan[0][0]]] && preferences.agents.count > 1
+        for agent in Agent.allCases {
+            let working = store.sessions.values.contains { (shared || $0.agent == agent) && $0.hasActivity && $0.state == .working }
+            let state = StatusItemController.State(
+                working: working, badge: shared ? badgeCount : attention[agent]?.badgeCount ?? 0,
+                sleeping: preferences.stopsJump(at: now, sharing: sharing),
+                warning: preferences.onboardingDone && (shared ? preferences.agents : [agent]).contains { uses($0) && !health(for: $0).isHealthy })
+            let reading = agent == .claude ? (usageInstalled ? usage : nil) : codex.usage
+            menuBar?.update(agent, state: state, usage: UsageDisplay.menuBarItems(
+                reading, mode: preferences.usageMenuBar, figure: preferences.usageMenuBarFigure, now: now))
+        }
+        let broken = preferences.agents.first { !health(for: $0).isHealthy }
+        menuBar?.setAccessibilityLabel { agents in
+            let waiting = shared ? badgeCount : agents.map { attention[$0]?.badgeCount ?? 0 }.reduce(0, +)
+            if waiting > 0 { return L10n.f("a11y.statusPending", appName, waiting) }
+            return broken.map { L10n.f(L10n.key("a11y.statusBroken", $0), appName) } ?? L10n.f("a11y.statusIdle", appName)
+        }
         updateUsageMenu()
     }
 
-    var statusItemAnchor: (rect: NSRect, screen: NSScreen)? { statusItem?.anchor }
+    func statusItemAnchor(for agent: Agent) -> (rect: NSRect, screen: NSScreen)? { menuBar?.anchor(for: agent) }
 
     /// Any session still at work: when none is, checking the last alert earns a dance (spec §5.9).
     var isAnySessionWorking: Bool { store.sessions.values.contains { $0.hasActivity && $0.state == .working } }
@@ -433,9 +563,60 @@ final class AppModel {
     /// The hook setup for the settings file Claude Code actually reads.
     var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.claudeSettingsPath) }
 
+    func hooks(for agent: Agent) -> HookSetup {
+        agent == .codex ? HookSetup(paths: paths, codexHome: preferences.codexHome) : hooks
+    }
+
+    func health(for agent: Agent) -> HealthMonitor { agent == .codex ? codexHealth : health }
+
+    /// The person connected or removed a tool.
+    func toolChanged(_ agent: Agent, installed: Bool) {
+        preferencesStore.update { $0.setAgent(agent, used: installed) }
+        if agent == .codex { if installed { codex.connected(now: Date()) } else { codex.forget() } }
+        if !uses(agent) { dismiss(attention[agent]?.lines ?? []) }   // its character has no place to stay out from
+        checkHealth()
+    }
+
+    func refreshCodexUsage() { codex.refresh(hooks: hooks(for: .codex), wantsUsage: preferences.codexUsage) }
+
+    /// The menu's "Connect Codex…": asks first, since it changes Codex's hooks.json.
+    func offerCodex() {
+        Task {
+            await settingsModel.detectCodexHome()   // the file the question names must be the one Codex reads
+            askToConnectCodex()
+        }
+    }
+
+    private func askToConnectCodex() {
+        let alert = NSAlert()
+        alert.messageText = L10n.t("codex.offer.title")
+        alert.informativeText = L10n.f("codex.offer.body", Self.tilde(hooks(for: .codex).settingsURL))
+        alert.addButton(withTitle: L10n.t("codex.offer.connect"))
+        alert.addButton(withTitle: L10n.t("usage.offer.notNow"))
+        NSApp.bringPinchForward()
+        guard alert.runModal() == .alertFirstButtonReturn else { return preferencesStore.update { $0.codexOfferDismissed = true } }
+        let result = NSAlert()
+        if settingsModel.installHooks(for: .codex) {
+            result.messageText = L10n.t("codex.trust.title")
+            result.informativeText = TrustSteps.text
+            result.addButton(withTitle: L10n.t("codex.trust.copy"))
+            result.addButton(withTitle: L10n.t("codex.trust.later")).keyEquivalent = "\u{1b}"
+            if result.runModal() == .alertFirstButtonReturn { TrustSteps.copyCommand() }
+            return
+        } else {
+            result.alertStyle = .warning
+            result.messageText = settingsModel.messages[.codex] ?? ""
+        }
+        result.runModal()
+    }
+
+    /// Worth offering: Codex is here, Pinch isn't connected to it, and the person hasn't said "Not Now".
+    var offersCodex: Bool { !uses(.codex) && !preferences.codexOfferDismissed && hooks(for: .codex).toolFound }
+
     func checkHealth() {
         lastHealthCheck = Date()
         health.check(hooks)
+        codexHealth.check(hooks(for: .codex), trust: codex.trust)
         usageInstalled = statusLine.isInstalled
         updateStatusLineConfig()   // e.g. labels in a new language
         refreshUI()
@@ -588,7 +769,7 @@ final class AppModel {
         }
         claudeStateDate = nil
         lastClaudeStateCheck = .distantPast
-        present(pollUsage(now: Date()))
+        present([.claude: pollUsage(now: Date())])
     }
 
     private func updateUsageMenu() {
@@ -651,8 +832,10 @@ final class AppModel {
 
     static let usagePageURL = URL(string: "https://claude.ai/settings/usage")!
 
-    func openUsagePage() {
-        NSWorkspace.shared.open(Self.usagePageURL)
+    static let codexUsagePageURL = URL(string: "https://chatgpt.com/codex/settings/usage")!
+
+    func openUsagePage(_ agent: Agent = .claude) {
+        NSWorkspace.shared.open(agent == .codex ? Self.codexUsagePageURL : Self.usagePageURL)
     }
 
     private func applyHotKey() {
@@ -665,33 +848,36 @@ final class AppModel {
     /// The shortcut: go to the newest session waiting for you. It is acknowledged on arrival, so
     /// pressing again goes to the next one.
     func jumpToNewest() {
-        guard let line = attention.newestLine else { return }
+        guard let line = newestLine else { return }
         activate(sessionID: line.sessionID)
     }
 
     /// "Dismiss all": acknowledge every waiting line at once.
     func acknowledgeAll() {
-        var commands: [PresentationCommand] = []
-        for line in attention.lines {
-            commands += attention.acknowledge(sessionID: line.sessionID, prefs: preferences, now: Date(), sharing: sharing)
-        }
-        commands += settleAcknowledged(now: Date())
+        dismiss(attention.values.flatMap(\.lines))
+    }
+
+    private func dismiss(_ lines: [AttentionLine]) {
+        var commands: Commands = [:]
+        for line in lines { commands.merge(acknowledge(line.sessionID), uniquingKeysWith: +) }
+        commands.merge(settleAcknowledged(now: Date()), uniquingKeysWith: +)
         present(commands)
     }
 
     /// Shown in the menu so the quiet isn't a mystery.
     var isQuietForSharing: Bool { sharing && preferences.quietWhileSharing }
 
-    func setStatusItemHidden(_ hidden: Bool) { statusItem?.setHiddenForJump(hidden) }
+    func setStatusItemHidden(_ hidden: Bool, for agent: Agent) { menuBar?.setHidden(hidden, for: agent) }
 
     private func setScreensAsleep(_ asleep: Bool) {
         screensAsleep = asleep
-        statusItem?.setScreensAsleep(asleep)
-        overlay?.setScreensAsleep(asleep)
+        menuBar?.setScreensAsleep(asleep)
+        overlays.values.forEach { $0.setScreensAsleep(asleep) }
     }
 
     private var currentSnapshot: Snapshot {
-        Snapshot(store: store, attention: attention, lastEventAt: health.lastEventAt, usage: usageMonitor)
+        Snapshot(store: store, attention: attention[.claude] ?? AttentionCenter(), lastEventAt: health.lastEventAt, usage: usageMonitor,
+                 codexAttention: attention[.codex] ?? AttentionCenter(), codexLastEventAt: codexHealth.lastEventAt, codexUsage: codex.monitor)
     }
 
     /// Writes state.json only when it would change (it used to be rewritten every second).

@@ -9,7 +9,7 @@ final class MenuBuilder: NSObject {
     weak var model: AppModel?
 
     /// Working rows whose dots hop while the menu is open, and the timer that moves them.
-    private var waveRows: [(item: NSMenuItem, session: Session, name: String)] = []
+    private var waveRows: [(item: NSMenuItem, session: Session, name: String, face: NSImage?)] = []
     private var wave: Timer?
 
     func populate(_ menu: NSMenu) {
@@ -27,19 +27,20 @@ final class MenuBuilder: NSObject {
             usage.forEach(menu.addItem)
             menu.addItem(.separator())
         }
-        menu.addItem(healthItem(model, now: now))
-        if model.attention.badgeCount > 0 {
+        for agent in model.preferences.agents { if let item = healthItem(model, agent) { menu.addItem(item) } }
+        if model.offersCodex { menu.addItem(action(L10n.t("menu.connectCodex"), #selector(connectCodex))) }
+        if model.badgeCount > 0 {
             let shortcut = model.preferences.hotKey.label
             let title = L10n.t("menu.jumpNewest") + (shortcut.isEmpty ? "" : "   " + shortcut)
             menu.addItem(action(title, #selector(jumpNewest)))
         }
-        if model.attention.badgeCount > 1 {
+        if model.badgeCount > 1 {
             menu.addItem(action(L10n.t("menu.dismissAll"), #selector(dismissAll)))
         }
         menu.addItem(.separator())
         let sessions = model.store.orderedForMenu
         if sessions.isEmpty {
-            let empty = NSMenuItem(title: L10n.t("menu.empty"), action: nil, keyEquivalent: "")
+            let empty = NSMenuItem(title: L10n.t(model.preferences.agents == [.claude] ? "menu.empty" : model.preferences.agents == [.codex] ? "menu.empty.codex" : "menu.empty.both"), action: nil, keyEquivalent: "")
             empty.isEnabled = false
             menu.addItem(empty)
         }
@@ -48,8 +49,9 @@ final class MenuBuilder: NSObject {
             item.target = self
             item.representedObject = session.id
             let name = model.menuName(for: session.id)
-            item.attributedTitle = Self.row(session, name: name, now: now, lifts: TypingDots.lifts(at: 0))
-            if SessionMarker(session.state) == .working { waveRows.append((item, session, name)) }
+            let face = model.preferences.agents.count > 1 ? model.faces[session.agent] : nil
+            item.attributedTitle = Self.row(session, name: name, face: face, now: now, lifts: TypingDots.lifts(at: 0))
+            if SessionMarker(session.state) == .working { waveRows.append((item, session, name, face)) }
             menu.addItem(item)
         }
         startAnimating(now: now)
@@ -73,8 +75,8 @@ final class MenuBuilder: NSObject {
     // MARK: rows
 
     /// A session row: the drawn mark (spec §5.5), the name, and the state on the right. `lifts` places
-    /// the working dots (`TypingDots`). The name is cut to end before the state (`MenuRowText`).
-    static func row(_ session: Session, name: String, now: Date, lifts: [Double]) -> NSAttributedString {
+    /// the working dots (`TypingDots`). `face`: the tool's character, with both connected. The name is cut to end before the state (`MenuRowText`).
+    static func row(_ session: Session, name: String, face: NSImage?, now: Date, lifts: [Double]) -> NSAttributedString {
         var meta = [stateLabel(session.state)]
         if session.state != .idle { meta.append(elapsed(since: session.stateSince, now: now)) }
         meta.append(appLabel(session.origin))
@@ -82,7 +84,7 @@ final class MenuBuilder: NSObject {
         let nameFont: [NSAttributedString.Key: Any] = [.font: NSFont.menuFont(ofSize: 0)]
         let stateFont: [NSAttributedString.Key: Any] = [.font: NSFont.menuFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor]
         let fitted = MenuRowText.fittedName(
-            name, leading: SessionMarkerImage.size.width, stateWidth: (state as NSString).size(withAttributes: stateFont).width,
+            name, leading: SessionMarkerImage.size.width + (face == nil ? 0 : faceWidth + 3), stateWidth: (state as NSString).size(withAttributes: stateFont).width,
             nameWidth: { (" " + $0 as NSString).size(withAttributes: nameFont).width })
         let style = NSMutableParagraphStyle()
         style.tabStops = [NSTextTab(textAlignment: .right, location: MenuRowText.stateTabStop)]
@@ -90,11 +92,24 @@ final class MenuBuilder: NSObject {
         mark.image = SessionMarkerImage.image(SessionMarker(session.state), lifts: lifts)
         mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
         let text = NSMutableAttributedString(attachment: mark)
+        if let face {
+            // Every face takes the same width, so the names line up.
+            let picture = NSTextAttachment()
+            picture.image = NSImage(size: NSSize(width: faceWidth + 3, height: 12), flipped: false) { _ in
+                NSGraphicsContext.current?.imageInterpolation = .none
+                face.draw(in: NSRect(x: 3 + (faceWidth - face.size.width) / 2, y: 0, width: face.size.width, height: face.size.height))
+                return true
+            }
+            picture.bounds = NSRect(x: 0, y: -1.5, width: faceWidth + 3, height: 12)
+            text.append(NSAttributedString(attachment: picture))
+        }
         text.append(NSAttributedString(string: " \(fitted)", attributes: nameFont))
         text.append(NSAttributedString(string: "\t" + state, attributes: stateFont))
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         return text
     }
+
+    static let faceWidth: CGFloat = 20
 
     // MARK: working dots
 
@@ -108,7 +123,7 @@ final class MenuBuilder: NSObject {
                 guard let self else { return }
                 let lifts = TypingDots.lifts(at: Date().timeIntervalSince(start))
                 for row in self.waveRows {
-                    row.item.attributedTitle = Self.row(row.session, name: row.name, now: now, lifts: lifts)
+                    row.item.attributedTitle = Self.row(row.session, name: row.name, face: row.face, now: now, lifts: lifts)
                 }
             }
         }
@@ -143,9 +158,55 @@ final class MenuBuilder: NSObject {
     /// Bars for the session and the week with "Usage details on claude.ai…"; before the first reading
     /// a note; while off, the offer to turn it on (until "Not Now").
     private func usageItems(_ model: AppModel, now: Date) -> [NSMenuItem] {
+        let both = model.preferences.agents.count > 1
+        var items: [NSMenuItem] = []
+        for agent in model.preferences.agents {
+            let own = agent == .codex ? codexUsageItems(model) : claudeUsageItems(model, now: now)
+            if both, !own.isEmpty { items.append(usageHeader(model, agent)) }
+            items += own
+        }
+        return items
+    }
+
+    private func codexUsageItems(_ model: AppModel) -> [NSMenuItem] {
+        guard model.preferences.codexUsage else { return [] }
+        let details = model.preferences.agents.count > 1 ? [] : [action(L10n.t("menu.usageDetails", .codex), #selector(openCodexUsagePage))]
+        guard model.codex.usage != nil else {
+            let state = model.codex.menu
+            let key = state.refreshing ? "usage.refreshing" : state.problem.map { L10n.key("menu." + UsageMenuView.key($0), .codex) } ?? "menu.usageWaiting.codex"
+            let note = NSMenuItem(title: L10n.t(key), action: nil, keyEquivalent: "")
+            note.isEnabled = false
+            return [note] + (state.refreshing ? [] : [action(L10n.t("menu.usageRefresh"), #selector(refreshCodexUsage))]) + details
+        }
+        return [usageBars(UsageMenuView(state: model.codex.menu, agent: .codex, refresh: { [weak model] in model?.refreshCodexUsage() }))] + details
+    }
+
+    /// With both tools: the tool's name, and its usage page as a link instead of a row of its own.
+    private func usageHeader(_ model: AppModel, _ agent: Agent) -> NSMenuItem {
+        let item = NSMenuItem()
+        let shows = agent == .codex || model.usageInstalled
+        let view = NSHostingView(rootView: UsageMenuHeader(agent: agent, details: shows ? { [weak model, weak item] in
+            item?.menu?.cancelTracking()
+            model?.openUsagePage(agent)
+        } : nil))
+        view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
+        item.view = view
+        return item
+    }
+
+    private func usageBars(_ content: UsageMenuView) -> NSMenuItem {
+        let view = NSHostingView(rootView: content)
+        view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
+        let bars = NSMenuItem()
+        bars.view = view
+        return bars
+    }
+
+    private func claudeUsageItems(_ model: AppModel, now: Date) -> [NSMenuItem] {
         guard model.usageInstalled else {
             return model.preferences.usageOfferDismissed ? [] : [action(L10n.t("menu.usageTurnOn"), #selector(turnOnUsage))]
         }
+        let details = model.preferences.agents.count > 1 ? [] : [action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
         guard model.usage != nil else {
             let waiting = NSMenuItem(title: L10n.t("menu.usageWaiting"), action: nil, keyEquivalent: "")
             waiting.isEnabled = false
@@ -163,31 +224,30 @@ final class MenuBuilder: NSObject {
                 }
                 items.append(action(L10n.t("menu.usageRefresh"), #selector(refreshUsage)))
             }
-            return items + [action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+            return items + details
         }
-        let view = NSHostingView(rootView: UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() }))
-        view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
-        let bars = NSMenuItem()
-        bars.view = view
-        return [bars, action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+        return [usageBars(UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() }))] + details
     }
 
     // MARK: health
 
-    private func healthItem(_ model: AppModel, now: Date) -> NSMenuItem {
+    /// Nothing while the hooks work (Settings has the last signal): a problem, or that no signal has come yet.
+    private func healthItem(_ model: AppModel, _ agent: Agent) -> NSMenuItem? {
         let key: String
-        switch model.health.hookHealth {
+        let health = model.health(for: agent)
+        switch health.hookHealth {
         case .ok:
-            let text = model.health.lastEventAt.map { L10n.f("health.lastEvent", Self.elapsed(since: $0, now: now)) } ?? L10n.t("health.noEventYet")
-            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            guard health.lastEventAt == nil else { return nil }
+            let item = NSMenuItem(title: L10n.t("health.noEventYet", agent), action: nil, keyEquivalent: "")
             item.isEnabled = false
             return item
-        case .notInstalled: key = "health.notInstalled"
+        case .notInstalled: key = "health.notConnected"
         case .disabled: key = "health.disabled"
         case .unreadable: key = "health.unreadable"
+        case .untrusted: key = "health.untrusted"
         }
-        let text = L10n.t(key)
-        let item = action(text, #selector(openSettings))
+        let text = L10n.t(key, agent)
+        let item = action(text, #selector(openConnections))
         let mark = NSTextAttachment()
         mark.image = SessionMarkerImage.dot(StatusDotImage.color(.warning))
         mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
@@ -249,10 +309,14 @@ final class MenuBuilder: NSObject {
     @objc private func endSnooze() { model?.endSnooze() }
     @objc private func dismissAll() { model?.acknowledgeAll() }
     @objc private func jumpNewest() { model?.jumpToNewest() }
+    @objc private func openConnections() { model?.openSettings(tab: 0) }
     @objc private func openSettings() { model?.openSettings() }
     @objc private func checkForUpdates() { model?.updater?.checkForUpdates() }
     @objc private func restartToUpdate() { model?.updater?.installNowFromMenu() }
     @objc private func turnOnUsage() { model?.offerUsage() }
+    @objc private func openCodexUsagePage() { model?.openUsagePage(.codex) }
+    @objc private func refreshCodexUsage() { model?.refreshCodexUsage() }
+    @objc private func connectCodex() { model?.offerCodex() }
     @objc private func openUsagePage() { model?.openUsagePage() }
     @objc private func refreshUsage() { model?.refreshUsage() }
     @objc private func uninstall() { model?.confirmUninstall() }

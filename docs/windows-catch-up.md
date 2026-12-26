@@ -1,7 +1,8 @@
 # Windows catch-up
 
 What the Mac app gained since 1.0.1, and where it is in the Windows app. `Config/app.env` keeps
-`WINDOWS_RELEASE=true` only while the Windows app has everything the release ships, checked on Windows.
+`WINDOWS_RELEASE=true` only while the Windows app has everything the release ships, checked on Windows. One exception:
+1.1.0 ships for both, with Codex support on the Mac alone (its release notes say so).
 
 The Swift code is the reference (`testdata/vectors/README.md`).
 
@@ -45,3 +46,11 @@ The Swift code is the reference (`testdata/vectors/README.md`).
 - Checked on Windows: this session's transcript and live tab gave `pinch · 맥 개선 사항의 Windows 포팅` and picked its
   tab (none by the whole name alone); a development copy seeded with four sessions read their titles from the
   transcripts and drew the menu 400 px wide with the long names cut before the state.
+
+## Codex support (Mac: branch `codex-support`)
+
+- Seen on the Mac: alerts, sessions and usage for Codex, with its own character; either tool alone or both, and
+  a setting for how the menu bar shows them (`docs/superpowers/specs/2026-12-27-codex-support-design.md`).
+- Core: **not done**. Port `Agent.swift`, `CodexTerminal.swift`, `CodexServer.swift`, `MenuBarPlan.swift`, and the
+  Codex parts of `HookPayload`, `HookInstaller`, `SessionStore`, `Preferences` and `Snapshot` (tests: `CodexTests.swift`).
+- Left in the app: all of it. How Codex runs hooks on Windows, and whether its shared server exists there, is not checked.

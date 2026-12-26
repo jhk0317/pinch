@@ -8,28 +8,39 @@ struct UsageSettings: View {
 
     var body: some View {
         SettingsPane {
-            Section {
+            if model.preferences.value.agents.contains(.claude) {
+              Section(model.preferences.value.agents.count > 1 ? "Claude Code" : "") {
                 Toggle(L10n.t("settings.usage.show"), isOn: Binding(get: { model.usageInstalled }, set: { model.setUsage($0) }))
                 if let message = model.usageMessage {
                     Text(message).font(.caption).foregroundStyle(.red).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(L10n.t("menu.usageDetails")) { model.app?.openUsagePage() }
+                Toggle(L10n.t("settings.usage.startNextSession"), isOn: model.binding(\.startNextSession))
+                    .disabled(!model.usageInstalled)
+                Text(L10n.t("settings.usage.startNextSession.caption")).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if model.usageChained {
+                    Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
+                } else {
+                    Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
+                }
+              }
             }
-            Section {
+            if model.preferences.value.agents.contains(.codex) {
+                Section(model.preferences.value.agents.count > 1 ? "Codex" : "") {
+                    Toggle(L10n.t("settings.usage.show.codex"), isOn: model.binding(\.codexUsage))
+                    Button(L10n.t("menu.usageDetails", .codex)) { model.app?.openUsagePage(.codex) }
+                }
+            }
+            Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t("settings.usage.refresh"), selection: model.binding(\.usageRefreshInterval)) {
                     ForEach(UsageRefreshPolicy.intervals, id: \.self) { seconds in
                         Text(L10n.t("settings.usage.refresh.\(Int(seconds))")).tag(seconds)
                     }
                     Text(L10n.t("settings.usage.refresh.off")).tag(TimeInterval(0))
                 }
-                Toggle(L10n.t("settings.usage.startNextSession"), isOn: model.binding(\.startNextSession))
-                    .disabled(!model.usageInstalled)
-                Text(L10n.t("settings.usage.startNextSession.caption")).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Section(L10n.t("settings.usage.display")) {
-                Picker(L10n.t("settings.usage.menuBar"), selection: model.binding(\.usageMenuBar)) {
+                Picker(L10n.t(model.preferences.value.agents == [.claude] ? "settings.usage.menuBar" : "settings.usage.menuBar.any"), selection: model.binding(\.usageMenuBar)) {
                     Text(L10n.t("settings.usage.menuBar.always")).tag(UsageMenuBarMode.always)
                     Text(L10n.t("settings.usage.menuBar.whenWarning")).tag(UsageMenuBarMode.whenWarning)
                     Text(L10n.t("settings.usage.menuBar.off")).tag(UsageMenuBarMode.off)
@@ -40,11 +51,6 @@ struct UsageSettings: View {
                     }
                 }
                 .disabled(model.preferences.value.usageMenuBar == .off)
-                if model.usageChained {
-                    Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
-                } else {
-                    Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
-                }
             }
             Section(L10n.t("settings.usage.alerts")) {
                 ThresholdEditor(title: L10n.t("usage.session"), values: model.binding(\.sessionThresholds))

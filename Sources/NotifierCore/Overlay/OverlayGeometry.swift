@@ -20,30 +20,50 @@ public struct OverlayGeometry: Equatable, Sendable {
     /// was cut off by the panel's edge.
     static let bubbleRoom: CGFloat = 800
 
+    /// Codex, landed: as tall as Clawd, but square.
+    public static let codexLandedSize = CGSize(width: 40, height: 40)
+    /// With both tools connected Codex lands this far right of Clawd, so they stand side by side.
+    public static let companionOffset: CGFloat = 62
+
     public let panel: CGRect
     public let start: CGPoint
     public let landing: CGPoint
+    public var size = OverlayGeometry.landedSize
 
     public var spriteRect: CGRect {
-        CGRect(x: landing.x - Self.landedSize.width / 2, y: landing.y,
-               width: Self.landedSize.width, height: Self.landedSize.height)
+        CGRect(x: landing.x - size.width / 2, y: landing.y, width: size.width, height: size.height)
     }
 
-    public static func compute(screenFrame: CGRect, visibleFrame: CGRect, statusBarThickness: CGFloat, anchor: CGRect?) -> OverlayGeometry {
+    /// Both characters' spots, from Clawd's own geometry: what a shared bubble keeps clear of.
+    public var pairRect: CGRect {
+        spriteRect.union(CGRect(x: landing.x + Self.companionOffset - Self.codexLandedSize.width / 2, y: landing.y,
+                                width: Self.codexLandedSize.width, height: Self.codexLandedSize.height))
+    }
+
+    public static func compute(screenFrame: CGRect, visibleFrame: CGRect, statusBarThickness: CGFloat, anchor: CGRect?,
+                               size: CGSize = landedSize, paired: Agent? = nil, lead: CGRect? = nil) -> OverlayGeometry {
         var start = CGPoint(x: screenFrame.maxX - 120, y: screenFrame.maxY - 12 - spriteHalfHeightInMenu)
         if let anchor { start = CGPoint(x: anchor.midX, y: anchor.midY - spriteHalfHeightInMenu) }
         let barHeight = max(statusBarThickness, screenFrame.maxY - visibleFrame.maxY)
-        let landing = CGPoint(x: start.x + landingOffset.x, y: screenFrame.maxY - barHeight + landingOffset.y)
+        // Paired characters land around one spot, below the first of them, wherever each one starts.
+        var landingX = (paired == nil ? start.x : lead?.midX ?? start.x) + landingOffset.x
+        if let paired {
+            landingX = min(landingX, screenFrame.maxX - bubbleMargin - companionOffset - codexLandedSize.width / 2)
+            landingX = max(landingX, screenFrame.minX + bubbleMargin + landedSize.width / 2)
+            if paired == .codex { landingX += companionOffset }
+        }
+        let landing = CGPoint(x: landingX, y: screenFrame.maxY - barHeight + landingOffset.y)
         // The bubble hangs down from Clawd's top, so the panel extends far enough below to hold the tallest one.
         let bubbleTop = landing.y + landedSize.height + 6
         let minY = min(landing.y - 16, bubbleTop - maxBubbleHeight - 4)
-        let minX = max(screenFrame.minX, landing.x - bubbleRoom)
-        let maxX = min(screenFrame.maxX, landing.x + bubbleRoom)
+        let minX = max(screenFrame.minX, min(landing.x - bubbleRoom, start.x - size.width))
+        let maxX = min(screenFrame.maxX, max(landing.x + bubbleRoom, start.x + size.width))
         let panel = CGRect(x: minX, y: minY, width: maxX - minX, height: screenFrame.maxY - minY)
         return OverlayGeometry(
             panel: panel,
             start: CGPoint(x: start.x - panel.minX, y: start.y - panel.minY),
-            landing: CGPoint(x: landing.x - panel.minX, y: landing.y - panel.minY))
+            landing: CGPoint(x: landing.x - panel.minX, y: landing.y - panel.minY),
+            size: size)
     }
 
     /// Where Clawd sits in the status item's button: the start of the image, as wide as the sprite, as tall as the
@@ -54,8 +74,9 @@ public struct OverlayGeometry: Equatable, Sendable {
 
     /// The widest bubble that fits beside Clawd inside the panel, on whichever side has more room. The bubble cuts
     /// a name that would make it wider (BubbleText.fitted).
-    public var maxBubbleWidth: CGFloat {
-        let sprite = spriteRect
+    public var maxBubbleWidth: CGFloat { maxBubbleWidth(beside: spriteRect) }
+
+    public func maxBubbleWidth(beside sprite: CGRect) -> CGFloat {
         let left = sprite.minX - Self.bubbleGap - Self.bubbleMargin
         let right = panel.width - Self.bubbleMargin - sprite.maxX - Self.bubbleGap
         return max(left, right)
@@ -63,8 +84,8 @@ public struct OverlayGeometry: Equatable, Sendable {
 
     /// Left of Clawd with its top just above Clawd's head; on the right when it only fits there (Clawd near the
     /// screen's left edge). A bubble wider than `maxBubbleWidth` goes on the side with more room.
-    public func bubbleOrigin(size: CGSize) -> CGPoint {
-        let sprite = spriteRect
+    public func bubbleOrigin(size: CGSize, beside characters: CGRect? = nil) -> CGPoint {
+        let sprite = characters ?? spriteRect
         let left = sprite.minX - Self.bubbleGap - size.width
         let right = sprite.maxX + Self.bubbleGap
         let fitsLeft = left >= Self.bubbleMargin

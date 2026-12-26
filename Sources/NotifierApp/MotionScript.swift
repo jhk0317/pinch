@@ -36,12 +36,12 @@ enum MotionScript {
         CGSize(width: s * sx, height: s * sy)
     }
 
-    static func crouch(at point: CGPoint) -> MotionPhase {
+    static func crouch(at point: CGPoint, menuScale: CGFloat = menuScale) -> MotionPhase {
         MotionPhase(duration: crouchDuration, keyTimes: [0, 1], positions: [point, point],
                     scales: [scaled(menuScale), scaled(menuScale, 1.25, 0.68)], timing: [CAMediaTimingFunction(name: .easeOut)])
     }
 
-    static func leap(from start: CGPoint, to landing: CGPoint) -> MotionPhase {
+    static func leap(from start: CGPoint, to landing: CGPoint, menuScale: CGFloat = menuScale) -> MotionPhase {
         let mid = CGPoint(x: start.x + (landing.x - start.x) * 0.35, y: start.y + 2)
         return MotionPhase(
             duration: leapDuration, keyTimes: [0, 0.35, 1], positions: [start, mid, landing],
@@ -49,7 +49,7 @@ enum MotionScript {
             timing: [CAMediaTimingFunction(controlPoints: 0.5, 0, 0.9, 0.4), CAMediaTimingFunction(name: .easeOut)])
     }
 
-    static func leapBack(from landing: CGPoint, to start: CGPoint) -> MotionPhase {
+    static func leapBack(from landing: CGPoint, to start: CGPoint, menuScale: CGFloat = menuScale) -> MotionPhase {
         let mid = CGPoint(x: landing.x + (start.x - landing.x) * 0.55, y: start.y + 8)
         return MotionPhase(
             duration: leapDuration, keyTimes: [0, 0.6, 1], positions: [landing, mid, start],

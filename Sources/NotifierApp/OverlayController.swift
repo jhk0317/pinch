@@ -26,6 +26,10 @@ final class OverlayRootView: NSView {
 @MainActor
 final class OverlayController: Presenter {
     var onSelect: ((String) -> Void)?
+    /// The tool whose character this is; each has its own controller, and the desk shares one bubble.
+    let agent: Agent
+    private let look: CharacterLook
+    private weak var desk: BubbleDesk?
 
     private weak var model: AppModel?
     private let panel: OverlayPanel
@@ -52,15 +56,17 @@ final class OverlayController: Presenter {
     static let noticeHops: [TimeInterval] = [3, 6]
     static let noticeStay: TimeInterval = 10
     private var busy = false
-    private var isOut = false
+    private(set) var isOut = false
     private var landed = false
     /// The pointer is over Clawd or the bubble: Clawd holds still so it is easy to click.
     private var hovering = false
     private var start = CGPoint.zero      // panel-local sprite bottom-centre in the menu bar
     private var landing = CGPoint.zero    // panel-local sprite bottom-centre on screen
-    private var geometry: OverlayGeometry?
-    private var lines: [AttentionLine] = []
-    private var overflow = 0
+    private(set) var geometry: OverlayGeometry?
+    private(set) var lines: [AttentionLine] = []
+    private(set) var overflow = 0
+    /// Landed and not leaving yet: its rows belong in the bubble.
+    private(set) var wantsBubble = false
     private var hoverMonitors: [Any] = []
     private var screensAsleep = false
     /// Set by the app from the alert lines (ClawdMood.resting).
@@ -72,10 +78,13 @@ final class OverlayController: Presenter {
     /// A bow or dance is playing; resting waits for it.
     private var performing = false
 
-    init(model: AppModel, skin: Skin, soundsDirectory: URL) {
+    init(model: AppModel, agent: Agent, skin: Skin, sounds: SoundPlayer, desk: BubbleDesk) {
         self.model = model
+        self.agent = agent
+        look = CharacterLook(agent)
         self.skin = skin
-        sounds = SoundPlayer(soundsDirectory: soundsDirectory)
+        self.sounds = sounds
+        self.desk = desk
 
         panel = OverlayPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -92,7 +101,7 @@ final class OverlayController: Presenter {
         panel.contentView = root
         // The layer holds the whole stage (room for "?", Zzz and hats); its anchor is the body's
         // bottom centre, so every position in OverlayGeometry still means "where Clawd stands".
-        let pixel = MotionScript.landedSize.width / CGFloat(max(1, skin.width))
+        let pixel = look.landedSize.width / CGFloat(max(1, skin.width))
         let origin = skin.bodyOrigin
         sprite.bounds = CGRect(x: 0, y: 0, width: CGFloat(skin.stageWidth) * pixel, height: CGFloat(skin.stageHeight) * pixel)
         sprite.anchorPoint = CGPoint(x: (CGFloat(origin.x) + CGFloat(skin.width) / 2) / CGFloat(max(1, skin.stageWidth)),
@@ -105,10 +114,10 @@ final class OverlayController: Presenter {
         root.addSubview(bubble)
 
         bubble.onSelect = { [weak self] id in
-            self?.clickedAt = Date()
+            self?.desk?.clicked(id)
             self?.onSelect?(id)
         }
-        bubble.onNotice = { [weak self] in self?.dismissNotice() }
+        bubble.onNotice = { [weak self] in self?.desk?.dismissNotices() }
         root.onSpriteClick = { [weak self] in
             guard let self else { return }
             guard let newest = self.lines.last else { return self.dismissNotice() }
@@ -116,6 +125,12 @@ final class OverlayController: Presenter {
             self.onSelect?(newest.sessionID)
         }
     }
+
+    /// One of its rows was clicked, in whichever panel the bubble hangs.
+    func noteClick() { clickedAt = Date() }
+
+    /// The notice rows for the bubble.
+    var noticeValues: [UsageNotice] { notice?.value ?? [] }
 
     // MARK: frames and moods
 
@@ -165,9 +180,6 @@ final class OverlayController: Presenter {
         guard let clickedAt else { return false }
         return Date().timeIntervalSince(clickedAt) < 2
     }
-
-    /// The sound player, shared with settings and onboarding for previews.
-    var soundPlayer: SoundPlayer { sounds }
 
     // MARK: Presenter
 
@@ -251,7 +263,7 @@ final class OverlayController: Presenter {
     }
 
     /// Clicking Clawd or the notice: a bow, then back (or just the row goes when sessions wait).
-    private func dismissNotice() {
+    func dismissNotice() {
         guard let notice else { return }
         queue.append(.noticeEnd(notice.id, clicked: true))
         runNext()
@@ -299,11 +311,11 @@ final class OverlayController: Presenter {
         gaze = nil
         panel.ignoresMouseEvents = true
         sequencer.stop()
-        bubble.isHidden = true
-        setSprite(frame: frameName("idle"), position: start, scale: MotionScript.scaled(MotionScript.menuScale))
+        hideBubble()
+        setSprite(frame: frameName("idle"), position: start, scale: MotionScript.scaled(look.menuScale))
         sprite.opacity = 1
         panel.orderFrontRegardless()
-        model?.setStatusItemHidden(true)
+        model?.setStatusItemHidden(true, for: agent)
         play(sound)
 
         if reduceMotion {
@@ -312,9 +324,9 @@ final class OverlayController: Presenter {
             fade(to: 1) { [weak self] in self?.land(then: done) }
             return
         }
-        run(MotionScript.crouch(at: start)) { [weak self] in
+        run(MotionScript.crouch(at: start, menuScale: look.menuScale)) { [weak self] in
             guard let self else { return }
-            self.run(MotionScript.leap(from: self.start, to: self.landing)) { [weak self] in self?.land(then: done) }
+            self.run(MotionScript.leap(from: self.start, to: self.landing, menuScale: self.look.menuScale)) { [weak self] in self?.land(then: done) }
         }
     }
 
@@ -412,7 +424,7 @@ final class OverlayController: Presenter {
         hovering = false
         gaze = nil
         panel.ignoresMouseEvents = true
-        bubble.isHidden = true
+        hideBubble()
     }
 
     private func leapBack(then done: @escaping () -> Void) {
@@ -422,7 +434,7 @@ final class OverlayController: Presenter {
         let finish: () -> Void = { [weak self] in
             guard let self else { return }
             self.panel.orderOut(nil)
-            self.model?.setStatusItemHidden(false)
+            self.model?.setStatusItemHidden(false, for: self.agent)
             self.isOut = false
             self.lines = []
             self.notice = nil
@@ -434,7 +446,7 @@ final class OverlayController: Presenter {
             fade(to: 0, then: finish)
         } else {
             setSprite(frame: frameName("idle"), position: landing, scale: MotionScript.scaled(1))
-            run(MotionScript.leapBack(from: landing, to: start), then: finish)
+            run(MotionScript.leapBack(from: landing, to: start, menuScale: look.menuScale), then: finish)
         }
     }
 
@@ -451,9 +463,15 @@ final class OverlayController: Presenter {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main ?? NSScreen.screens.first
         else { return false }
         var anchor: NSRect?
-        if let statusItem = model?.statusItemAnchor, statusItem.screen.frame == screen.frame { anchor = statusItem.rect }
+        if let statusItem = model?.statusItemAnchor(for: agent), statusItem.screen.frame == screen.frame { anchor = statusItem.rect }
+        var lead = anchor
+        if let first = model?.statusItemAnchor(for: .claude), first.screen.frame == screen.frame { lead = first.rect }
+        // The other character is out already: stand beside it, though the menu-bar item has moved since (its badge).
+        if let spot = desk?.sharedSpot(for: self, on: screen) { lead = spot }
+        let paired = (model?.preferences.agents.count ?? 1) > 1
         let layout = OverlayGeometry.compute(screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
-                                             statusBarThickness: NSStatusBar.system.thickness, anchor: anchor)
+                                             statusBarThickness: NSStatusBar.system.thickness, anchor: anchor,
+                                             size: look.landedSize, paired: paired ? agent : nil, lead: lead)
         panel.setFrame(layout.panel, display: false)
         root.frame = NSRect(origin: .zero, size: layout.panel.size)
         start = layout.start
@@ -468,19 +486,33 @@ final class OverlayController: Presenter {
 
     /// The names changed while the bubble shows (the name length in Settings, or a session's new title).
     func refreshBubble() {
-        guard isOut, !bubble.isHidden else { return }
+        guard isOut, wantsBubble else { return }
         showBubble()
     }
 
     private func showBubble() {
+        wantsBubble = true
+        desk?.refresh()
+    }
+
+    private func hideBubble() {
+        wantsBubble = false
+        bubble.isHidden = true
+        desk?.refresh()
+    }
+
+    /// Called by the desk: this panel carries the bubble, beside `characters`.
+    func hangBubble(lines: [AttentionLine], overflow: Int, notices: [(text: String, good: Bool)], beside characters: CGRect) {
         guard let model, let geometry else { return }
-        let rows = (notice?.value ?? []).map { (text: UsageFormat.notice($0, now: Date()), good: $0.event == .limitBack) }
-        bubble.show(lines: lines, overflow: overflow, notices: rows, maxWidth: geometry.maxBubbleWidth) {
+        bubble.show(lines: lines, overflow: overflow, notices: notices, maxWidth: geometry.maxBubbleWidth(beside: characters)) {
             model.displayName(for: $0)
         }
-        bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size))
+        bubble.setFrameOrigin(geometry.bubbleOrigin(size: bubble.frame.size, beside: characters))
         bubble.isHidden = false
     }
+
+    /// Called by the desk: the other character's panel carries it.
+    func takeDownBubble() { bubble.isHidden = true }
 
     // MARK: animation helpers
 

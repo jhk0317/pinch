@@ -11,8 +11,10 @@ final class SettingsViewModel {
     let health: HealthMonitor
     @ObservationIgnored let paths: AppPaths
     @ObservationIgnored weak var app: AppModel?
-    var hooksInstalled = false
-    var hookMessage: String?
+    var installed: [Agent: Bool] = [:]
+    /// What the last install or removal said: where the backup is, or what went wrong.
+    var messages: [Agent: String] = [:]
+    var hooksInstalled: Bool { installed[.claude] ?? false }
     var loginEnabled = LoginItem.isEnabled
     /// Set when the login shell or launchd reports CLAUDE_CONFIG_DIR during onboarding.
     var detectedConfigPath: String?
@@ -22,14 +24,22 @@ final class SettingsViewModel {
         self.health = health
         self.paths = app.paths
         self.app = app
-        hooksInstalled = hooks.isInstalled
+        refreshInstalled()
+    }
+
+    func hooks(for agent: Agent) -> HookSetup {
+        agent == .codex ? HookSetup(paths: paths, codexHome: preferences.value.codexHome) : hooks
+    }
+
+    func refreshInstalled() {
+        for agent in Agent.allCases { installed[agent] = hooks(for: agent).isInstalled }
     }
 
     /// Always reflects the chosen settings file.
     var hooks: HookSetup { HookSetup(paths: paths, customSettingsPath: preferences.value.claudeSettingsPath) }
 
     func refreshHookState() {
-        hooksInstalled = hooks.isInstalled
+        refreshInstalled()
         app?.checkHealth()
     }
 
@@ -40,6 +50,35 @@ final class SettingsViewModel {
         guard path != standard else { return }
         detectedConfigPath = path
         preferences.update { $0.claudeSettingsPath = path }
+        refreshHookState()
+    }
+
+    var detectedCodexHome: String?
+
+    /// Uses `$CODEX_HOME` when the user has one and hasn't picked a folder yet.
+    func detectCodexHome() async {
+        guard preferences.value.codexHome == nil, let home = await Task.detached(operation: { CodexFinder.detectHome() }).value else { return }
+        let standard = HookSetup(paths: paths, codexHome: nil).settingsURL
+        guard HookSetup(paths: paths, codexHome: home).settingsURL != standard else { return }
+        detectedCodexHome = home
+        preferences.update { $0.codexHome = home }
+        refreshHookState()
+    }
+
+    func chooseCodexHome() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.showsHiddenFiles = true
+        panel.directoryURL = hooks(for: .codex).settingsURL.deletingLastPathComponent()
+        panel.message = L10n.t("settings.hooks.choose.message.codex")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        preferences.update { $0.codexHome = url.path }
+        refreshHookState()
+    }
+
+    func useDefaultCodexHome() {
+        preferences.update { $0.codexHome = nil }
         refreshHookState()
     }
 
@@ -68,27 +107,33 @@ final class SettingsViewModel {
                 set: { newValue in self.preferences.update { $0[keyPath: keyPath] = newValue } })
     }
 
-    /// Installs the hooks; returns the backup path for display, or nil after showing an error.
+    /// Installs a tool's hooks; false after showing an error.
     @discardableResult
-    func installHooks() -> Bool {
+    func installHooks(for agent: Agent = .claude) -> Bool {
+        let setup = hooks(for: agent), wasInstalled = setup.isInstalled
         do {
-            let backup = try hooks.install()
-            hookMessage = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+            let backup = try setup.install()
+            messages[agent] = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+            // Installing the same Codex hooks again doesn't undo the person's trust.
+            if agent == .claude || !wasInstalled || app?.uses(.codex) == false { app?.toolChanged(agent, installed: true) }
             refreshHookState()
-            health.runSelfTest(hooks)
+            app?.health(for: agent).runSelfTest(setup)
             return true
         } catch {
-            hookMessage = HookSetup.message(for: error)
+            messages[agent] = HookSetup.message(for: error, agent)
             return false
         }
     }
 
-    func removeHooks() {
+    func removeHooks(for agent: Agent = .claude) {
         do {
-            let backup = try hooks.uninstall()
-            hookMessage = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+            let backup = try hooks(for: agent).uninstall()
+            messages[agent] = backup.map { L10n.f("settings.hooks.backup", $0.path) }
+            // Claude's status line goes with its hooks when Codex stays: nothing of an unused tool is left.
+            if agent == .claude, app?.uses(.codex) == true, usageInstalled { setUsage(false) }
+            app?.toolChanged(agent, installed: false)
         } catch {
-            hookMessage = HookSetup.message(for: error)
+            messages[agent] = HookSetup.message(for: error, agent)
         }
         refreshHookState()
     }
@@ -97,14 +142,14 @@ final class SettingsViewModel {
         do {
             try LoginItem.set(enabled)
         } catch {
-            hookMessage = L10n.f("error.generic", error.localizedDescription)
+            messages[.claude] = L10n.f("error.generic", error.localizedDescription)
         }
         loginEnabled = LoginItem.isEnabled
         preferences.update { $0.launchAtLogin = loginEnabled }
     }
 
     func preview(_ soundID: String, _ kind: AlertKind) {
-        app?.overlay?.soundPlayer.preview(soundID: soundID, kind: kind, volume: preferences.value.volume)
+        app?.soundPlayer?.preview(soundID: soundID, kind: kind, volume: preferences.value.volume)
     }
 
     func testAlert() {
@@ -160,24 +205,27 @@ final class SettingsViewModel {
     }
 
     func openSkinFolder() {
-        guard let folder = Bundle.main.resourceURL?.appendingPathComponent("Skins/clawd") else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([folder])
+        let agents = preferences.value.agents
+        let folders = agents.compactMap { Bundle.main.resourceURL?.appendingPathComponent("Skins/\(CharacterLook($0).skinFolder)") }
+        NSWorkspace.shared.activateFileViewerSelecting(folders)
     }
 }
 
 /// "Last signal 2 min ago", or what's wrong with the hooks.
 struct HealthLine: View {
     let health: HealthMonitor
+    var agent = Agent.claude
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             switch health.hookHealth {
             case .ok:
-                Text(health.lastEventAt.map { L10n.f("health.lastEvent", MenuBuilder.elapsed(since: $0, now: context.date)) } ?? L10n.t("health.noEventYet"))
+                Text(health.lastEventAt.map { L10n.f(L10n.key("health.lastEvent", agent), MenuBuilder.elapsed(since: $0, now: context.date)) } ?? L10n.t("health.noEventYet", agent))
                     .foregroundStyle(.secondary)
-            case .notInstalled: Label(L10n.t("health.notInstalled"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            case .disabled: Label(L10n.t("health.disabled"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            case .unreadable: Label(L10n.t("health.unreadable"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .notInstalled: Label(L10n.t("health.notConnected", agent), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .disabled: Label(L10n.t("health.disabled", agent), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .unreadable: Label(L10n.t("health.unreadable", agent), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            case .untrusted: Label(L10n.t("health.untrusted", agent), systemImage: "hand.raised").foregroundStyle(.orange)
             }
         }
     }
@@ -247,7 +295,7 @@ enum SettingsPaneMetrics {
     }
 }
 
-/// Open at login, the shortcut, and the Claude Code hooks.
+/// Open at login, the connected tools, the shortcut, and the menu bar.
 struct GeneralSettings: View {
     @Bindable var model: SettingsViewModel
 
@@ -255,6 +303,9 @@ struct GeneralSettings: View {
         SettingsPane {
             Section {
                 Toggle(L10n.t("settings.login"), isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }))
+            }
+            Section(L10n.t("settings.tools")) {
+                ForEach(Agent.allCases, id: \.self) { ToolRow(model: model, agent: $0) }
             }
             Section(L10n.t("settings.shortcut")) {
                 Picker(L10n.t("settings.shortcut.jump"), selection: model.binding(\.hotKey)) {
@@ -270,26 +321,135 @@ struct GeneralSettings: View {
                     Label(L10n.t("settings.shortcut.taken"), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
             }
-            Section(L10n.t("settings.hooks")) {
-                Text(model.hooksInstalled ? L10n.f("settings.hooks.installed", model.hooks.settingsURL.path) : L10n.t("settings.hooks.missing"))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                HealthLine(health: model.health)
-                HStack {
-                    Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }
-                    if model.preferences.value.claudeSettingsPath != nil {
-                        Button(L10n.t("settings.hooks.default")) { model.useDefaultSettingsFile() }
+            if model.preferences.value.agents.count > 1 {
+                Section(L10n.t("settings.menuBar")) {
+                    Picker(L10n.t("settings.menuBar.layout"), selection: model.binding(\.menuBarLayout)) {
+                        ForEach(MenuBarLayout.allCases, id: \.self) { Text(L10n.t("settings.menuBar.layout.\($0.rawValue)")).tag($0) }
+                    }
+                    if [.claudeOnly, .codexOnly].contains(model.preferences.value.menuBarLayout) {
+                        Text(L10n.t("settings.menuBar.layout.only.caption")).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                HStack {
-                    Button(L10n.t(model.hooksInstalled ? "settings.hooks.install" : "onboarding.install")) { model.installHooks() }
-                    Button(L10n.t("settings.hooks.remove")) { model.removeHooks() }.disabled(!model.hooksInstalled)
+            }
+        }
+    }
+}
+
+/// One tool: whether it's connected, and what to do about it. Its file and hooks are behind "Manage…".
+struct ToolRow: View {
+    @Bindable var model: SettingsViewModel
+    let agent: Agent
+    @State private var managing = false
+
+    private var installed: Bool { model.installed[agent] ?? false }
+    private var used: Bool { model.preferences.value.agents.contains(agent) }
+    private var health: HookHealth { model.app?.health(for: agent).hookHealth ?? .ok }
+
+    var body: some View {
+        LabeledContent(L10n.name(agent)) {
+            HStack {
+                Text(L10n.t(status)).foregroundStyle(.secondary)
+                if !installed { Button(L10n.t("codex.offer.connect")) { connect() } }
+                if used || installed { Button(L10n.t("tool.manage")) { managing = true } }
+            }
+        }
+        .sheet(isPresented: $managing) { ToolSheet(model: model, agent: agent) }
+        if used || installed, health == .untrusted {
+            TrustSteps()
+        } else if used || installed, health != .ok, let monitor = model.app?.health(for: agent), installed {
+            HealthLine(health: monitor, agent: agent)
+        }
+        if !managing, let message = model.messages[agent] {
+            Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var status: String {
+        if !installed { return "tool.notConnected" }
+        switch health {
+        case .ok: return "tool.connected"
+        case .untrusted: return "tool.oneStepLeft"
+        default: return "tool.problem"
+        }
+    }
+
+    private func connect() {
+        Task {
+            if agent == .codex { await model.detectCodexHome() } else { await model.detectClaudeConfig() }
+            model.installHooks(for: agent)
+        }
+    }
+}
+
+/// The file Pinch's hooks are in, the last signal, and connecting again or disconnecting.
+struct ToolSheet: View {
+    @Bindable var model: SettingsViewModel
+    let agent: Agent
+    @Environment(\.dismiss) private var dismiss
+
+    private var installed: Bool { model.installed[agent] ?? false }
+    private var custom: Bool { (agent == .codex ? model.preferences.value.codexHome : model.preferences.value.claudeSettingsPath) != nil }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.name(agent)).font(.headline)
+            if let health = model.app?.health(for: agent) { HealthLine(health: health, agent: agent) }
+            Text(L10n.f("onboarding.step1.file", model.hooks(for: agent).settingsURL.path))
+                .foregroundStyle(.secondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                if agent == .codex {
+                    Button(L10n.t("settings.hooks.choose.codex")) { model.chooseCodexHome() }
+                    if custom { Button(L10n.t("settings.hooks.default.codex")) { model.useDefaultCodexHome() } }
+                } else {
+                    Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }
+                    if custom { Button(L10n.t("settings.hooks.default")) { model.useDefaultSettingsFile() } }
                 }
-                if let message = model.hookMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+            }
+            if let message = model.messages[agent] {
+                Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            HStack {
+                Button(L10n.t(installed ? "tool.reconnect" : "codex.offer.connect")) { model.installHooks(for: agent) }
+                Button(L10n.t("tool.disconnect")) {
+                    model.removeHooks(for: agent)
+                    if model.installed[agent] == false { dismiss() }   // a failure stays here to read
                 }
+                .disabled(!installed)
+                Spacer()
+                Button(L10n.t("onboarding.done")) {
+                    model.messages[agent] = nil
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+}
+
+/// The step only the person can do: trusting Pinch's hooks in Codex.
+struct TrustSteps: View {
+    @State private var copied = false
+
+    static var text: String { (1...3).map { "\($0). " + L10n.t("codex.trust.step\($0)") }.joined(separator: "\n") }
+
+    static func copyCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("/hooks", forType: .string)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(L10n.t("codex.trust.title"), systemImage: "hand.raised").foregroundStyle(.orange)
+            Text(Self.text).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+            Button(L10n.t(copied ? "codex.trust.copied" : "codex.trust.copy")) {
+                Self.copyCommand()
+                copied = true
             }
         }
     }

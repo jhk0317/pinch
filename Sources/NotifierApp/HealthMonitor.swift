@@ -16,7 +16,8 @@ final class HealthMonitor {
     var hookHealth: HookHealth = .ok
     var selfTest: SelfTest = .idle
 
-    var isHealthy: Bool { hookHealth == .ok }
+    /// Hooks waiting for the person's trust aren't broken: there is a step left.
+    var isHealthy: Bool { hookHealth == .ok || hookHealth == .untrusted }
 
     /// Called for every drained event.
     func record(_ events: [HookEvent], now: Date) {
@@ -28,8 +29,11 @@ final class HealthMonitor {
         }
     }
 
-    func check(_ hooks: HookSetup) {
-        hookHealth = HealthCheck.evaluate(settings: try? SettingsFile(url: hooks.settingsURL).read(), command: hooks.command)
+    func check(_ hooks: HookSetup, trust: CodexTrust = .unknown) {
+        var found = HealthCheck.evaluate(settings: try? SettingsFile(url: hooks.settingsURL).read(), command: hooks.command, agent: hooks.agent)
+        if found == .ok, trust == .untrusted { found = .untrusted }
+        if found == .ok, trust == .disabled { found = .disabled }
+        if hookHealth != found { hookHealth = found }
     }
 
     /// Runs the installed helper the way Claude Code would, with an event the app recognises but the
@@ -39,6 +43,7 @@ final class HealthMonitor {
         let payload = #"{"session_id":"\#(Self.selfTestSessionID)","hook_event_name":"SessionStart","source":"selftest"}"#
         let process = Process()
         process.executableURL = hooks.paths.hookExecutable
+        process.arguments = hooks.agent == .codex ? ["codex"] : []
         var environment = ProcessInfo.processInfo.environment
         environment["CLAUDE_CODE_ENTRYPOINT"] = "sdk-selftest"
         process.environment = environment

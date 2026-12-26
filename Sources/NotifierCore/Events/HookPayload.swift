@@ -10,8 +10,10 @@ public enum HookPayloadError: Error, Equatable {
 public enum HookPayload {
     public static let maxTextLength = 200
 
+    /// `agent`: the tool that ran the hook, from the helper's argument. The environment can't tell: Codex
+    /// started inside a Claude Code session inherits Claude's variables, which are ignored for it.
     public static func makeEvent(
-        payload: Data, environment: [String: String], claudePID: Int32?, tty: String?, now: Date
+        agent: Agent = .claude, viaServer: Bool = false, payload: Data, environment: [String: String], claudePID: Int32?, tty: String?, now: Date
     ) throws -> HookEvent {
         guard let object = try? JSONSerialization.jsonObject(with: payload),
               let fields = object as? [String: Any]
@@ -21,6 +23,10 @@ public enum HookPayload {
         }
         guard let event = fields["hook_event_name"] as? String else {
             throw HookPayloadError.missingField("hook_event_name")
+        }
+        if agent == .codex {
+            return codexEvent(fields, event: event, sessionID: sessionID, environment: environment,
+                              pid: claudePID, tty: tty, viaServer: viaServer, now: now)
         }
         let origin = Origin(
             termProgram: environment["TERM_PROGRAM"],
@@ -53,6 +59,36 @@ public enum HookPayload {
             sessionCronCount: count(fields["session_crons"]),
             stopHookActive: fields["stop_hook_active"] as? Bool,
             origin: origin
+        )
+    }
+
+    private static func codexEvent(
+        _ fields: [String: Any], event: String, sessionID: String, environment: [String: String],
+        pid: Int32?, tty: String?, viaServer: Bool, now: Date
+    ) -> HookEvent {
+        let transcript = fields["transcript_path"] as? String
+        return HookEvent(
+            ts: now.timeIntervalSince1970,
+            event: event,
+            sessionID: sessionID,
+            cwd: fields["cwd"] as? String,
+            transcriptPath: transcript,
+            prompt: truncated((fields["prompt"] as? String).map(PromptText.withoutInjectedContext)),
+            toolName: fields["tool_name"] as? String,
+            source: fields["source"] as? String,
+            reason: fields["reason"] as? String,
+            stopHookActive: fields["stop_hook_active"] as? Bool,
+            agent: .codex,
+            turnID: fields["turn_id"] as? String,
+            origin: Origin(
+                termProgram: environment["TERM_PROGRAM"],
+                itermSessionID: environment["ITERM_SESSION_ID"],
+                termSessionID: environment["TERM_SESSION_ID"],
+                bundleID: environment["__CFBundleIdentifier"],
+                entrypoint: transcript.flatMap(CodexTranscript.entrypoint(path:)),
+                claudePID: pid,
+                tty: tty,
+                viaServer: viaServer ? true : nil)
         )
     }
 
