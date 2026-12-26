@@ -38,8 +38,6 @@ public enum NameLength: String, Codable, Sendable, CaseIterable {
 public enum MenuBarLayout: String, Codable, Sendable, CaseIterable {
     /// One item, both characters.
     case sideBySide
-    /// An item per tool.
-    case separate
     /// One item with the character of the tool used last.
     case latest
     /// Always this one. It speaks for both tools; the other still jumps out with its own alerts.
@@ -136,7 +134,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         nameLength = try c.decodeIfPresent(NameLength.self, forKey: .nameLength) ?? d.nameLength
         let known = try c.decodeIfPresent([String].self, forKey: .agents)?.compactMap(Agent.init(rawValue:)) ?? []
         agents = known.isEmpty ? d.agents : Array(Set(known)).sorted()
-        menuBarLayout = try c.decodeIfPresent(MenuBarLayout.self, forKey: .menuBarLayout) ?? d.menuBarLayout
+        // A layout this version doesn't have is only the default one, not the loss of every other setting.
+        menuBarLayout = try c.decodeIfPresent(String.self, forKey: .menuBarLayout).flatMap(MenuBarLayout.init(rawValue:)) ?? d.menuBarLayout
         codexHome = try c.decodeIfPresent(String.self, forKey: .codexHome)
         codexUsage = try c.decodeIfPresent(Bool.self, forKey: .codexUsage) ?? d.codexUsage
         codexOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .codexOfferDismissed) ?? d.codexOfferDismissed

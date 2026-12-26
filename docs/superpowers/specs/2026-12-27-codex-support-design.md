@@ -182,3 +182,13 @@ Names in code, exact wording, the tool marker's look, spacing between characters
 The menu-bar setting also offers "Clawd only" and "Codex only". The character shown speaks for both tools: its badge
 counts both, it types while either works, and it warns about either's hooks. The other tool's character still jumps
 out with its alerts, from behind the one shown, which stays in the menu bar. Usage beside it is its own tool's.
+
+## Added after a UX review: less on screen (2026-12-27)
+
+- Menu: hooks that work take no row (only a problem, or that no signal has come yet, shows). With both tools, the usage
+  page is a link beside the tool's name.
+- Settings › General: one row per tool ("Connected", "Manage…"); its file, last signal, "Connect again" and "Disconnect"
+  are in a sheet. The Codex trust step is a numbered list with a "Copy /hooks" button, the same in the first run.
+- The "Separate icons" layout is gone: both icons opened the same menu. A saved one reads as side by side.
+- Usage: the two settings only Claude Code has are in its section.
+- The Mac app says connect and disconnect. The Windows app still uses its own "Install" strings.

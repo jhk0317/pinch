@@ -27,7 +27,7 @@ final class MenuBuilder: NSObject {
             usage.forEach(menu.addItem)
             menu.addItem(.separator())
         }
-        for agent in model.preferences.agents { menu.addItem(healthItem(model, agent, now: now)) }
+        for agent in model.preferences.agents { if let item = healthItem(model, agent) { menu.addItem(item) } }
         if model.offersCodex { menu.addItem(action(L10n.t("menu.connectCodex"), #selector(connectCodex))) }
         if model.badgeCount > 0 {
             let shortcut = model.preferences.hotKey.label
@@ -162,7 +162,7 @@ final class MenuBuilder: NSObject {
         var items: [NSMenuItem] = []
         for agent in model.preferences.agents {
             let own = agent == .codex ? codexUsageItems(model) : claudeUsageItems(model, now: now)
-            if both, !own.isEmpty { items.append(.sectionHeader(title: L10n.name(agent))) }
+            if both, !own.isEmpty { items.append(usageHeader(model, agent)) }
             items += own
         }
         return items
@@ -170,15 +170,28 @@ final class MenuBuilder: NSObject {
 
     private func codexUsageItems(_ model: AppModel) -> [NSMenuItem] {
         guard model.preferences.codexUsage else { return [] }
-        let details = action(L10n.t("menu.usageDetails", .codex), #selector(openCodexUsagePage))
+        let details = model.preferences.agents.count > 1 ? [] : [action(L10n.t("menu.usageDetails", .codex), #selector(openCodexUsagePage))]
         guard model.codex.usage != nil else {
             let state = model.codex.menu
             let key = state.refreshing ? "usage.refreshing" : state.problem.map { L10n.key("menu." + UsageMenuView.key($0), .codex) } ?? "menu.usageWaiting.codex"
             let note = NSMenuItem(title: L10n.t(key), action: nil, keyEquivalent: "")
             note.isEnabled = false
-            return [note] + (state.refreshing ? [] : [action(L10n.t("menu.usageRefresh"), #selector(refreshCodexUsage))]) + [details]
+            return [note] + (state.refreshing ? [] : [action(L10n.t("menu.usageRefresh"), #selector(refreshCodexUsage))]) + details
         }
-        return [usageBars(UsageMenuView(state: model.codex.menu, agent: .codex, refresh: { [weak model] in model?.refreshCodexUsage() })), details]
+        return [usageBars(UsageMenuView(state: model.codex.menu, agent: .codex, refresh: { [weak model] in model?.refreshCodexUsage() }))] + details
+    }
+
+    /// With both tools: the tool's name, and its usage page as a link instead of a row of its own.
+    private func usageHeader(_ model: AppModel, _ agent: Agent) -> NSMenuItem {
+        let item = NSMenuItem()
+        let shows = agent == .codex || model.usageInstalled
+        let view = NSHostingView(rootView: UsageMenuHeader(agent: agent, details: shows ? { [weak model, weak item] in
+            item?.menu?.cancelTracking()
+            model?.openUsagePage(agent)
+        } : nil))
+        view.frame = NSRect(origin: .zero, size: NSSize(width: UsageMenuView.width, height: view.fittingSize.height))
+        item.view = view
+        return item
     }
 
     private func usageBars(_ content: UsageMenuView) -> NSMenuItem {
@@ -193,6 +206,7 @@ final class MenuBuilder: NSObject {
         guard model.usageInstalled else {
             return model.preferences.usageOfferDismissed ? [] : [action(L10n.t("menu.usageTurnOn"), #selector(turnOnUsage))]
         }
+        let details = model.preferences.agents.count > 1 ? [] : [action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
         guard model.usage != nil else {
             let waiting = NSMenuItem(title: L10n.t("menu.usageWaiting"), action: nil, keyEquivalent: "")
             waiting.isEnabled = false
@@ -210,29 +224,30 @@ final class MenuBuilder: NSObject {
                 }
                 items.append(action(L10n.t("menu.usageRefresh"), #selector(refreshUsage)))
             }
-            return items + [action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+            return items + details
         }
-        return [usageBars(UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() })), action(L10n.t("menu.usageDetails"), #selector(openUsagePage))]
+        return [usageBars(UsageMenuView(state: model.usageMenu, refresh: { [weak model] in model?.refreshUsage() }))] + details
     }
 
     // MARK: health
 
-    private func healthItem(_ model: AppModel, _ agent: Agent, now: Date) -> NSMenuItem {
+    /// Nothing while the hooks work (Settings has the last signal): a problem, or that no signal has come yet.
+    private func healthItem(_ model: AppModel, _ agent: Agent) -> NSMenuItem? {
         let key: String
         let health = model.health(for: agent)
         switch health.hookHealth {
         case .ok:
-            let text = health.lastEventAt.map { L10n.f(L10n.key("health.lastEvent", agent), Self.elapsed(since: $0, now: now)) } ?? L10n.t("health.noEventYet", agent)
-            let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+            guard health.lastEventAt == nil else { return nil }
+            let item = NSMenuItem(title: L10n.t("health.noEventYet", agent), action: nil, keyEquivalent: "")
             item.isEnabled = false
             return item
-        case .notInstalled: key = "health.notInstalled"
+        case .notInstalled: key = "health.notConnected"
         case .disabled: key = "health.disabled"
         case .unreadable: key = "health.unreadable"
         case .untrusted: key = "health.untrusted"
         }
         let text = L10n.t(key, agent)
-        let item = action(text, #selector(openSettings))
+        let item = action(text, #selector(openConnections))
         let mark = NSTextAttachment()
         mark.image = SessionMarkerImage.dot(StatusDotImage.color(.warning))
         mark.bounds = NSRect(origin: NSPoint(x: 0, y: -1), size: SessionMarkerImage.size)
@@ -294,6 +309,7 @@ final class MenuBuilder: NSObject {
     @objc private func endSnooze() { model?.endSnooze() }
     @objc private func dismissAll() { model?.acknowledgeAll() }
     @objc private func jumpNewest() { model?.jumpToNewest() }
+    @objc private func openConnections() { model?.openSettings(tab: 0) }
     @objc private func openSettings() { model?.openSettings() }
     @objc private func checkForUpdates() { model?.updater?.checkForUpdates() }
     @objc private func restartToUpdate() { model?.updater?.installNowFromMenu() }

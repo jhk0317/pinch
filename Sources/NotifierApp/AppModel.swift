@@ -598,7 +598,11 @@ final class AppModel {
         let result = NSAlert()
         if settingsModel.installHooks(for: .codex) {
             result.messageText = L10n.t("codex.trust.title")
-            result.informativeText = L10n.t("codex.trust.body")
+            result.informativeText = TrustSteps.text
+            result.addButton(withTitle: L10n.t("codex.trust.copy"))
+            result.addButton(withTitle: L10n.t("codex.trust.later")).keyEquivalent = "\u{1b}"
+            if result.runModal() == .alertFirstButtonReturn { TrustSteps.copyCommand() }
+            return
         } else {
             result.alertStyle = .warning
             result.messageText = settingsModel.messages[.codex] ?? ""

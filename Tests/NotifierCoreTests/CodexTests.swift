@@ -174,6 +174,13 @@ private let served = Origin(itermSessionID: "w9t9p9:STALE", termSessionID: "STAL
     #expect(CodexTerminal.resolve(served, cwd: "/w/api", terminals: [terminal(3)], claimed: [], known: known).claudePID == 3)
 }
 
+@Test func anUnknownMenuBarLayoutKeepsTheOtherSettings() throws {
+    let saved = Data(#"{"menuBarLayout":"separate","soundEnabled":false,"agents":["claude","codex"]}"#.utf8)
+    let preferences = try JSONDecoder().decode(AppPreferences.self, from: saved)
+    #expect(preferences.menuBarLayout == .sideBySide)
+    #expect(preferences.soundEnabled == false && preferences.agents == [.claude, .codex])
+}
+
 @Test func aDirectHookIsTakenAtItsWordAndAnEditorsServerOpensTheEditor() {
     var direct = served
     direct.viaServer = nil
@@ -253,7 +260,6 @@ func trustIsReadForPinchsHooksOnly(status: String, enabled: Bool, expected: Code
     }
     let both: [Agent] = [.codex, .claude]
     #expect(MenuBarPlan.items(layout: .sideBySide, agents: both, latest: nil) == [[.claude, .codex]])
-    #expect(MenuBarPlan.items(layout: .separate, agents: both, latest: nil) == [[.claude], [.codex]])
     #expect(MenuBarPlan.items(layout: .latest, agents: both, latest: .codex) == [[.codex]])
     #expect(MenuBarPlan.items(layout: .claudeOnly, agents: both, latest: .codex) == [[.claude]])
     #expect(MenuBarPlan.items(layout: .codexOnly, agents: both, latest: .claude) == [[.codex]])

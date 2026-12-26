@@ -15,6 +15,31 @@ final class UsageMenuState {
     var problem: UsageRefreshProblem?
 }
 
+/// A tool's name above its bars, with a link to its usage page (Settings › Usage has it for the keyboard).
+struct UsageMenuHeader: View {
+    let agent: Agent
+    let details: (() -> Void)?
+
+    var body: some View {
+        HStack {
+            Text(L10n.name(agent)).fontWeight(.semibold)
+            Spacer()
+            if let details {
+                Button(action: details) { Label(L10n.t("usage.details"), systemImage: "arrow.up.forward") }
+                    .buttonStyle(.borderless)
+                    .help(L10n.t("menu.usageDetails", agent))
+                    .accessibilityLabel(L10n.t("menu.usageDetails", agent))
+            }
+        }
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .padding(.leading, 22)
+        .padding(.trailing, 14)
+        .padding(.top, 5)
+        .frame(width: UsageMenuView.width)
+    }
+}
+
 /// The top of the menu (spec §5.11, the mockup's option 1): one row per window with a bar, the
 /// percentage and when it resets, then when Claude Code last confirmed the numbers and a refresh button.
 struct UsageMenuView: View {

@@ -116,8 +116,9 @@ window offers the tools it finds; later, choose **Connect Codex…** in the menu
 its own character, a blue robot with a cloud for a head, which jumps out when a Codex session finishes or waits for
 approval.
 
-- Codex runs new hooks only after you trust them: type `/hooks` in Codex and trust Pinch's.
-- With both tools connected, Settings › General › Menu bar characters shows them side by side, as two icons, one at
+- Codex runs new hooks only after you trust them: type `/hooks` in Codex and trust Pinch's. Settings › General shows
+  the steps until you have.
+- With both tools connected, Settings › General › Menu bar characters shows them side by side, one at
   a time (the tool you used last), or always just Clawd or just Codex. Alerts from both tools jump out either way.
 - Usage comes from your own Codex (`codex app-server`), which Pinch asks in the background. No model runs, and Pinch
   never reads your Codex credentials.

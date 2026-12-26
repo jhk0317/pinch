@@ -16,6 +16,15 @@ struct UsageSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Button(L10n.t("menu.usageDetails")) { model.app?.openUsagePage() }
+                Toggle(L10n.t("settings.usage.startNextSession"), isOn: model.binding(\.startNextSession))
+                    .disabled(!model.usageInstalled)
+                Text(L10n.t("settings.usage.startNextSession.caption")).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if model.usageChained {
+                    Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
+                } else {
+                    Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
+                }
               }
             }
             if model.preferences.value.agents.contains(.codex) {
@@ -24,22 +33,13 @@ struct UsageSettings: View {
                     Button(L10n.t("menu.usageDetails", .codex)) { model.app?.openUsagePage(.codex) }
                 }
             }
-            Section {
+            Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t("settings.usage.refresh"), selection: model.binding(\.usageRefreshInterval)) {
                     ForEach(UsageRefreshPolicy.intervals, id: \.self) { seconds in
                         Text(L10n.t("settings.usage.refresh.\(Int(seconds))")).tag(seconds)
                     }
                     Text(L10n.t("settings.usage.refresh.off")).tag(TimeInterval(0))
                 }
-                if model.preferences.value.agents.contains(.claude) {
-                    Toggle(L10n.t(model.preferences.value.agents.count > 1 ? "settings.usage.startNextSession.both" : "settings.usage.startNextSession"),
-                           isOn: model.binding(\.startNextSession))
-                        .disabled(!model.usageInstalled)
-                    Text(L10n.t("settings.usage.startNextSession.caption")).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            Section(L10n.t("settings.usage.display")) {
                 Picker(L10n.t(model.preferences.value.agents == [.claude] ? "settings.usage.menuBar" : "settings.usage.menuBar.any"), selection: model.binding(\.usageMenuBar)) {
                     Text(L10n.t("settings.usage.menuBar.always")).tag(UsageMenuBarMode.always)
                     Text(L10n.t("settings.usage.menuBar.whenWarning")).tag(UsageMenuBarMode.whenWarning)
@@ -51,13 +51,6 @@ struct UsageSettings: View {
                     }
                 }
                 .disabled(model.preferences.value.usageMenuBar == .off)
-                if !model.preferences.value.agents.contains(.claude) {
-                    EmptyView()
-                } else if model.usageChained {
-                    Toggle(L10n.t("settings.usage.underOwnLine"), isOn: model.binding(\.usageUnderOwnLine))
-                } else {
-                    Toggle(L10n.t("settings.usage.terminal"), isOn: model.binding(\.usageInTerminal))
-                }
             }
             Section(L10n.t("settings.usage.alerts")) {
                 ThresholdEditor(title: L10n.t("usage.session"), values: model.binding(\.sessionThresholds))

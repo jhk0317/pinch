@@ -1,8 +1,7 @@
 import AppKit
 import NotifierCore
 
-/// The menu-bar items: one, or one per tool (Settings › General › Menu bar characters). Every item opens the
-/// same menu.
+/// The menu-bar item and the characters in it (Settings › General › Menu bar characters).
 @MainActor
 final class MenuBarController {
     private let skins: [Agent: Skin]

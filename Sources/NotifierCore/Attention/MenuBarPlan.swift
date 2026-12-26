@@ -10,7 +10,6 @@ public enum MenuBarPlan {
         case .sideBySide: return [agents]
         case .claudeOnly: return [[.claude]]
         case .codexOnly: return [[.codex]]
-        case .separate: return agents.map { [$0] }
         case .latest: return [[latest.flatMap { agents.contains($0) ? $0 : nil } ?? agents[0]]]
         }
     }

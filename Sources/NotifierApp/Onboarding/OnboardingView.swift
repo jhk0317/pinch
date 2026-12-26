@@ -64,15 +64,12 @@ struct OnboardingView: View {
             }
             if installed { selfTestLine }
             HStack {
-                if chosen.contains(.claude) {
-                    Button(L10n.t("settings.hooks.choose")) { model.chooseSettingsFile() }.disabled(installed)
-                }
                 Spacer()
                 Button(L10n.t("onboarding.skip")) { step = 2 }
                 if installed {
                     Button(L10n.t("onboarding.next")) { step = 2 }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button(L10n.t("onboarding.install")) {
+                    Button(L10n.t("codex.offer.connect")) {
                         model.preferences.update { $0.agents = chosen.sorted() }
                         // Every one, even after a failure: each says what went wrong under its own name.
                         let results = chosen.sorted().map { model.installHooks(for: $0) }
@@ -99,6 +96,8 @@ struct OnboardingView: View {
             if chosen.contains(agent) {
                 Group {
                     Text(L10n.f("onboarding.step1.file", model.hooks(for: agent).settingsURL.path)).font(.callout.monospaced()).textSelection(.enabled)
+                    Button(L10n.t("settings.hooks.choose", agent)) { if agent == .codex { model.chooseCodexHome() } else { model.chooseSettingsFile() } }
+                        .controlSize(.small).disabled(installed)
                     Text(L10n.f("onboarding.step1.events", HookInstaller.events(for: agent).joined(separator: ", "))).font(.caption).foregroundStyle(.secondary)
                     if let message = model.messages[agent] {
                         Text(message).font(.caption).foregroundStyle(model.installed[agent] == true ? Color.secondary : Color.red).textSelection(.enabled)
@@ -160,13 +159,13 @@ struct OnboardingView: View {
             if installed || anyInstalled {
                 ForEach(Agent.allCases.filter { model.installed[$0] == true }, id: \.self) { agent in
                     if agent == .codex, model.app?.codexHealth.lastInteractiveEventAt == nil {
-                        Label(L10n.t("codex.trust.body"), systemImage: "hand.raised").fixedSize(horizontal: false, vertical: true)
+                        TrustSteps()
                     }
                     Text(L10n.t("onboarding.signal.ask", agent)).fixedSize(horizontal: false, vertical: true)
                     TimelineView(.periodic(from: .now, by: 1)) { context in signalStatus(agent, now: context.date) }
                 }
             } else {
-                Label(L10n.t(words("onboarding.signal.skipped")), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                Label(L10n.t(words("onboarding.notConnected")), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Divider()
