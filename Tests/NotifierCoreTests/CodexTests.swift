@@ -255,6 +255,8 @@ func trustIsReadForPinchsHooksOnly(status: String, enabled: Bool, expected: Code
     #expect(MenuBarPlan.items(layout: .sideBySide, agents: both, latest: nil) == [[.claude, .codex]])
     #expect(MenuBarPlan.items(layout: .separate, agents: both, latest: nil) == [[.claude], [.codex]])
     #expect(MenuBarPlan.items(layout: .latest, agents: both, latest: .codex) == [[.codex]])
+    #expect(MenuBarPlan.items(layout: .claudeOnly, agents: both, latest: .codex) == [[.claude]])
+    #expect(MenuBarPlan.items(layout: .codexOnly, agents: both, latest: .claude) == [[.codex]])
 }
 
 @Test func theLatestToolIsTheNewestAlertsElseTheLastActive() throws {

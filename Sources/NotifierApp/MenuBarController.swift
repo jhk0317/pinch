@@ -49,11 +49,10 @@ final class MenuBarController {
         applyHidden()
     }
 
-    /// A character that shares its spot ("One at a time") leaves it empty too.
+    /// Only its own spot is left empty: a character without one jumps out from behind the one shown.
     private func applyHidden() {
-        let homeless = out.contains { agent in !items.contains { $0.agents.contains(agent) } }
         for item in items {
-            for agent in Agent.allCases { item.setHidden(out.contains(agent) || homeless, for: agent) }
+            for agent in Agent.allCases { item.setHidden(out.contains(agent), for: agent) }
         }
     }
 

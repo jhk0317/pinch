@@ -529,14 +529,14 @@ final class AppModel {
     func refreshUI() {
         let now = Date(), plan = menuBarPlan
         menuBar?.show(plan)
-        // One character for both tools also counts both tools' sessions.
+        // One character for both tools speaks for both: their sessions, their work, a problem with either.
         let shared = plan == [[plan[0][0]]] && preferences.agents.count > 1
         for agent in Agent.allCases {
-            let working = store.sessions.values.contains { $0.agent == agent && $0.hasActivity && $0.state == .working }
+            let working = store.sessions.values.contains { (shared || $0.agent == agent) && $0.hasActivity && $0.state == .working }
             let state = StatusItemController.State(
                 working: working, badge: shared ? badgeCount : attention[agent]?.badgeCount ?? 0,
                 sleeping: preferences.stopsJump(at: now, sharing: sharing),
-                warning: preferences.onboardingDone && uses(agent) && !health(for: agent).isHealthy)
+                warning: preferences.onboardingDone && (shared ? preferences.agents : [agent]).contains { uses($0) && !health(for: $0).isHealthy })
             let reading = agent == .claude ? (usageInstalled ? usage : nil) : codex.usage
             menuBar?.update(agent, state: state, usage: UsageDisplay.menuBarItems(
                 reading, mode: preferences.usageMenuBar, figure: preferences.usageMenuBarFigure, now: now))

@@ -323,6 +323,10 @@ struct GeneralSettings: View {
                     Picker(L10n.t("settings.menuBar.layout"), selection: model.binding(\.menuBarLayout)) {
                         ForEach(MenuBarLayout.allCases, id: \.self) { Text(L10n.t("settings.menuBar.layout.\($0.rawValue)")).tag($0) }
                     }
+                    if [.claudeOnly, .codexOnly].contains(model.preferences.value.menuBarLayout) {
+                        Text(L10n.t("settings.menuBar.layout.only.caption")).font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             ForEach(Agent.allCases, id: \.self) { ToolSection(model: model, agent: $0) }

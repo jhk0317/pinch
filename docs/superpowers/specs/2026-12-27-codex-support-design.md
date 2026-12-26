@@ -176,3 +176,9 @@ quickly that then runs longer than 5 seconds can therefore look like a wait and 
 ## Left to the builder
 
 Names in code, exact wording, the tool marker's look, spacing between characters, and the pixel grid.
+
+## Added after QA: always one character (2026-12-27)
+
+The menu-bar setting also offers "Clawd only" and "Codex only". The character shown speaks for both tools: its badge
+counts both, it types while either works, and it warns about either's hooks. The other tool's character still jumps
+out with its alerts, from behind the one shown, which stays in the menu bar. Usage beside it is its own tool's.

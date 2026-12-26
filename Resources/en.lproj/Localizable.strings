@@ -325,6 +325,9 @@
 "settings.menuBar.layout.sideBySide" = "Side by side";
 "settings.menuBar.layout.separate" = "Separate icons";
 "settings.menuBar.layout.latest" = "One at a time (last used)";
+"settings.menuBar.layout.claudeOnly" = "Clawd only";
+"settings.menuBar.layout.codexOnly" = "Codex only";
+"settings.menuBar.layout.only.caption" = "Alerts from both tools still jump out, and the badge counts both. The usage shown is this character's.";
 "settings.usage.show.codex" = "Show Codex usage";
 "settings.usage.menuBar.any" = "In the menu bar";
 "settings.usage.startNextSession.both" = "Start Claude's next session right away";

@@ -42,6 +42,8 @@ public enum MenuBarLayout: String, Codable, Sendable, CaseIterable {
     case separate
     /// One item with the character of the tool used last.
     case latest
+    /// Always this one. It speaks for both tools; the other still jumps out with its own alerts.
+    case claudeOnly, codexOnly
 }
 
 /// User settings (spec §5.7). Every key is optional when decoding, so older or partial

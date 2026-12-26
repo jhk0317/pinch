@@ -325,6 +325,9 @@
 "settings.menuBar.layout.sideBySide" = "나란히";
 "settings.menuBar.layout.separate" = "아이콘 두 개";
 "settings.menuBar.layout.latest" = "하나씩 (최근에 쓴 쪽)";
+"settings.menuBar.layout.claudeOnly" = "Clawd만";
+"settings.menuBar.layout.codexOnly" = "Codex만";
+"settings.menuBar.layout.only.caption" = "두 도구의 알림은 그대로 튀어나오고, 배지도 둘을 합쳐서 세요. 사용량은 이 캐릭터의 도구 것만 보여요.";
 "settings.usage.show.codex" = "Codex 사용량 보기";
 "settings.usage.menuBar.any" = "메뉴 막대에 표시";
 "settings.usage.startNextSession.both" = "초기화되면 Claude 새 세션 바로 시작";

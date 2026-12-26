@@ -117,8 +117,8 @@ its own character, a blue robot with a cloud for a head, which jumps out when a 
 approval.
 
 - Codex runs new hooks only after you trust them: type `/hooks` in Codex and trust Pinch's.
-- With both tools connected, Settings › General › Menu bar characters shows them side by side, as two icons, or one at
-  a time (the tool you used last).
+- With both tools connected, Settings › General › Menu bar characters shows them side by side, as two icons, one at
+  a time (the tool you used last), or always just Clawd or just Codex. Alerts from both tools jump out either way.
 - Usage comes from your own Codex (`codex app-server`), which Pinch asks in the background. No model runs, and Pinch
   never reads your Codex credentials.
 - When two Codex terminals are open in the same folder, Pinch may open the terminal app instead of the exact tab.
