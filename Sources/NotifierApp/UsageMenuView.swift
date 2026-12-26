@@ -19,6 +19,7 @@ final class UsageMenuState {
 /// percentage and when it resets, then when Claude Code last confirmed the numbers and a refresh button.
 struct UsageMenuView: View {
     let state: UsageMenuState
+    var agent = Agent.claude
     let refresh: () -> Void
 
     static let width: CGFloat = 400
@@ -43,9 +44,9 @@ struct UsageMenuView: View {
             HStack(spacing: 6) {
                 Text(L10n.f("usage.from", Self.ago(reading.observedAt, now: now)))
                 if let problem = state.problem, !state.refreshing {
-                    Text(L10n.t(Self.key(problem)))
+                    Text(L10n.t(Self.key(problem), agent))
                         .foregroundStyle(Color(nsColor: .systemOrange))
-                        .help(L10n.t(Self.key(problem) + ".help"))
+                        .help(L10n.t(Self.key(problem) + ".help", agent))
                 }
                 Spacer(minLength: 8)
                 if state.refreshing {
@@ -56,7 +57,7 @@ struct UsageMenuView: View {
                         Label(L10n.t("usage.refresh"), systemImage: "arrow.clockwise")
                     }
                     .buttonStyle(.borderless)
-                    .help(L10n.t("usage.refreshHelp"))
+                    .help(L10n.t("usage.refreshHelp", agent))
                 }
             }
             .font(.system(size: 11))

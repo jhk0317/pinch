@@ -72,3 +72,11 @@ the Windows core (`windows/src/Pinch.Core`) already has, and what is left.
   needs porting too.
 - Check on Windows: a session is matched to its terminal tab on the uncut name; check a tab is still found when the
   name is `folder · aiTitle`.
+
+## 8. Codex support
+
+- Seen on the Mac: alerts, sessions and usage for Codex, with its own character; either tool alone or both, and
+  a setting for how the menu bar shows them (`docs/superpowers/specs/2026-12-27-codex-support-design.md`).
+- Core: **not done**. Port `Agent.swift`, `CodexTerminal.swift`, `CodexServer.swift`, `MenuBarPlan.swift`, and the
+  Codex parts of `HookPayload`, `HookInstaller`, `SessionStore`, `Preferences` and `Snapshot` (tests: `CodexTests.swift`).
+- Left in the app: all of it. How Codex runs hooks on Windows, and whether its shared server exists there, is not checked.

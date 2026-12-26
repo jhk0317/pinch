@@ -109,6 +109,21 @@ or the screen is locked (a Mac that is asleep sends it when it wakes), but not w
 its limit. A minute later Pinch runs `/usage` once, even while you are away, to learn when the new
 session ends. Turn it off in Settings › Usage › Start the next session right away.
 
+## Use it with Codex (macOS)
+
+Pinch also works with [Codex](https://developers.openai.com/codex), on its own or next to Claude Code. The first-run
+window offers the tools it finds; later, choose **Connect Codex…** in the menu or go to Settings › General. Codex has
+its own character, a blue robot with a cloud for a head, which jumps out when a Codex session finishes or waits for
+approval.
+
+- Codex runs new hooks only after you trust them: type `/hooks` in Codex and trust Pinch's.
+- With both tools connected, Settings › General › Menu bar characters shows them side by side, as two icons, or one at
+  a time (the tool you used last).
+- Usage comes from your own Codex (`codex app-server`), which Pinch asks in the background. No model runs, and Pinch
+  never reads your Codex credentials.
+- When two Codex terminals are open in the same folder, Pinch may open the terminal app instead of the exact tab.
+- `codex exec` runs don't alert.
+
 ## Sounds
 
 Pinch has ten sounds, synthesized for it: Babble (the default), Thock, Marble, Clicky,
@@ -125,7 +140,7 @@ setup and can change it, and the volume, in Settings.
 3. Open Pinch. The first-run window shows what it will add to Claude Code's `settings.json` and asks
    before adding its hooks. Then you pick a sound and try a test alert.
 
-You need macOS 14 or later and Claude Code.
+You need macOS 14 or later, and Claude Code or Codex.
 
 ## Pinch for Windows
 
@@ -189,12 +204,15 @@ out in quotes. The `[ -x … ]` check keeps hooks left behind by a deleted app s
 The spool format is documented in [docs/event-schema.md](docs/event-schema.md). What each Claude
 Code client actually sends is recorded in [docs/verification.md](docs/verification.md).
 
+For Codex, Pinch adds the same kind of entry to `~/.codex/hooks.json` (or `$CODEX_HOME`), for `SessionStart`,
+`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Interrupt`, `Stop` and `SessionEnd`.
+
 ## Uninstall
 
 Choose **Uninstall Pinch…** from the menu-bar menu (also in Settings → About). After you confirm,
 Pinch:
 
-1. takes its hooks out of Claude Code's `settings.json` and leaves a backup next to it. Only the
+1. takes its hooks out of Claude Code's `settings.json` and Codex's `hooks.json`, and leaves a backup next to each. Only the
    entries Pinch added are removed. If the file can't be changed (for example, it isn't valid JSON),
    Pinch stops here and removes nothing else;
 2. turns off Open at login and resets its Automation access;

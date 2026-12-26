@@ -8,6 +8,9 @@ import NotifierCore
 struct HookSetup {
     static let settingsOverrideKey = "NOTIFIER_CLAUDE_SETTINGS"
 
+    static let codexHomeOverrideKey = "NOTIFIER_CODEX_HOME"
+
+    var agent = Agent.claude
     let paths: AppPaths
     let bundledHelper: URL
     let settingsURL: URL
@@ -26,6 +29,24 @@ struct HookSetup {
         usesTestOverride = !(environment[Self.settingsOverrideKey] ?? "").isEmpty
     }
 
+    /// Codex's hooks: `hooks.json` in `NOTIFIER_CODEX_HOME` (tests) > the user's choice (CODEX_HOME) > `~/.codex`.
+    init(paths: AppPaths, codexHome: String?, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        agent = .codex
+        self.paths = paths
+        bundledHelper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/notifier-hook")
+        let override = environment[Self.codexHomeOverrideKey].flatMap { $0.isEmpty ? nil : $0 }
+        usesTestOverride = override != nil
+        settingsURL = URL(fileURLWithPath: CodexConfig.home(custom: override ?? codexHome, userHome: FileManager.default.homeDirectoryForCurrentUser.path))
+            .appendingPathComponent("hooks.json")
+    }
+
+    /// The tool looks installed: its folder is there, or its program is in one of the usual places.
+    var toolFound: Bool {
+        let files = FileManager.default
+        if files.fileExists(atPath: settingsURL.deletingLastPathComponent().path) { return true }
+        return (agent == .codex ? CodexFinder.places : ClaudeFinder.places).contains { files.isExecutableFile(atPath: $0) }
+    }
+
     static var standardSettingsURL: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
     }
@@ -33,14 +54,16 @@ struct HookSetup {
     /// Set when `NOTIFIER_CLAUDE_SETTINGS` points at a test file.
     let usesTestOverride: Bool
 
-    var command: String { HookInstaller.command(for: paths.hookExecutable) }
+    var command: String { HookInstaller.command(for: paths.hookExecutable, agent: agent) }
     /// Finds this copy's entries only, so uninstalling a dev build leaves the real app's hooks alone.
     var helperMarker: String { HookInstaller.marker(for: paths.hookExecutable) }
 
     /// Settings files "Uninstall" cleans: the one in use and the default one. With the test override,
     /// only that file, so a dev copy never touches the real settings.
     var uninstallFiles: [URL] {
-        usesTestOverride ? [settingsURL] : Uninstaller.settingsFiles(chosen: settingsURL, standard: Self.standardSettingsURL)
+        if usesTestOverride { return [settingsURL] }
+        let standard = agent == .codex ? HookSetup(paths: paths, codexHome: nil).settingsURL : Self.standardSettingsURL
+        return Uninstaller.settingsFiles(chosen: settingsURL, standard: standard)
     }
 
     /// Copies the bundled helper to `<root>/bin/notifier-hook` when it differs, so app updates
@@ -64,7 +87,7 @@ struct HookSetup {
 
     var isInstalled: Bool {
         guard let data = try? SettingsFile(url: settingsURL).read() else { return false }
-        return HookInstaller.isInstalled(in: data, command: command)
+        return HookInstaller.isInstalled(in: data, command: command, agent: agent)
     }
 
     /// Returns the backup of the previous settings (nil when there was no file).
@@ -72,7 +95,7 @@ struct HookSetup {
     func install() throws -> URL? {
         try refreshHelper()
         let file = SettingsFile(url: settingsURL)
-        let updated = try HookInstaller.install(into: try file.read(), command: command)
+        let updated = try HookInstaller.install(into: try file.read(), command: command, agent: agent)
         return try file.write(updated, now: Date())
     }
 
@@ -94,15 +117,17 @@ struct HookSetup {
     /// Returns the backup when it changed the file.
     @discardableResult
     func upgradeIfNeeded() throws -> URL? {
-        guard let data = try SettingsFile(url: settingsURL).read(),
+        guard agent == .claude, let data = try SettingsFile(url: settingsURL).read(),   // Codex's form never changes
               HookInstaller.needsUpgrade(in: data, helper: paths.hookExecutable) else { return nil }
         return try install()
     }
 
-    static func message(for error: Error) -> String {
+    static func message(for error: Error) -> String { message(for: error, .claude) }
+
+    static func message(for error: Error, _ agent: Agent) -> String {
         switch error {
-        case InstallerError.invalidJSON: return L10n.t("error.invalidJSON")
-        case let InstallerError.unexpectedShape(key): return L10n.f("error.shape", key)
+        case InstallerError.invalidJSON: return L10n.t("error.invalidJSON", agent)
+        case let InstallerError.unexpectedShape(key): return L10n.f(L10n.key("error.shape", agent), key)
         default: return L10n.f("error.generic", error.localizedDescription)
         }
     }

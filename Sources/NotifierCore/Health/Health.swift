@@ -7,14 +7,16 @@ public enum HookHealth: Equatable, Sendable {
     /// `"disableAllHooks": true` turns every hook off, ours included.
     case disabled
     case unreadable
+    /// Codex only: installed, but the person hasn't trusted the hooks yet, so Codex skips them.
+    case untrusted
 }
 
 public enum HealthCheck {
-    public static func evaluate(settings: Data?, command: String) -> HookHealth {
+    public static func evaluate(settings: Data?, command: String, agent: Agent = .claude) -> HookHealth {
         guard let settings else { return .notInstalled }
         guard let root = try? OrderedJSON.parse(settings) else { return .unreadable }
         if root["disableAllHooks"] == .bool(true) { return .disabled }
-        return HookInstaller.isInstalled(in: settings, command: command) ? .ok : .notInstalled
+        return HookInstaller.isInstalled(in: settings, command: command, agent: agent) ? .ok : .notInstalled
     }
 }
 

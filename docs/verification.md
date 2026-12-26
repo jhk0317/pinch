@@ -68,3 +68,16 @@ Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prom
 - The bubble lives in the overlay panel, which had 520 pt left of Clawd and 80 pt right of it. A bubble over 474 pt moved right of Clawd and only 78 pt of it showed. Measured with the bubble's fonts: `71-ml-ads · ` and a Korean prompt made 381 pt at Short, 476 pt at Medium and 620 pt at Long; an English prompt made 519 pt at Long. Korean characters are almost twice as wide as Latin ones, so Medium overflowed too. QA had used English names with a short folder (`Repo`), which stayed under 474 pt.
 - Now the panel has 800 pt on each side of Clawd (within the screen). The bubble is no wider than the room on the roomier side (`OverlayGeometry.maxBubbleWidth`); a longer name is cut with "…" so the row's words still show (`BubbleText.fitted`).
 - The menu's rows put the state at a right tab stop at 380 pt; a 45-character Korean name is about 510 pt, so the menu grew past 600 pt. The menu's names stay at 20 characters whatever the setting (`SessionStore.menuNameLength`).
+
+## Codex (2026-12-27)
+
+Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
+
+- Hooks go in `$CODEX_HOME/hooks.json`. Codex skips a new or changed hook until the person trusts it, at start-up or in `/hooks`. `hooks/list` on `codex app-server` gives `trustStatus` per command; Pinch read `untrusted` before and `trusted` after.
+- The terminal app usually hands its sessions to a shared `codex app-server --listen unix://`. Hooks then run under that server (parent pid 1, no tty) with the environment of the terminal that first started it. Two sessions in two terminals both carried the first one's `ITERM_SESSION_ID`. `CodexTerminal` matched each to its own tty and iTerm session by folder.
+- Such a session's `session_meta` says `source: vscode` although it is a terminal's; its `originator` is `codex-tui`.
+- Async hooks run side by side. In a turn shorter than a second the `UserPromptSubmit` helper finished after the `Stop` one, and the session stayed "working"; `turn_id` settles it.
+- `account/rateLimits/read` gives the 5-hour and weekly windows in about a second. Signed out it answers an error.
+- `SessionEnd` was not seen when a terminal quit while the shared server ran the session; the session goes once its `codex` process is gone.
+
+Not checked live: approval requests, Esc (`Interrupt`), the VS Code extension and the ChatGPT app.

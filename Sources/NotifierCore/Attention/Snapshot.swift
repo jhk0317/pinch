@@ -8,8 +8,16 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var lastEventAt: Date?
     /// Which usage thresholds already alerted (spec §5.11). Absent in files from before 0.3.0.
     public var usage: UsageMonitor
+    /// Codex's own alerts, last event and usage alerts. Absent in files from before Codex support.
+    public var codexAttention: AttentionCenter
+    public var codexLastEventAt: Date?
+    public var codexUsage: UsageMonitor
 
-    public init(store: SessionStore, attention: AttentionCenter, lastEventAt: Date? = nil, usage: UsageMonitor = UsageMonitor()) {
+    public init(store: SessionStore, attention: AttentionCenter, lastEventAt: Date? = nil, usage: UsageMonitor = UsageMonitor(),
+                codexAttention: AttentionCenter = AttentionCenter(), codexLastEventAt: Date? = nil, codexUsage: UsageMonitor = UsageMonitor()) {
+        self.codexAttention = codexAttention
+        self.codexLastEventAt = codexLastEventAt
+        self.codexUsage = codexUsage
         self.store = store
         self.attention = attention
         self.lastEventAt = lastEventAt
@@ -22,6 +30,9 @@ public struct Snapshot: Codable, Equatable, Sendable {
         attention = try c.decode(AttentionCenter.self, forKey: .attention)
         lastEventAt = try c.decodeIfPresent(Date.self, forKey: .lastEventAt)
         usage = try c.decodeIfPresent(UsageMonitor.self, forKey: .usage) ?? UsageMonitor()
+        codexAttention = try c.decodeIfPresent(AttentionCenter.self, forKey: .codexAttention) ?? AttentionCenter()
+        codexLastEventAt = try c.decodeIfPresent(Date.self, forKey: .codexLastEventAt)
+        codexUsage = try c.decodeIfPresent(UsageMonitor.self, forKey: .codexUsage) ?? UsageMonitor()
     }
 
     /// nil for a missing or unreadable file; the app then starts fresh.

@@ -36,6 +36,8 @@ reuses it unchanged; only the helper and the app shell change per OS.
 | `background_task_count` | int? | length of `Stop.background_tasks` |
 | `background_task_ids` | [string]? | the `id` of each `Stop.background_tasks` entry, in order; absent unless every entry has one. The store compares them with the last turn end's (spec §3, 2026-12-07) |
 | `session_cron_count` | int? | length of `Stop.session_crons` |
+| `agent` | string? | `codex` from `notifier-hook codex`; absent means Claude Code |
+| `turn_id` | string? | Codex only: `turn_id`. A hook that arrives within a second after its turn ended is ignored |
 | `origin.term_program` | string? | env `TERM_PROGRAM` |
 | `origin.iterm_session_id` | string? | env `ITERM_SESSION_ID` (`w0t1p0:<UUID>`) |
 | `origin.term_session_id` | string? | env `TERM_SESSION_ID` |
@@ -44,6 +46,11 @@ reuses it unchanged; only the helper and the app shell change per OS.
 | `origin.attended` | bool? | env `CLAUDE_CODE_SESSION_ATTENDED` (`1`/`0`) |
 | `origin.claude_pid` | int? | env `CLAUDE_PID`, else the nearest `claude` ancestor |
 | `origin.tty` | string? | controlling tty of the claude process (`/dev/ttys003`) |
+| `origin.via_server` | bool? | Codex only: `true` when a `codex app-server` ran the hook, so the terminal fields are the server's. The app finds the session's own terminal (`CodexTerminal`) |
+
+For Codex, the `CLAUDE_*` variables are ignored (Codex may run inside a Claude Code session),
+`origin.claude_pid` is the nearest `codex` ancestor, and `origin.entrypoint` comes from the first line of the
+transcript: `codex-cli`, `codex-vscode`, …, or `sdk-codex-exec` for `codex exec`, which never alerts.
 
 Nothing else is copied. `tool_input`, `tool_response` and `last_assistant_message` are dropped
 on purpose, so an event stays under 4 KB.

@@ -2,6 +2,8 @@
 // on stdin. It drops one slim event file into the spool and exits. It must never fail a session,
 // so every path ends in exit(0).
 //
+// `notifier-hook codex` is the same for a Codex hook.
+//
 // `notifier-hook statusline [previous]` is Pinch's status line instead (spec §5.11): it folds the
 // usage Claude Code passes in into the saved reading, runs the status line it replaced (carried in
 // the argument) on the same input, and prints that output and/or Pinch's usage line.
@@ -14,12 +16,16 @@ func helperPaths() -> AppPaths? {
     return AppPaths.forHelper(executable: executable, environment: ProcessInfo.processInfo.environment)
 }
 
-func runHook() throws {
+func runHook(agent: Agent) throws {
     let input = FileHandle.standardInput.readDataToEndOfFile()
     let environment = ProcessInfo.processInfo.environment
     guard let paths = helperPaths() else { return }
-    let claudePID = ProcessInspector.claudePID(environment: environment, parentPID: getppid())
+    // Codex's hooks run under a shell, or under `codex` itself: the nearest `codex` above is the session's process.
+    let claudePID = agent == .codex ? ProcessInspector.codexPID(parentPID: getppid())
+        : ProcessInspector.claudePID(environment: environment, parentPID: getppid())
     let event = try HookPayload.makeEvent(
+        agent: agent,
+        viaServer: agent == .codex && ProcessInspector.isCodexServer(claudePID),
         payload: input,
         environment: environment,
         claudePID: claudePID,
@@ -119,6 +125,6 @@ let arguments = CommandLine.arguments.dropFirst()
 if arguments.first == "statusline" {
     runStatusLine(previousArgument: arguments.dropFirst().first)
 } else {
-    do { try runHook() } catch {}
+    do { try runHook(agent: arguments.first == "codex" ? .codex : .claude) } catch {}
 }
 exit(0)

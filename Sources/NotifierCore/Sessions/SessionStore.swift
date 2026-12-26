@@ -7,7 +7,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
 
     static let handledEvents: Set<String> = [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-        "PermissionRequest", "Notification", "Stop", "SessionEnd",
+        "PermissionRequest", "Notification", "Stop", "SessionEnd", "Interrupt",
     ]
     static let inputNotifications: Set<String> = ["elicitation_dialog", "elicitation_url_dialog"]
     /// Claude resumes by itself after a background task with a synthetic prompt that starts like this.
@@ -40,6 +40,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
             id: id, cwd: folder ?? "", state: .idle, stateSince: at, lastEventAt: at, origin: e.origin)
         session.lastEventAt = at
         session.origin = e.origin
+        if e.agent == .codex { session.tool = .codex }
         if e.event != "SessionStart" { session.hasActivity = true }
         if let folder { session.cwd = folder }
         if let transcript = e.transcriptPath { session.transcriptPath = transcript }
@@ -50,6 +51,16 @@ public struct SessionStore: Codable, Equatable, Sendable {
             session.state = state
             session.stateSince = at
             if !state.needsAttention { effects.append(.retract(sessionID: id)) }
+        }
+
+        if let turn = e.turnID {
+            if ["Stop", "Interrupt"].contains(e.event) {
+                session.endedTurn = turn
+            } else if turn == session.endedTurn, at.timeIntervalSince(session.stateSince) < Self.lateHookWindow {
+                // Codex runs its hooks side by side: one from before the end can arrive after it.
+                sessions[id] = session
+                return []
+            }
         }
 
         switch e.event {
@@ -81,7 +92,7 @@ public struct SessionStore: Codable, Equatable, Sendable {
             // CLI sessions send Notification(permission_prompt) only if the prompt is still open after
             // ~6 s, which is the exact signal we want; a quick approval then never alerts, and an approved
             // long-running tool never looks like a wait. Other clients fall back to the grace period.
-            if Self.usesGraceForPermissions(e.origin) {
+            if session.agent == .codex || Self.usesGraceForPermissions(e.origin) {
                 effects.append(.raise(sessionID: id, kind: .waiting, at: at.addingTimeInterval(waitingGrace)))
             }
         case "Notification":
@@ -96,6 +107,9 @@ public struct SessionStore: Codable, Equatable, Sendable {
                 session.waitingDetail = e.message
                 effects.append(.raise(sessionID: id, kind: .waiting, at: at.addingTimeInterval(waitingGrace)))
             }
+        case "Interrupt":
+            // Codex reports Esc; Claude Code doesn't, so the app reads its transcript instead (`markInterrupted`).
+            move(to: .idle)
         case "PostToolUse", "PostToolUseFailure":
             move(to: .working)
         case "PreToolUse":
@@ -107,6 +121,9 @@ public struct SessionStore: Codable, Equatable, Sendable {
         sessions[id] = session
         return effects
     }
+
+    /// A turn that a Stop hook keeps going moves on later than this, and counts as work again.
+    static let lateHookWindow: TimeInterval = 1
 
     static let graceEntrypoints: Set<String> = ["claude-vscode", "claude-desktop"]
 

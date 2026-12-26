@@ -34,6 +34,16 @@ public enum NameLength: String, Codable, Sendable, CaseIterable {
     }
 }
 
+/// How the menu bar shows the characters when both tools are connected.
+public enum MenuBarLayout: String, Codable, Sendable, CaseIterable {
+    /// One item, both characters.
+    case sideBySide
+    /// An item per tool.
+    case separate
+    /// One item with the character of the tool used last.
+    case latest
+}
+
 /// User settings (spec §5.7). Every key is optional when decoding, so older or partial
 /// stored values fall back to the defaults below.
 public struct AppPreferences: Codable, Equatable, Sendable {
@@ -78,6 +88,17 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var startNextSession = true
     public var nameLength: NameLength = .medium
 
+    /// The tools the person uses with Pinch, never empty. Hooks missing for one of these is a problem to show; the
+    /// other tool stays out of sight.
+    public var agents: [Agent] = [.claude]
+    public var menuBarLayout: MenuBarLayout = .sideBySide
+    /// `CODEX_HOME`, when it isn't `~/.codex`.
+    public var codexHome: String?
+    /// Ask Codex for its usage.
+    public var codexUsage = true
+    /// "Not now" on the menu's offer to connect Codex.
+    public var codexOfferDismissed = false
+
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -111,6 +132,17 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             try c.decodeIfPresent(TimeInterval.self, forKey: .usageRefreshInterval) ?? d.usageRefreshInterval)
         startNextSession = try c.decodeIfPresent(Bool.self, forKey: .startNextSession) ?? d.startNextSession
         nameLength = try c.decodeIfPresent(NameLength.self, forKey: .nameLength) ?? d.nameLength
+        let known = try c.decodeIfPresent([String].self, forKey: .agents)?.compactMap(Agent.init(rawValue:)) ?? []
+        agents = known.isEmpty ? d.agents : Array(Set(known)).sorted()
+        menuBarLayout = try c.decodeIfPresent(MenuBarLayout.self, forKey: .menuBarLayout) ?? d.menuBarLayout
+        codexHome = try c.decodeIfPresent(String.self, forKey: .codexHome)
+        codexUsage = try c.decodeIfPresent(Bool.self, forKey: .codexUsage) ?? d.codexUsage
+        codexOfferDismissed = try c.decodeIfPresent(Bool.self, forKey: .codexOfferDismissed) ?? d.codexOfferDismissed
+    }
+
+    /// Adds or takes out a tool. The last one stays: Pinch always shows a character.
+    public mutating func setAgent(_ agent: Agent, used: Bool) {
+        if used { agents = Array(Set(agents + [agent])).sorted() } else if agents.count > 1 { agents.removeAll { $0 == agent } }
     }
 
     public func isSnoozed(at now: Date) -> Bool {

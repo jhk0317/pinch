@@ -25,6 +25,11 @@ public struct Session: Codable, Equatable, Sendable {
     public var lastPrompt: String?
     public var waitingDetail: String?
     public var origin: Origin
+    /// The tool, when it isn't Claude Code (older saved sessions have none).
+    var tool: Agent?
+    /// Codex: the last turn that ended.
+    var endedTurn: String?
+    public var agent: Agent { tool ?? .claude }
     /// The session transcript (JSONL); read to detect Esc and permission denials, and for the title.
     public var transcriptPath: String?
     /// The session's title from its transcript (the Desktop app's name for it, or `/rename`); names it.

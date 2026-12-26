@@ -4,6 +4,11 @@ import NotifierCore
 /// Finds `claude` for the `/usage` refresh: asks the user's login shell (5 s limit), else looks in
 /// the places the installers use. A menu-bar app has neither the user's PATH nor their shell setup.
 enum ClaudeFinder {
+    static var places: [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+    }
+
     static func find() -> ClaudeLocator.Found? {
         let files = FileManager.default
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
@@ -15,7 +20,6 @@ enum ClaudeFinder {
         let home = files.homeDirectoryForCurrentUser.path
         let path = output.flatMap(ClaudeLocator.probedPath)
             ?? ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"].joined(separator: ":")
-        let candidates = ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-        return candidates.first { files.isExecutableFile(atPath: $0) }.map { ClaudeLocator.Found(executable: $0, path: path) }
+        return places.first { files.isExecutableFile(atPath: $0) }.map { ClaudeLocator.Found(executable: $0, path: path) }
     }
 }
