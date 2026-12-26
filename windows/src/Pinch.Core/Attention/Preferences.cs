@@ -79,6 +79,8 @@ public sealed class AppPreferences
         set => usageRefreshInterval = UsageRefreshPolicy.NormalizedInterval(value);
     }
     double usageRefreshInterval = UsageRefreshPolicy.DefaultInterval;
+    /// <summary>Start the next 5-hour session as soon as one resets (<see cref="SessionKickoffPolicy"/>). On unless turned off.</summary>
+    public bool StartNextSession { get; set; } = true;
     public NameLength NameLength { get; set; } = NameLength.Medium;
 
     public static AppPreferences FromJson(ReadOnlySpan<byte> json) =>

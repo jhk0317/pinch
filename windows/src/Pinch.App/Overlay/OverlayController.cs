@@ -542,12 +542,19 @@ public sealed class OverlayController : IDisposable
         return true;
     }
 
+    /// <summary>The names changed while the bubble shows (the name length in Settings, or a session's new title; Mac 1.0.2).</summary>
+    public void RefreshBubble()
+    {
+        if (!isOut || bubble.Visibility != Visibility.Visible) return;
+        ShowBubble();
+    }
+
     void ShowBubble()
     {
         if (geometry is null) return;
         var now = DateTimeOffset.Now;
         var rows = (notice?.Value ?? []).Select(n => (UsageText.Notice(n, now, model.Strings, model.Culture), n.Event is UsageEvent.LimitBack)).ToList();
-        bubble.Show(lines, overflow, rows, model.DisplayName, model.Strings);
+        bubble.Show(lines, overflow, rows, geometry.MaxBubbleWidth, model.DisplayName, model.Strings);
         // New rows only mark themselves dirty; without this the bubble would report its old (empty) size.
         bubble.InvalidateMeasure();
         bubble.UpdateLayout();

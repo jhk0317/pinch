@@ -128,6 +128,7 @@ public class AttentionVectorTests
                     var step = node!.AsObject();
                     if (step["event"] is JsonObject ev) named.Apply(HookEvent.FromJson(Bytes(ev))!, namePrefs.WaitingGrace);
                     else if (step["title"] is { } title && Str(step["session"]) is { } id) named.SetTitle(Str(title)!, id);
+                    else if (step["aiTitle"] is { } aiTitle && Str(step["session"]) is { } aiId) named.SetAiTitle(Str(aiTitle)!, aiId);
                     else throw new InvalidOperationException("bad step " + step.ToJsonString());
                 }
                 var names = new JsonObject();
@@ -136,6 +137,8 @@ public class AttentionVectorTests
             }
             case "customTitle":
                 return TranscriptProbe.CustomTitle(Str(input["tail"]) ?? "") is { } customTitle ? JsonValue.Create(customTitle) : null;
+            case "aiTitle":
+                return TranscriptProbe.AiTitle(Str(input["tail"]) ?? "") is { } aiTitleFound ? JsonValue.Create(aiTitleFound) : null;
             case "transcript":
                 return JsonValue.Create(TranscriptProbe.WasInterrupted(Str(input["tail"]) ?? ""));
             case "continuedIn":

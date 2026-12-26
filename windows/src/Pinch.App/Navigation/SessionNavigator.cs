@@ -15,28 +15,28 @@ public sealed class SessionNavigator
 {
     readonly object gate = new();
 
-    public Task Reveal(Session session, string sessionName)
+    public Task Reveal(Session session, IReadOnlyList<string> sessionNames)
     {
         var target = NavigationTarget.Resolve(session.Origin, session.Cwd);
         var id = session.Id;
-        Log.Write($"reveal {id}: target {Describe(target)}, name \"{sessionName}\"");
+        Log.Write($"reveal {id}: target {Describe(target)}, names {string.Join(", ", sessionNames.Select(n => $"\"{n}\""))}");
         return Task.Run(() =>
         {
             lock (gate)
             {
                 var watch = Stopwatch.StartNew();
                 string result;
-                try { result = Go(target, sessionName); }
+                try { result = Go(target, sessionNames); }
                 catch (Exception e) { result = "failed: " + e.GetType().Name + ": " + e.Message; }
                 Log.Write($"reveal {id}: {result} ({watch.Elapsed.TotalMilliseconds:0} ms)");
             }
         });
     }
 
-    static string Go(NavigationTarget target, string sessionName) => target switch
+    static string Go(NavigationTarget target, IReadOnlyList<string> sessionNames) => target switch
     {
-        NavigationTarget.WindowsTerminal => RevealTerminalTab(sessionName),
-        NavigationTarget.Wsl { WtSession: not null } => RevealTerminalTab(sessionName),
+        NavigationTarget.WindowsTerminal => RevealTerminalTab(sessionNames),
+        NavigationTarget.Wsl { WtSession: not null } => RevealTerminalTab(sessionNames),
         NavigationTarget.Wsl w => RevealWslConsole(w.Distro),
         NavigationTarget.VsCode v => RevealVsCode(v.Folder),
         NavigationTarget.Console c => ProcessWindows.ConsoleWindowFor(c.ClaudePid) is { } console
@@ -47,12 +47,12 @@ public sealed class SessionNavigator
     };
 
     /// <summary>The session's tab when exactly one Claude Code tab fits (<see cref="TerminalTabs.Pick"/>: its title is the name, or it is the only one), else the front Windows Terminal window.</summary>
-    static string RevealTerminalTab(string sessionName)
+    static string RevealTerminalTab(IReadOnlyList<string> sessionNames)
     {
         var windows = WindowsTerminalTabs.Read();
         if (windows.Count == 0) return "no Windows Terminal window";
         var claudeTabs = ClaudeTabs(windows.SelectMany(w => w.Tabs));
-        var picked = TerminalTabs.Pick(claudeTabs, sessionName);
+        var picked = TerminalTabs.Pick(claudeTabs, sessionNames);
         if (picked is null)
         {
             var front = windows[0];

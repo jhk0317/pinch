@@ -34,12 +34,37 @@ public class UsageVectorTests
         return results;
     }
 
+    static JsonNode Kickoff(JsonArray steps)
+    {
+        var policy = new SessionKickoffPolicy();
+        var results = new JsonArray();
+        foreach (var step in steps)
+        {
+            var result = new JsonObject();
+            if (step!["due"] is JsonObject due)
+                result["due"] = policy.IsDue(Time(due["now"]), Reading(due["reading"]), due["enabled"]?.GetValue<bool>() ?? false);
+            else if (step["begin"] is { } begin) result["began"] = policy.Begin(Time(begin));
+            else if (Str(step["finish"]) is "sent" or "failed") policy.Finish(Str(step["finish"]) == "sent", Time(step["now"]));
+            else throw new InvalidOperationException("bad kickoff step " + step.ToJsonString());
+            result["running"] = policy.Running;
+            result["failures"] = policy.Failures;
+            results.Add(result);
+        }
+        return results;
+    }
+
     [Theory, MemberData(nameof(UsageCases))]
     public void Usage(string name) => VectorFile.Check("usage.json", name, input => Str(input["fn"]) switch
     {
         "parse" => Json(UsageReading.Parse(Bytes(input["statusLine"]!), Time(input["now"]))),
         "merge" => Json(Reading(input["fresh"])!.MergedInto(Reading(input["saved"]), Time(input["now"]))),
         "refresh" => Refresh(input["steps"]!.AsArray()),
+        "kickoff" => Kickoff(input["steps"]!.AsArray()),
+        "kickoffCommand" => new JsonObject
+        {
+            ["arguments"] = JsonSerializer.SerializeToNode(SessionKickoffCommand.Arguments()),
+            ["environment"] = JsonSerializer.SerializeToNode(SessionKickoffCommand.EnvironmentFor(Str(input["settingsPath"])!, Str(input["home"])!, Existing(input).Contains)),
+        },
         "refreshOutcome" => JsonValue.Create(UsageCommand.Outcome(input["exitCode"]!.GetValue<int>(), Str(input["output"]) ?? "",
             Reading(input["saved"]), Time(input["startedAt"])).ToString().ToLowerInvariant()),
         "refreshEnvironment" => JsonSerializer.SerializeToNode(UsageCommand.EnvironmentFor(Str(input["settingsPath"])!, Str(input["home"])!, Existing(input).Contains)),

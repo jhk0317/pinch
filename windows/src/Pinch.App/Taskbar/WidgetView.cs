@@ -10,8 +10,9 @@ using Pinch.Core;
 
 namespace Pinch.App.Taskbar;
 
-/// <summary>The text the widget shows for usage, already in the user's words.</summary>
-public sealed record WidgetUsageText(string SessionLabel, string WeeklyLabel, Func<TaskbarRow, string> Reset, string Compact);
+/// <summary>The text the widget shows for usage, already in the user's words; <paramref name="Compact"/> is one figure, or two for "Both".</summary>
+public sealed record WidgetUsageText(string SessionLabel, string WeeklyLabel, Func<TaskbarRow, string> Reset,
+    IReadOnlyList<(string Text, UsagePaceStatus Pace)> Compact);
 
 /// <summary>
 /// What sits in the taskbar (Windows spec §5.1, mockup <c>.pw</c>): Clawd with its badge or pixel "!", then the
@@ -199,11 +200,19 @@ public sealed class WidgetView : Border
         return grid;
     }
 
-    /// <summary>One number: <c>42%</c>, or <c>주 85%</c> when the week is the more pressing one.</summary>
+    /// <summary>
+    /// The figures picked in Settings › Usage › Usage shown: <c>42%</c>, <c>주 85%</c>, or both as <c>45% · 주 85%</c>, each in
+    /// its pace's color and the dot in the label color (Mac 1.0.4).
+    /// </summary>
     public UIElement Compact(TaskbarUsage usage, WidgetUsageText text)
     {
-        var block = Text(text.Compact, theme.Pace(usage.Compact.Pace), WidgetLayout.CompactFontSize);
+        var block = Text("", theme.Text, WidgetLayout.CompactFontSize);
         block.FontWeight = FontWeights.SemiBold;
+        for (var i = 0; i < text.Compact.Count; i++)
+        {
+            if (i > 0) block.Inlines.Add(new System.Windows.Documents.Run(" · ") { Foreground = theme.Label });
+            block.Inlines.Add(new System.Windows.Documents.Run(text.Compact[i].Text) { Foreground = theme.Pace(text.Compact[i].Pace) });
+        }
         return block;
     }
 

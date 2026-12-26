@@ -22,4 +22,15 @@ public class HotKeyTests
         Assert.False(LoginItemValue.IsOurs(LoginItemValue.For(@"C:\Other\Pinch.exe"), exe));
         Assert.False(LoginItemValue.IsOurs(null, exe));
     }
+
+    /// <summary>A name too wide for the room beside Clawd loses its end ("…"), so the rest of the row ("끝났어요!") still shows (Mac 1.0.3).</summary>
+    [Fact]
+    public void ANameTooWideForTheBubbleIsCutToFit()
+    {
+        static double Row(string name) => (new System.Globalization.StringInfo(name).LengthInTextElements + 6) * 10;   // the name plus a 6-character suffix
+        Assert.Equal("71-ml-ads · 지금", BubbleText.Fitted("71-ml-ads · 지금", 400, Row));
+        Assert.Equal("abcde…", BubbleText.Fitted("abcdefghij", 120, Row));
+        Assert.Equal("abcde…", BubbleText.Fitted("abcde fghij", 130, Row));
+        Assert.Equal("a…", BubbleText.Fitted("abcdefghij", 10, Row));
+    }
 }

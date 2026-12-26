@@ -204,6 +204,18 @@ public sealed class SessionStore
         return true;
     }
 
+    /// <summary>
+    /// Keeps Claude Code's own title for the session (a transcript's <c>ai-title</c>). A blank one changes nothing.
+    /// Returns whether it changed.
+    /// </summary>
+    public bool SetAiTitle(string aiTitle, string id)
+    {
+        var flat = PromptText.Flat(aiTitle);
+        if (flat.Length == 0 || !Sessions.TryGetValue(id, out var session) || session.AiTitle == flat) return false;
+        session.AiTitle = flat;
+        return true;
+    }
+
     /// <summary>The menu's names stay this short whatever the bubble's length: a long name made the Mac 1.0.2 menu over 600 pt wide.</summary>
     public static readonly int MenuNameLength = NameLength.Short.Characters();
 
@@ -211,18 +223,31 @@ public sealed class SessionStore
     public string DisplayName(string id) => DisplayName(id, MenuNameLength);
 
     /// <summary>
-    /// The session's title when it has one. Otherwise the folder name, plus the start of the last prompt when
-    /// another session shares the folder name. The title or the prompt's start is cut at <paramref name="maxLength"/>.
+    /// The session's title when it has one. Otherwise the folder name, then Claude Code's own title for the session,
+    /// or without one the start of the last prompt when another session shares the folder name. The title, or what
+    /// follows the folder, is cut at <paramref name="maxLength"/>.
     /// </summary>
     public string DisplayName(string id, int maxLength)
     {
         if (!Sessions.TryGetValue(id, out var session)) return id;
         if (session.Title is { } title) return PromptText.Cut(title, maxLength);
         var name = session.FolderName;
+        if (session.AiTitle is { } aiTitle) return $"{name} · {PromptText.Cut(aiTitle, maxLength)}";
         var shared = Sessions.Values.Any(s => s.Id != id && s.HasActivity && s.FolderName == name);
         var prompt = session.LastPrompt is { } last ? PromptText.ForName(last) : "";
         if (!shared || prompt.Length == 0) return name;
         return $"{name} · {PromptText.Cut(prompt, maxLength)}";
+    }
+
+    /// <summary>
+    /// The titles the session's terminal tab may have, whole (a cut name would never be one): its name, and Claude
+    /// Code's own title, which Claude Code shows in the tab after a spinner ("◐ 맥 개선 사항의 Windows 포팅", seen in
+    /// Windows Terminal 2026-12-11) while the name is <c>folder · aiTitle</c>.
+    /// </summary>
+    public IReadOnlyList<string> TabNames(string id)
+    {
+        var name = DisplayName(id, int.MaxValue);
+        return Sessions.TryGetValue(id, out var session) && session.AiTitle is { } aiTitle && aiTitle != name ? [name, aiTitle] : [name];
     }
 
     /// <summary>Needs-attention first (newest first), then working, background, looping, idle.</summary>
@@ -255,17 +280,26 @@ public static class TranscriptProbe
     /// The session's title: the last <c>{"type":"custom-title","customTitle":…}</c> record that names one.
     /// Claude Code writes it again after each turn, so the tail of a long transcript still has it.
     /// </summary>
-    public static string? CustomTitle(string tail)
+    public static string? CustomTitle(string tail) => LastTitle("custom-title", "customTitle", tail);
+
+    /// <summary>
+    /// Claude Code's own title for the session: the last <c>{"type":"ai-title","aiTitle":…}</c> record that names one.
+    /// It appears after the first prompt and, like <c>custom-title</c>, is written again after each turn. Claude Code
+    /// also shows it as the terminal tab's title ("◐ " and the title, seen in Windows Terminal 2026-12-11).
+    /// </summary>
+    public static string? AiTitle(string tail) => LastTitle("ai-title", "aiTitle", tail);
+
+    static string? LastTitle(string type, string field, string tail)
     {
         foreach (var line in tail.Split(['\n', '\r'], StringSplitOptions.RemoveEmptyEntries).Reverse())
         {
-            if (!line.Contains("\"custom-title\"", StringComparison.Ordinal)) continue;
+            if (!line.Contains($"\"{type}\"", StringComparison.Ordinal)) continue;
             try
             {
                 using var doc = JsonDocument.Parse(line);
                 var root = doc.RootElement;
                 if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var t) || t.ValueKind != JsonValueKind.String
-                    || t.GetString() != "custom-title" || !root.TryGetProperty("customTitle", out var title)
+                    || t.GetString() != type || !root.TryGetProperty(field, out var title)
                     || title.ValueKind != JsonValueKind.String) continue;
                 var flat = PromptText.Flat(title.GetString()!);
                 if (flat.Length > 0) return flat;

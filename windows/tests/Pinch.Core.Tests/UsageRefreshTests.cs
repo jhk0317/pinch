@@ -43,6 +43,23 @@ public sealed class UsageRefreshRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task TheRunnerPassesOtherArgumentsWithTheEmptyOneIntact()
+    {
+        // Starting the next session: `--tools ""` must reach claude as an empty argument, not vanish, and the guard model stays out.
+        var fake = Fake("""for a in "$@"; do printf '[%s]' "$a"; done; echo; echo "haiku=$ANTHROPIC_DEFAULT_HAIKU_MODEL" """,
+                        "echo %*\r\necho haiku=%ANTHROPIC_DEFAULT_HAIKU_MODEL%");
+        var settings = Path.Combine(dir, "usage-settings.json");
+        var result = await UsageCommandRunner.RunAsync(fake, dir, 10,
+            extra: SessionKickoffCommand.EnvironmentFor(@"C:\x\settings.json", @"C:\x", _ => false), arguments: SessionKickoffCommand.Arguments(settings));
+        Assert.Equal(0, result.ExitCode);
+        if (OperatingSystem.IsWindows())
+            Assert.Contains($"-p hi --model haiku --tools \"\" --system-prompt \"Reply with one word.\" --no-session-persistence --strict-mcp-config --settings {settings}", result.Output);
+        else
+            Assert.Contains("[--tools][][--system-prompt][Reply with one word.]", result.Output);
+        Assert.DoesNotContain(UsageCommand.GuardModel, result.Output);
+    }
+
+    [Fact]
     public void AWindowsConfigFolderCountsOnlyWithClaudeCodesStateFileInIt()
     {
         const string home = @"C:\Users\홍 길동";

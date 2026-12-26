@@ -36,6 +36,7 @@ public static class Shell
         model.SoundPreview = overlay.PreviewSound;
         model.Present += overlay.Perform;
         model.RestingMoodChanged += overlay.SetRestingMood;
+        model.NamesChanged += overlay.RefreshBubble;
         model.ScreensAsleepChanged += overlay.SetScreensAsleep;
         IReadOnlyList<IDisposable> parts = [menus, overlay, tray, widget];
         if (!start) return parts;
