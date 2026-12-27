@@ -37,8 +37,9 @@ public static class FocusRules
     /// <summary>
     /// The keyboard or mouse was used after the alert was shown and while the window in front now was in front (since
     /// <paramref name="frontSince"/>), so the click or Alt+Tab that brought it forward doesn't count. For a session in
-    /// VS Code or the Claude desktop app, whose window doesn't tell which terminal panel or chat is on screen: its alert
-    /// always shows, and goes once this is true while that window is in front.
+    /// VS Code, whose window doesn't tell which terminal panel is on screen, or the Claude desktop app: its alert always
+    /// shows, and goes once this is true while that window is in front, the desktop app's with the session's chat on
+    /// screen (<see cref="DesktopChats.Shows"/>).
     /// </summary>
     public static bool HasUsedSince(DateTimeOffset shownAt, DateTimeOffset frontSince, double idleSeconds, DateTimeOffset now)
     {

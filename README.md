@@ -47,7 +47,7 @@ seconds first, so a prompt you approve straight away never sets it off.
 | iTerm2 (including background-hosted sessions) | the exact tab and split |
 | Terminal.app | the exact tab |
 | VS Code (Claude Code extension) | the window for that folder |
-| Claude desktop app (Code tab) | the app |
+| Claude desktop app (Code tab) | the app (on Windows, that chat) |
 | anything else | the app |
 
 Press ⌃⌥J to go to the newest session waiting for you, and again for the next one. You can change the

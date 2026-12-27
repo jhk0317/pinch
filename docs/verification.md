@@ -74,7 +74,7 @@ Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prom
 Reported on Windows: VS Code alerts go only on a click, and the desktop app's alerts don't come. Windows 11 (26300),
 VS Code 1.151.1, desktop app 1.11847.5.0 (MSIX), with the app's own CLI (2.1.170) and the CLI installed on the PC.
 
-The desktop app itself was not run. Its Code tab was imitated: its CLI with `CLAUDE_CODE_ENTRYPOINT=claude-desktop`,
+The desktop app itself was not run that day (see below). Its Code tab was imitated: its CLI with `CLAUDE_CODE_ENTRYPOINT=claude-desktop`,
 stream-json in and out, `--setting-sources=user,project,local`, the user's Pinch hooks and a mock API.
 - `SessionStart`, `UserPromptSubmit` and `Stop` arrive, and the turn alerts. The same inside the app's MSIX container:
   the helper's file lands in the real `%LOCALAPPDATA%` when the events folder already exists.
@@ -88,6 +88,41 @@ VS Code, a window open on `courseworks` with a terminal running in `courseworks/
 - A click on the `course36` session raised that window.
 - Two alerts in one window, one clicked: the other stayed with no input, and went after a mouse move in the window. An
   alert for another folder stayed.
+
+### The desktop app itself (2026-12-28)
+
+Desktop app 20.3155.1.0 (MSIX), its CLI 2.1.358, Code tab, local sessions in a test folder whose hooks also fed a
+development copy of this branch, so the released 1.1.0 (same Windows code as 1.0.7) and the new build saw the same events.
+
+| | 1.1.0 | New build |
+|---|---|---|
+| Short turn, no background task | alerts at once | alerts at once |
+| Turn that leaves `sleep 170` in the background | no alert while it ran | alerts 2 min after `Stop` |
+| `AskUserQuestion`, permission to write a file | alert after the 5 s grace | the same |
+| Permission given, question answered | alert goes, then "done" | the same |
+| Input in the Claude window after the alert | alert stays | alert goes |
+| Session archived in the app (`SessionEnd`, reason `other`) | leaves the list | the same |
+
+- Entrypoint `claude-desktop`, `CLAUDE_PID` set. When a background task ends, the app sends `UserPromptSubmit` and a new `Stop`.
+- `Notification` (`permission_prompt`) comes about 6 s after a permission request or question; the older CLI sent none.
+- A click on the bubble's row brought the minimized Claude window back (42 ms) and dismissed only that alert, but the app
+  kept showing the chat it had open, not the one clicked. Input in the Claude window cleared the alerts of every desktop
+  session, also of chats that weren't opened. Both fixed the same day, see below.
+- This version's window title is `<chat title> — Claude` (the title cut at 80 characters), `Claude` on the New page.
+
+After the fix, with alerts of three chats (`Stop` events of the same chats, put into the development copy's spool):
+- Minimized window, click on the second row: that chat opened, the other two alerts stayed.
+- Mouse moved with that chat open, then on the New page: both stayed. With another of the chats open: only its alert went.
+- Window closed to the notification area, click on the last row: the window came back with that chat.
+- A new chat waiting for an answer, left for the New page: the click went back to it with the question still open. The
+  answer's "done" alert went with the next mouse move there.
+- `claude://resume?session=` takes an archived chat out of the archive.
+
+- Memory on this 4096×2160 screen at 200%: the new build held 261 MB at the end of the run. Measured again, 12 alert rounds
+  took it from 117 to about 210 MB, 19 more left it at 212 to 219, and alerts left out held 226. The .NET heap was 23 MB and
+  a forced collection gave nothing back. 1.1.0 held 129 MB at that point and had peaked at 220.
+
+Not checked: quitting the app with sessions open, sessions in a git worktree, Cowork.
 
 ## Codex (2026-12-27)
 

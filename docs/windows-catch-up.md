@@ -52,18 +52,25 @@ The Swift code is the reference (`testdata/vectors/README.md`).
 - **A turn that ends with a background task still running alerts after 2 quiet minutes**, as on the Mac.
   `SessionStore.SettleBackgroundWaits` was ported and tested, but the app never called it, so such a session stayed
   "background" and never alerted. `AppModel` now calls it at start and every tick.
-- **Alerts of sessions in VS Code and the Claude desktop app go away by themselves** (Windows only). The window doesn't
-  tell which terminal or chat is on screen, so the alert always shows; it goes once there was input while that window
+- **Alerts of sessions in VS Code and the Claude desktop app go away by themselves** (Windows only). VS Code's window
+  doesn't tell which terminal is on screen, so the alert always shows; it goes once there was input while that window
   was in front, 3 s or more after it appeared (`FocusRules.HasUsedSince`, `AttentionCenter.Tick(hasUsedSince:)`). An
   alert held back by a snooze or sharing isn't cleared this way.
+- **In the desktop app only the alert of the chat on screen goes** (`DesktopChats.Shows`). The window's title is
+  `<chat> — Claude`, with the `custom-title` Pinch reads from the transcript. In an app that was never seen naming a
+  chat, using its window clears the alerts of all its sessions, as before.
+- **A click opens the session's chat in the desktop app** with `claude://resume?session=<session id>` (the app shows the
+  chat it has for that id), also when its window is minimized or closed to the notification area. A window that shows
+  the chat already is only raised. The Mac brings the app forward and leaves its chat as it is.
 - **VS Code windows** are looked for among those of the VS Code that claude runs under, by the session's folder and then
   its nearest parent (`VsCodeWindows.Pick`). Before, a session in a subfolder of the open folder opened a second window.
 - **VS Code opened from Windows Terminal** (`code .`) passes `WT_SESSION` on; such a session is now VS Code's.
 - **Claude desktop app** has its own target (`NavigationTarget.Desktop`), which needs no live claude process, and the
   label "Desktop". `claude-desktop-3p` counts as the desktop app too, so its permission requests alert.
 - Checked on Windows with a development copy: see `docs/verification.md`, "Windows: VS Code and the Claude desktop app".
-- Not checked: a session run in the real desktop app, a click that brings its window forward or starts it, and VS Code
-  Insiders or forks.
+- The real desktop app was used on 2026-12-28 (`docs/verification.md`, "The desktop app itself").
+- Not checked: desktop app versions that don't name the chat in the title, a click while the app isn't running at all, two
+  chats with the same name (using one clears both), and VS Code Insiders or forks.
 
 ## Memory that grew while Pinch ran (Windows only)
 

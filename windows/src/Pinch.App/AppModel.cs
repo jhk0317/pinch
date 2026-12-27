@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Windows.Threading;
+using Pinch.App.Native;
 using Pinch.App.Navigation;
 using Pinch.Core;
 
@@ -42,6 +43,9 @@ public sealed class AppModel : IDisposable
     readonly FocusReader focus;
     /// <summary>The sessions last logged as looked at (the log says when this changes, not every tick).</summary>
     readonly HashSet<string> lookedAt = [];
+    /// <summary>The Claude desktop app's last title seen in front, and the process that was seen naming a chat there (<see cref="DesktopChats"/>).</summary>
+    string desktopTitle = "";
+    int? desktopNamesChats;
     DispatcherTimer? saveTimer;
     SpoolWatcher? watcher;
     DateTimeOffset lastPrune = DateTimeOffset.MinValue;
@@ -375,6 +379,7 @@ public sealed class AppModel : IDisposable
         var now = DateTimeOffset.Now;
         var commands = new ToolCommands();
         focus.Read(HasPendingWork);
+        ReadDesktopTitle();
         var sharing = ScreenShareDetector.IsActive();
         if (sharing != Sharing)
         {
@@ -879,7 +884,28 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>
-    /// The person used the session's VS Code or Claude desktop window after its alert showed (FocusRules.HasUsedSince).
+    /// The Claude desktop app is in front and its title changed: it went to another chat, or gave the chat its name (a
+    /// new chat's comes with its first answer). The names of the sessions alerting from it are read again, so that the
+    /// chat on screen is known by the name it has now.
+    /// </summary>
+    void ReadDesktopTitle()
+    {
+        var snapshot = focus.Latest;
+        if (!string.Equals(snapshot.State.ForegroundProcess, "Claude.exe", StringComparison.OrdinalIgnoreCase)
+            || ProcessWindows.ClassName(snapshot.ForegroundWindow) != ProcessWindows.ElectronClass) return;
+        var title = ProcessWindows.Title(snapshot.ForegroundWindow);
+        if (title == desktopTitle) return;
+        desktopTitle = title;
+        if (DesktopChats.OnScreen(title) is null) return;
+        Win32.GetWindowThreadProcessId(snapshot.ForegroundWindow, out var pid);
+        desktopNamesChats = (int)pid;
+        RefreshTitles(tools.SelectMany(t => t.Attention.Lines).Select(l => l.SessionId)
+            .Where(id => store.Sessions.TryGetValue(id, out var session) && session.Origin.IsClaudeDesktop));
+    }
+
+    /// <summary>
+    /// The person used the session's VS Code or Claude desktop window after its alert showed (FocusRules.HasUsedSince),
+    /// the desktop app's with the session's own chat on screen (DesktopChats.Shows).
     /// The windows are looked up only once there was such input and a window of that kind is in front.
     /// </summary>
     bool HasUsedSince(string id, DateTimeOffset shownAt)
@@ -892,7 +918,8 @@ public sealed class AppModel : IDisposable
         var used = target switch
         {
             NavigationTarget.VsCode code => ProcessWindows.VsCodeWindowFor(code.Folder, session.Origin.ClaudePid)?.Handle == snapshot.ForegroundWindow,
-            NavigationTarget.Desktop => ProcessWindows.ClaudeDesktopWindows().Any(w => w.Handle == snapshot.ForegroundWindow),
+            NavigationTarget.Desktop => ProcessWindows.ClaudeDesktopWindows().FirstOrDefault(w => w.Handle == snapshot.ForegroundWindow) is { } window
+                && DesktopChats.Shows(window.Title, store.TabNames(id), appNamesChats: window.ProcessId == desktopNamesChats),
             NavigationTarget.App app when session.Origin.Entrypoint == "codex-desktop" =>
                 ProcessWindows.AppWindowFor(app.ClaudePid)?.Handle == snapshot.ForegroundWindow,
             _ => false,

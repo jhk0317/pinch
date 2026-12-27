@@ -1,8 +1,8 @@
 namespace Pinch.Core.Tests;
 
 /// <summary>
-/// Alerts of sessions in VS Code and the Claude desktop app: Pinch can't tell which panel or chat is on screen, so the
-/// alert always shows, and goes once the person has used that window after it appeared.
+/// Alerts of sessions in VS Code and the Claude desktop app always show, and go once the person has used that window
+/// after they appeared (the desktop app's with the session's chat on screen: <see cref="DesktopChatsTests"/>).
 /// </summary>
 public class UsedWindowTests
 {

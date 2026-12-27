@@ -109,7 +109,7 @@ Mac용 Pinch가 해결하는 문제(어느 Claude Code 세션이 끝났는지 �
 | 기본 콘솔 창 (conhost) | 프로세스의 콘솔 창 | 그 창을 앞으로 | 그 창이 맨 앞일 때 |
 | VS Code | `TERM_PROGRAM=vscode`, `cwd` | 그 폴더(없으면 가장 가까운 상위 폴더)를 연 창을 앞으로 | 알림은 항상 띄우고, 뜬 뒤 그 창에서 입력이 있으면 거둔다(2026-12-27) |
 | WSL 세션 | hook이 WSL에서 옴(§6.3) | 그 WSL 세션을 띄운 터미널 창을 앞으로 | 조용히 하지 않는다 |
-| Claude 데스크톱 앱 | `CLAUDE_CODE_ENTRYPOINT=claude-desktop`(또는 `claude-desktop-3p`) | 앱 창을 앞으로. 창이 없으면 앱을 다시 실행 | VS Code와 같다(2026-12-27) |
+| Claude 데스크톱 앱 | `CLAUDE_CODE_ENTRYPOINT=claude-desktop`(또는 `claude-desktop-3p`) | 앱 창을 앞으로 하고 그 대화를 연다. 창이 없으면 앱을 다시 실행(2026-12-28) | VS Code와 같되, 창 제목에 그 대화가 보일 때만 거둔다(2026-12-28) |
 | 기타 (JetBrains 등) | 프로세스 조상 | 그 앱을 앞으로 | 조용히 하지 않는다 |
 
 ### 5.4 화면 공유 중에는 조용히
