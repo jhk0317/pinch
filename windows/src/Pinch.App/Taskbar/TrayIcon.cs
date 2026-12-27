@@ -12,28 +12,30 @@ namespace Pinch.App.Taskbar;
 public sealed class TrayIcon : IDisposable
 {
     readonly Forms.NotifyIcon icon = new();
-    readonly Skin skin;
+    readonly IReadOnlyDictionary<Agent, Skin> skins;
     IntPtr handle;
-    string? frame;
+    (Agent, string)? shown;
 
     /// <summary>Screen point (physical pixels) where the menu should open.</summary>
     public event Action<System.Drawing.Point>? MenuRequested;
 
-    public TrayIcon(Skin skin)
+    public TrayIcon(IReadOnlyDictionary<Agent, Skin> skins)
     {
-        this.skin = skin;
+        this.skins = skins;
         icon.MouseUp += (_, e) =>
         {
             if (e.Button is Forms.MouseButtons.Left or Forms.MouseButtons.Right) MenuRequested?.Invoke(Forms.Cursor.Position);
         };
-        SetFrame("idle");
+        SetFrame(Agent.Claude, "idle");
         icon.Visible = true;
     }
 
-    public void SetFrame(string name)
+    /// <summary>The first character in the taskbar.</summary>
+    public void SetFrame(Agent agent, string name)
     {
-        if (name == frame || !skin.Frames.ContainsKey(name)) return;
-        frame = name;
+        var skin = skins[agent];
+        if (shown == (agent, name) || !skin.Frames.ContainsKey(name)) return;
+        shown = (agent, name);
         var rgba = skin.Rgba(name);
         const int size = 32;
         var pixel = Math.Max(1, size / skin.Width);

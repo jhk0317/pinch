@@ -47,6 +47,18 @@ public sealed class HelperTests : IDisposable
         Assert.Equal(2, e.BackgroundTaskCount);
     }
 
+    /// <summary><c>notifier-hook codex</c>, even inside a Claude Code session whose variables it inherits.</summary>
+    [Fact]
+    public void CodexModeWritesACodexEvent()
+    {
+        var env = new Dictionary<string, string> { [AppPaths.RootOverrideKey] = root, ["CLAUDE_PID"] = "4242", ["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli" };
+        var (code, output) = Run(["codex"], """{"session_id":"s","hook_event_name":"Stop","turn_id":"t","cwd":"C:\\w"}"""u8.ToArray(), env);
+        Assert.Equal((0, ""), (code, output));
+        var e = Assert.Single(new EventSpool(Path.Combine(root, "events")).Drain());
+        Assert.Equal((Agent.Codex, "t", null), (e.Agent, e.TurnId, e.Origin.Entrypoint));
+        Assert.NotEqual(4242, e.Origin.ClaudePid);
+    }
+
     static byte[] WithBom(byte[] bytes) => [0xEF, 0xBB, 0xBF, .. bytes];
 
     [Fact]

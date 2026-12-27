@@ -3,6 +3,8 @@
   <PropertyGroup>
     <RootNamespace>Pinch.Core</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- For LibraryImport in Support/ProcessDetails.cs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Ed25519 for the update feed's signatures (UpdateFeed.VerifySignature): .NET has no Ed25519 of its own. -->

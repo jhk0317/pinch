@@ -63,7 +63,7 @@ if (-not $SkipPublish) {
   # The hook comes along as the app's content (Pinch.App.csproj); copied again in case that ever changes.
   Copy-Item (Join-Path $hookDir 'notifier-hook.exe') $publish -Force
 }
-foreach ($needed in 'Pinch.exe', 'notifier-hook.exe', 'Skins\clawd\skin.json', 'en.lproj\Localizable.strings', 'ko.lproj\Localizable.strings') {
+foreach ($needed in 'Pinch.exe', 'notifier-hook.exe', 'Skins\clawd\skin.json', 'Skins\codex\skin.json', 'en.lproj\Localizable.strings', 'ko.lproj\Localizable.strings') {
   if (-not (Test-Path (Join-Path $publish $needed))) { throw "the publish folder has no $needed" }
 }
 if (-not (Get-ChildItem (Join-Path $publish 'Sounds') -Recurse -Filter *.wav -ErrorAction SilentlyContinue | Select-Object -First 1)) { throw 'the publish folder has no sounds' }

@@ -18,8 +18,10 @@ public static class HookPayload
 {
     public const int MaxTextLength = 200;
 
+    /// <param name="agent">The tool that ran the hook, from the helper's argument. The environment can't tell: Codex started
+    /// inside a Claude Code session inherits Claude's variables, which are ignored for it.</param>
     public static HookEvent MakeEvent(ReadOnlySpan<byte> payload, IReadOnlyDictionary<string, string> environment,
-        int? claudePid, string? tty, DateTimeOffset now)
+        int? claudePid, string? tty, DateTimeOffset now, Agent agent = Agent.Claude, bool viaServer = false)
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(payload.ToArray()); }
@@ -31,6 +33,34 @@ public static class HookPayload
             var sessionId = Str(f, "session_id") ?? throw new HookPayloadException("missingField:session_id");
             var hookEvent = Str(f, "hook_event_name") ?? throw new HookPayloadException("missingField:hook_event_name");
             string? Env(string name) => environment.TryGetValue(name, out var v) ? v : null;
+            if (agent == Agent.Codex)
+            {
+                var transcript = Str(f, "transcript_path");
+                return new HookEvent
+                {
+                    Ts = UnixTime.ToSeconds(now),
+                    Event = hookEvent,
+                    SessionId = sessionId,
+                    Cwd = Str(f, "cwd"),
+                    TranscriptPath = transcript,
+                    Prompt = Truncated(Str(f, "prompt") is { } typed ? PromptText.WithoutInjectedContext(typed) : null),
+                    ToolName = Str(f, "tool_name"),
+                    Source = Str(f, "source"),
+                    Reason = Str(f, "reason"),
+                    StopHookActive = Bool(f, "stop_hook_active"),
+                    Agent = Agent.Codex,
+                    TurnId = Str(f, "turn_id"),
+                    Origin = new Origin
+                    {
+                        TermProgram = Env("TERM_PROGRAM"),
+                        Entrypoint = transcript is null ? null : CodexTranscript.Entrypoint(transcript),
+                        ClaudePid = claudePid,
+                        Tty = tty,
+                        WtSession = Env("WT_SESSION"),
+                        ViaServer = viaServer ? true : null,
+                    },
+                };
+            }
             var origin = new Origin
             {
                 TermProgram = Env("TERM_PROGRAM"),

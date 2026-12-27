@@ -45,10 +45,21 @@ public static class TerminalTabs
     {
         var name = sessionName.Trim();
         if (name.Length == 0) return false;
-        var t = title.Trim();
+        var t = WithoutCodexState(title.Trim());
         if (t.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
         return t.Length > 2 && IsSpinner(t[0]) && t[1] == ' ' && t[2..].Trim().Equals(name, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Codex puts "[ ! ] Action Required | " (blinking, "." for "!") before its title while it waits for an answer.</summary>
+    static string WithoutCodexState(string title)
+    {
+        const string words = "] Action Required | ";
+        var at = title.StartsWith("[ ", StringComparison.Ordinal) ? title.IndexOf(words, StringComparison.Ordinal) : -1;
+        return at is > 0 and < 6 ? title[(at + words.Length)..] : title;
+    }
+
+    /// <summary>A working Codex's title: a braille spinner, then "name | folder" (Codex 0.180.0).</summary>
+    static bool IsCodexTitle(string title) => title is [>= '⠀' and <= '⣿', ' ', ..] && title.Contains(" | ", StringComparison.Ordinal);
 
     /// <summary>
     /// A spinner or ✳ first, then "Claude Code" (idle) or, after one of Claude Code's own glyphs (✳ ✻ ✶ ✢, the
@@ -57,7 +68,7 @@ public static class TerminalTabs
     public static bool IsClaudeTitle(string title)
     {
         var t = title.TrimStart();
-        if (t.Length == 0 || !IsSpinner(t[0])) return false;
+        if (t.Length == 0 || !IsSpinner(t[0]) || IsCodexTitle(t)) return false;
         if (t.Contains("Claude Code", StringComparison.OrdinalIgnoreCase)) return true;
         return IsClaudeGlyph(t[0]) && t.Length > 2 && t[1] == ' ' && t[2..].Trim().Length > 0;
     }

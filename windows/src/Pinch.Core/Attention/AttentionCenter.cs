@@ -88,7 +88,12 @@ public sealed class AttentionCenter
         return Present(added, removed, prefs, now, sharing);
     }
 
-    public IReadOnlyList<PresentationCommand> Tick(AppPreferences prefs, DateTimeOffset now, bool sharing, Func<string, bool> isLookingAt)
+    /// <param name="hasUsedSince">
+    /// The person used the session's window after the given time, for windows that don't tell whether the session is on
+    /// screen (<see cref="FocusRules.HasUsedSince"/>). Unlike <paramref name="isLookingAt"/> it never stops an alert from showing.
+    /// </param>
+    public IReadOnlyList<PresentationCommand> Tick(AppPreferences prefs, DateTimeOffset now, bool sharing, Func<string, bool> isLookingAt,
+        Func<string, DateTimeOffset, bool>? hasUsedSince = null)
     {
         var added = new List<AttentionLine>();
         var due = scheduled.Where(l => l.RaisedAt <= now).ToList();
@@ -96,9 +101,13 @@ public sealed class AttentionCenter
         foreach (var item in due)
             if (Admit(item.SessionId, item.Kind, item.RaisedAt, isLookingAt) is { } line) added.Add(line);
         var before = lines.Count;
+        // An alert held back by a snooze or sharing hasn't been shown yet, so using its window doesn't check it.
+        var heldBack = wasJumpSuppressed || prefs.StopsJump(now, sharing);
+        bool Used(AttentionLine line) => !heldBack && hasUsedSince is not null
+            && hasUsedSince(line.SessionId, lastJump is { } jump && jump > line.RaisedAt ? jump : line.RaisedAt);
         lines.RemoveAll(line =>
         {
-            if (added.Contains(line) || !isLookingAt(line.SessionId)) return false;
+            if (added.Contains(line) || !(isLookingAt(line.SessionId) || Used(line))) return false;
             acknowledged.Add(line.SessionId);
             return true;
         });

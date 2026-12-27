@@ -23,6 +23,13 @@ public sealed record Origin
     /// <summary>The WSL distro and the Linux PID of <c>claude</c> when the session runs inside WSL.</summary>
     [JsonPropertyName("wsl_distro")] public string? WslDistro { get; init; }
     [JsonPropertyName("wsl_pid")] public int? WslPid { get; init; }
+    /// <summary>Codex: the hook ran in a Codex app server, not in the terminal the session shows in (<c>CodexTerminal</c>).</summary>
+    [JsonPropertyName("via_server")] public bool? ViaServer { get; init; }
+
+    /// <summary>The Claude desktop app's Code tab: <c>claude-desktop</c>, or <c>claude-desktop-3p</c> when the app uses another provider.</summary>
+    [JsonIgnore] public bool IsClaudeDesktop => Entrypoint is "claude-desktop" or "claude-desktop-3p";
+    /// <summary>The VS Code extension (Claude's or Codex's), or either tool in a VS Code terminal.</summary>
+    [JsonIgnore] public bool IsVsCode => TermProgram == "vscode" || Entrypoint is "claude-vscode" or "codex-vscode";
 
     public static Origin FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, PinchJsonContext.Default.Origin) ?? new Origin();
@@ -55,6 +62,10 @@ public sealed record HookEvent
     [JsonPropertyName("background_task_ids")] public IReadOnlyList<string>? BackgroundTaskIds { get; init; }
     [JsonPropertyName("session_cron_count")] public int? SessionCronCount { get; init; }
     [JsonPropertyName("stop_hook_active")] public bool? StopHookActive { get; init; }
+    /// <summary>The tool whose hook this is; none from a helper older than Codex support, or for Claude Code.</summary>
+    [JsonPropertyName("agent")] public Agent? Agent { get; init; }
+    /// <summary>Codex: the turn this belongs to.</summary>
+    [JsonPropertyName("turn_id")] public string? TurnId { get; init; }
     [JsonPropertyName("origin"), JsonRequired] public required Origin Origin { get; init; }
 
     public string ToJson() => JsonSerializer.Serialize(this, PinchJsonContext.Default.HookEvent);

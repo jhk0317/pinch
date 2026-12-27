@@ -15,6 +15,8 @@ public static partial class ProcessWindows
 {
     public const string ConsoleClass = "ConsoleWindowClass";
     public const string WindowsTerminalClass = "CASCADIA_HOSTING_WINDOW_CLASS";
+    /// <summary>Electron's windows: VS Code, the Claude desktop app (and Chrome's own).</summary>
+    public const string ElectronClass = "Chrome_WidgetWin_1";
 
     /// <summary>Every process: parent PID and executable name.</summary>
     public static unsafe Dictionary<int, (int Parent, string Name)> Snapshot()
@@ -102,6 +104,39 @@ public static partial class ProcessWindows
             if (windows.FirstOrDefault(w => w.ProcessId == p) is { } found) return found;
         }
         return null;
+    }
+
+    /// <summary>
+    /// The windows of the VS Code that claude (or codex) runs under (also Insiders or a fork like Cursor), front first: one process
+    /// owns them all. Without a live claude process, every <c>Code.exe</c> window (<c>Hosts</c> false).
+    /// </summary>
+    public static (List<TopWindow> Windows, bool Hosts) VsCodeWindowList(int? claudePid)
+    {
+        var table = Snapshot();
+        var windows = TopLevelWindows().Where(w => w.ClassName == ElectronClass).ToList();
+        // A reused PID belongs to some other program.
+        if (claudePid is { } pid && ProcessName(pid, table)?.ToLowerInvariant() is "claude.exe" or "codex.exe" or "node.exe")
+            foreach (var p in SelfAndAncestors(claudePid.Value, table))
+                if (windows.Where(w => w.ProcessId == p).ToList() is { Count: > 0 } own) return (own, true);
+        return (windows.Where(w => string.Equals(ProcessName(w.ProcessId, table), "Code.exe", StringComparison.OrdinalIgnoreCase)).ToList(), false);
+    }
+
+    /// <summary>The VS Code window a session runs in, when that is certain (<see cref="Pinch.Core.VsCodeWindows.Pick"/>).</summary>
+    public static TopWindow? VsCodeWindowFor(string folder, int? claudePid)
+    {
+        var (windows, hosts) = VsCodeWindowList(claudePid);
+        return Pinch.Core.VsCodeWindows.Pick(windows.Select(w => w.Title).ToList(), folder, hosts) is { } index ? windows[index] : null;
+    }
+
+    /// <summary>
+    /// The Claude desktop app's windows, front first. Its exe is <c>Claude.exe</c> like the CLI's, but the CLI's only
+    /// windows are consoles.
+    /// </summary>
+    public static List<TopWindow> ClaudeDesktopWindows()
+    {
+        var table = Snapshot();
+        return TopLevelWindows().Where(w => w.ClassName == ElectronClass
+            && string.Equals(ProcessName(w.ProcessId, table), "Claude.exe", StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     /// <summary>

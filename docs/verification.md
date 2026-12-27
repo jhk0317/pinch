@@ -69,6 +69,61 @@ Fixed in 1.0.3, after 1.0.2 shipped (reported by the maintainer with Korean prom
 - Now the panel has 800 pt on each side of Clawd (within the screen). The bubble is no wider than the room on the roomier side (`OverlayGeometry.maxBubbleWidth`); a longer name is cut with "…" so the row's words still show (`BubbleText.fitted`).
 - The menu's rows put the state at a right tab stop at 380 pt; a 45-character Korean name is about 510 pt, so the menu grew past 600 pt. The menu's names stay at 20 characters whatever the setting (`SessionStore.menuNameLength`).
 
+## Windows: VS Code and the Claude desktop app (2026-12-27)
+
+Reported on Windows: VS Code alerts go only on a click, and the desktop app's alerts don't come. Windows 11 (26300),
+VS Code 1.151.1, desktop app 1.11847.5.0 (MSIX), with the app's own CLI (2.1.170) and the CLI installed on the PC.
+
+The desktop app itself was not run that day (see below). Its Code tab was imitated: its CLI with `CLAUDE_CODE_ENTRYPOINT=claude-desktop`,
+stream-json in and out, `--setting-sources=user,project,local`, the user's Pinch hooks and a mock API.
+- `SessionStart`, `UserPromptSubmit` and `Stop` arrive, and the turn alerts. The same inside the app's MSIX container:
+  the helper's file lands in the real `%LOCALAPPDATA%` when the events folder already exists.
+- A permission request and `AskUserQuestion` each send `PreToolUse` and `PermissionRequest`, and no `Notification` was seen.
+- Closing the CLI's input after a turn sent no `SessionEnd`.
+- **A turn that leaves a background shell running sends `Stop` with one task, and Pinch never alerted**, even for one
+  200 s old. The only case here without an alert. After the fix the 200 s old one alerts.
+
+VS Code, a window open on `courseworks` with a terminal running in `courseworks/course36`:
+- The terminal had `TERM_PROGRAM=vscode` and, as VS Code was started from Windows Terminal, that tab's `WT_SESSION`.
+- A click on the `course36` session raised that window.
+- Two alerts in one window, one clicked: the other stayed with no input, and went after a mouse move in the window. An
+  alert for another folder stayed.
+
+### The desktop app itself (2026-12-28)
+
+Desktop app 20.3155.1.0 (MSIX), its CLI 2.1.358, Code tab, local sessions in a test folder whose hooks also fed a
+development copy of this branch, so the released 1.1.0 (same Windows code as 1.0.7) and the new build saw the same events.
+
+| | 1.1.0 | New build |
+|---|---|---|
+| Short turn, no background task | alerts at once | alerts at once |
+| Turn that leaves `sleep 170` in the background | no alert while it ran | alerts 2 min after `Stop` |
+| `AskUserQuestion`, permission to write a file | alert after the 5 s grace | the same |
+| Permission given, question answered | alert goes, then "done" | the same |
+| Input in the Claude window after the alert | alert stays | alert goes |
+| Session archived in the app (`SessionEnd`, reason `other`) | leaves the list | the same |
+
+- Entrypoint `claude-desktop`, `CLAUDE_PID` set. When a background task ends, the app sends `UserPromptSubmit` and a new `Stop`.
+- `Notification` (`permission_prompt`) comes about 6 s after a permission request or question; the older CLI sent none.
+- A click on the bubble's row brought the minimized Claude window back (42 ms) and dismissed only that alert, but the app
+  kept showing the chat it had open, not the one clicked. Input in the Claude window cleared the alerts of every desktop
+  session, also of chats that weren't opened. Both fixed the same day, see below.
+- This version's window title is `<chat title> — Claude` (the title cut at 80 characters), `Claude` on the New page.
+
+After the fix, with alerts of three chats (`Stop` events of the same chats, put into the development copy's spool):
+- Minimized window, click on the second row: that chat opened, the other two alerts stayed.
+- Mouse moved with that chat open, then on the New page: both stayed. With another of the chats open: only its alert went.
+- Window closed to the notification area, click on the last row: the window came back with that chat.
+- A new chat waiting for an answer, left for the New page: the click went back to it with the question still open. The
+  answer's "done" alert went with the next mouse move there.
+- `claude://resume?session=` takes an archived chat out of the archive.
+
+- Memory on this 4096×2160 screen at 200%: the new build held 261 MB at the end of the run. Measured again, 12 alert rounds
+  took it from 117 to about 210 MB, 19 more left it at 212 to 219, and alerts left out held 226. The .NET heap was 23 MB and
+  a forced collection gave nothing back. 1.1.0 held 129 MB at that point and had peaked at 220.
+
+Not checked: quitting the app with sessions open, sessions in a git worktree, Cowork.
+
 ## Codex (2026-12-27)
 
 Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
@@ -84,3 +139,73 @@ Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
 - When the terminal is killed in the middle of a turn, the server sends `Interrupt` afterwards. The session keeps the process that is gone, so the next prune pass drops it.
 
 Not checked live: the VS Code extension and the ChatGPT app.
+
+## Memory on Windows (2026-12-27)
+
+The installed 1.0.7 had run for 356 hours and held 1,120 MB. The .NET heap had 26 MB in use; some 880 MB was native heap,
+and a forced collection gave nothing back.
+
+- Cause: UI Automation. Each element asked for (`AutomationElement.FromHandle`, each `TreeWalker` step) leaves about 4 to 8
+  blocks of native memory for good. Walking the taskbar's 37 elements left 145 blocks, about 17 KB, and Pinch walks it every
+  30 s: 43,000 walks, some 700 MB. Reading a property of an element leaves nothing.
+- Fix: `UiaTree` keeps the window's one element and gets the whole tree in one call with a `CacheRequest`: 0 blocks per
+  read after the first 40 or so, and the same positions as the walk. The read of Windows Terminal's tabs, up to one a
+  second while an alert waits, left 95 blocks and now leaves 0.
+- .NET can misread such an answer (`IndexOutOfRangeException` in `ParseTreeDescription`): 6 of 543 reads with four readers
+  at once, none of 377 with one. Asked again at once, it always worked, so `UiaTree` does that.
+- `Pinch.exe --self-test` now fails when reading the taskbar leaves memory behind (seen failing with the old walk, 144 blocks).
+
+The rest, driven in one process, counting the native blocks in use after each batch:
+
+| What | Repeated | Blocks (about 100 bytes) left per round, last three batches | Private memory after the first batch, and at the end |
+|---|---|---|---|
+| Nothing (the 1 s tick) | 4 min | 0 | 69, 67 MB |
+| Both characters jump out and leave | 110 | 0 | 124, 128 MB |
+| Events drained | 4,760 | 0 | 82, 77 MB |
+| Widget badge and animation changes | 274 | 0 | 85, 75 MB |
+| Menu opened and closed | 70 | 9 to 124 | 95, 100 MB |
+| Settings opened and closed | 166 | 8 to 35 | 194, 183 MB |
+| `codex app-server` asked (a stand-in) | 290 | 1 to 12 | 123, 116 MB |
+| `claude /usage` run (a stand-in) | 951 | 0 to 2 | 97, 83 MB |
+
+Handles, GDI and USER objects stayed level in all of them. CPU, next to a build from before the Codex port: both use about 2%
+of a core for the first half minute, then under 1% at rest, and 0.2 to 2.7% while a character moves in the taskbar.
+
+Not measured: the fixed app over days, and Explorer's side beyond the 2,449 MB it had before and after some 900 walks.
+
+## Codex on Windows (2026-12-27)
+
+Codex CLI 0.180.0 from npm, Windows 11 (26300), PowerShell 7, in a `CODEX_HOME` of its own with a mock model.
+
+How Codex behaves:
+- It runs a hook's command through a shell, `pwsh.exe` here. `cmd /c if exist "X" "X" codex` works in cmd, Windows
+  PowerShell 5.1 and PowerShell 7 with spaces, Hangul, `&`, `'` and `%` in the path, and exits 0 without an event when the
+  helper is gone. A `$` in the path gives no event in PowerShell.
+- The first terminal starts a shared server (`codex.exe app-server --listen unix:// … --managed-daemon`), which stays after
+  the terminal quits. Hooks run under it with the first terminal's environment: two sessions in two tabs both carried the
+  first one's `WT_SESSION`. The hook's `cwd` was right for each.
+- The copy of `codex.exe` in the VS Code extension can't start that server ("no complete local package").
+- At start Codex asks to review new hooks; "Trust all and continue" makes them run.
+- `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `Interrupt` (Esc on an approval and during a turn) and `Stop` came
+  with a `turn_id`. `SessionEnd` came only when the server stopped.
+- Tab titles: the folder at start, then `hello there | w1` with a spinner in front while working, and
+  `[ ! ] Action Required | hello there | w1` during an approval.
+
+Pinch, a development copy driving that CLI:
+- Connect in Settings wrote `hooks.json`; the state went from "One step left" to "Connected" once the hooks were trusted.
+- Two sessions at once: each was matched to its own terminal; the end of a turn and an approval alerted, and Esc in both
+  cases took the alert or the working state away. `codex exec` didn't alert.
+- In Windows Terminal with two Codex tabs, opening a session selected its own tab, both ways, and the session in the front
+  tab counted as looked at.
+- Two terminals closed, one of them in the middle of a turn: both sessions left the list within a minute while the shared
+  server ran on. The server still finished the turn and sent its `Stop`; before the fix that brought the session back as
+  "done" for good, as the server's own process lives on. `CodexTerminal.IsLeftover` passes such an event over.
+- "Connect Codex…" in the menu, Disconnect, Connect again and "Uninstall Pinch…", over a `hooks.json` with a hook of the
+  user's own: that hook stayed throughout, and after Disconnect and after the uninstall the file was the original again.
+- Both characters out: side by side with one bubble holding both rows. A click on the Codex row in Clawd's bubble opened
+  that session and dismissed only its alert.
+- Usage from a stand-in `codex` program: bars for both tools in the menu, and in the taskbar for the character shown.
+- Two copies of Pinch in one taskbar (the installed one and a development copy) push each other's widget aside when
+  both show usage. Only seen with a development copy; `-Style trayOnly` avoids it.
+
+Not checked: the VS Code extension's and the desktop app's own sessions, usage from a signed-in Codex, Windows 10.

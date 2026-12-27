@@ -1,4 +1,4 @@
-// Claude Code runs this for every hooked event (event JSON on stdin) and, as `statusline [previous]`,
+// Claude Code runs this for every hooked event (event JSON on stdin), Codex as `codex`, and, as `statusline [previous]`, Claude Code
 // for its status line (Windows spec §6.1). It must never fail a session, so every path exits 0.
 using System.Text;
 using Pinch.Core;

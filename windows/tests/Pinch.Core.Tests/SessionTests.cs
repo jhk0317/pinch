@@ -25,6 +25,16 @@ public class SessionTests
         Assert.Equal("api · write docs for the whole publi…", store.DisplayName("b", 30));
     }
 
+    /// <summary>No desktop build sends the "still waiting" notification the CLI does, so its request alerts after the grace.</summary>
+    [Theory]
+    [InlineData("claude-desktop")]
+    [InlineData("claude-desktop-3p")]
+    public void ADesktopPermissionRequestAlertsAfterTheGrace(string entrypoint)
+    {
+        var effects = new SessionStore().Apply(new HookEvent { Ts = 100, Event = "PermissionRequest", SessionId = "s", ToolName = "Bash", Origin = new Origin { Entrypoint = entrypoint } }, 5);
+        Assert.Contains(new StoreEffect.Raise("s", AlertKind.Waiting, DateTimeOffset.FromUnixTimeSeconds(105)), effects);
+    }
+
     static SessionStore OnePrompt()
     {
         var store = new SessionStore();

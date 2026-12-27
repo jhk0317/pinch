@@ -267,7 +267,7 @@ public sealed class MenuWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChevronWidth) });
         if (entry.Checked) grid.Children.Add(Cell(new TextBlock { Text = "✓", Foreground = foreground, HorizontalAlignment = HorizontalAlignment.Center }, 0));
-        if (Mark(entry) is { } mark) grid.Children.Add(Cell(mark, 1));
+        if (Mark(entry) is { } mark) grid.Children.Add(Cell(entry.Face is { } face ? WithFace(mark, face) : mark, 1));
         var text = new TextBlock { Text = SessionRowName(entry), Foreground = foreground, TextTrimming = TextTrimming.CharacterEllipsis };
         grid.Children.Add(Cell(text, 2));
         if (entry.Shortcut is { Length: > 0 } right)
@@ -281,6 +281,8 @@ public sealed class MenuWindow : Window
 
     /// <summary>The mark's width with the room after it (<see cref="Mark"/>).</summary>
     const double MarkWidth = 18 + 4;
+    /// <summary>The room for a tool's character after the mark, and the space after it.</summary>
+    const double FaceWidth = 20, FaceGap = 4;
     /// <summary>Where a row's grey text ends, from the row's start, in a menu as wide as <see cref="MenuWidth"/>.</summary>
     const double StateRight = MenuWidth - 2 * 1 - 2 * (Inset - 1) - ChevronWidth;
 
@@ -295,7 +297,21 @@ public sealed class MenuWindow : Window
         double Width(string text) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 12, Brushes.Black,
             null, TextFormattingMode.Display, pixelsPerDip).WidthIncludingTrailingWhitespace;
-        return MenuRowText.FittedName(entry.Text, StateRight, Gutter + MarkWidth, Width(state), Width);
+        return MenuRowText.FittedName(entry.Text, StateRight, Gutter + MarkWidth + (entry.Face is null ? 0 : FaceWidth + FaceGap), Width(state), Width);
+    }
+
+    /// <summary>The mark, then the session's tool as its small character, in whole pixels.</summary>
+    StackPanel WithFace(FrameworkElement mark, ImageSource face)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var pixel = SpritePixel.Physical(1, scale) / scale;
+        var image = new Image { Source = face, Width = face.Width * pixel, Height = face.Height * pixel, Stretch = Stretch.Fill };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(mark);
+        row.Children.Add(new Grid { Width = FaceWidth, Margin = new Thickness(0, 0, FaceGap, 0), Children = { image } });
+        return row;
     }
 
     static UIElement Cell(FrameworkElement element, int column)

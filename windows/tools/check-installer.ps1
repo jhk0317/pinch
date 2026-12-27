@@ -82,7 +82,7 @@ function Test-SelfTest([string]$when) {
 # 1. Install.
 $code = Invoke-Program $Setup ($silent + @("/DIR=$dir", "/LOG=$work\install.log"))
 if ($code -ne 0) { Fail "the installer exited with $code" }
-foreach ($file in $exe, $uninstaller, (Join-Path $dir 'notifier-hook.exe'), (Join-Path $dir 'Skins\clawd\skin.json')) {
+foreach ($file in $exe, $uninstaller, (Join-Path $dir 'notifier-hook.exe'), (Join-Path $dir 'Skins\clawd\skin.json'), (Join-Path $dir 'Skins\codex\skin.json')) {
   if (-not (Test-Path $file)) { Fail "not installed: $file" }
 }
 if (-not (Test-Path $entry)) { Fail 'no "Installed apps" entry' }

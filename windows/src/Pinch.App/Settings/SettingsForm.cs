@@ -26,6 +26,14 @@ public sealed record SettingsColors(bool Light)
     /// <summary>The Mac's <c>.green</c> "the helper works".</summary>
     public Brush Success => Frozen(Light ? Color.FromRgb(0x0F, 0x7B, 0x0F) : Color.FromRgb(0x6C, 0xCB, 0x5F));
 
+    /// <summary>The helper self-test's line.</summary>
+    public Brush For(HelperSelfTestState state) => state switch
+    {
+        HelperSelfTestState.Passed => Success,
+        HelperSelfTestState.Failed => Warning,
+        _ => Secondary,
+    };
+
     static SolidColorBrush Frozen(Color c)
     {
         var brush = new SolidColorBrush(c);
@@ -79,13 +87,14 @@ public sealed class SettingsForm
 
     // MARK: sections and rows
 
-    public Section AddSection(string? title = null)
+    /// <param name="titled">When the title shows (always, unless given).</param>
+    public Section AddSection(string? title = null, Func<bool>? visible = null, Func<bool>? titled = null)
     {
-        if (title is not null)
-            Root.Children.Add(new TextBlock
-            {
-                Text = title, FontWeight = FontWeights.SemiBold, Foreground = Colors.Text, Margin = new Thickness(Gutter + 2, 14, 0, 6),
-            });
+        var heading = title is null ? null : new TextBlock
+        {
+            Text = title, FontWeight = FontWeights.SemiBold, Foreground = Colors.Text, Margin = new Thickness(Gutter + 2, 14, 0, 6),
+        };
+        if (heading is not null) Root.Children.Add(heading);
         var rows = new StackPanel();
         var card = new Border
         {
@@ -93,6 +102,15 @@ public sealed class SettingsForm
             Margin = new Thickness(Gutter, title is null ? 14 : 0, Gutter, 0), Child = rows,
         };
         Root.Children.Add(card);
+        if (visible is not null || titled is not null)
+            OnRefresh(() =>
+            {
+                var show = visible?.Invoke() ?? true;
+                var name = heading is not null && (titled?.Invoke() ?? true);
+                Show(card, show);
+                if (heading is not null) Show(heading, show && name);
+                card.Margin = new Thickness(Gutter, name ? 0 : 14, Gutter, 0);
+            });
         return new Section(this, card, rows);
     }
 
@@ -183,7 +201,7 @@ public sealed class SettingsForm
         return new TextBox
         {
             IsReadOnly = true, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0),
-            TextWrapping = TextWrapping.Wrap, FontSize = 12, Template = template, IsTabStop = false,
+            TextWrapping = TextWrapping.Wrap, FontSize = 12, Template = template, IsTabStop = false, MinHeight = 0,
             // The text host's own inset, so the text lines up with the lines below it.
             Margin = new Thickness(-2, 0, 0, 0),
         };

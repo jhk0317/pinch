@@ -43,6 +43,17 @@ public sealed class Strings
 
     public string F(string key, params object[] args) => Format(T(key), args);
 
+    /// <summary>The words for a tool: Codex has its own under <c>&lt;key&gt;.codex</c>.</summary>
+    public static string Key(string key, Agent agent) => agent == Agent.Codex ? key + ".codex" : key;
+
+    public string T(string key, Agent agent) => T(Key(key, agent));
+
+    /// <summary>The words for the tools in use: Claude Code's, Codex's, or both's (<c>&lt;key&gt;.both</c>).</summary>
+    public string T(string key, IReadOnlyList<Agent> tools) => tools.Count > 1 ? T(key + ".both") : T(key, tools[0]);
+
+    /// <summary>A product name, the same in every language.</summary>
+    public static string Name(Agent agent) => agent == Agent.Codex ? "Codex" : "Claude Code";
+
     /// <summary>Fills a Mac format: <c>%@</c> and <c>%d</c> (also <c>%ld</c>) take the next argument, <c>%2$@</c> a numbered one.</summary>
     public static string Format(string format, params object[] args)
     {

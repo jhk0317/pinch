@@ -19,20 +19,30 @@ public interface ISettingsTab
 }
 
 /// <summary>
-/// General (inventory §1.1): open at login, the shortcut, Claude Code's hooks (where, health, settings file, install /
-/// remove with the helper self-test, the result line), and the environments Pinch is installed in: Windows, and each WSL
-/// distro (looked for when Settings opens) with its own Install / Remove, or why it can't have Pinch's hooks.
+/// General (the Mac's <c>GeneralSettings</c>): open at login; the connected tools, each with its state and what to do
+/// about it (its file and hooks open under "Manage…"); the shortcut; the taskbar's characters while there are two tools;
+/// and with WSL the environments Claude Code's hooks are in: Windows and each distro (looked for when Settings opens) with
+/// its own Install / Remove, or why it can't have Pinch's hooks.
 /// </summary>
 public sealed class GeneralTab : ISettingsTab, IDisposable
 {
+    /// <summary>What a tool's row remembers while Settings is open.</summary>
+    sealed class Tool
+    {
+        /// <summary>Its hooks are in Windows' own file.</summary>
+        public bool Installed;
+        public bool Managing;
+        public string? Message;
+        /// <summary>The helper self-test line shows once Connect ran it from here.</summary>
+        public bool SelfTestStarted;
+    }
+
     readonly AppModel model;
+    readonly Tool[] tools = [new(), new()];
     readonly System.Windows.Controls.StackPanel wslRows = new();
     string? wslMessage;
-    bool hooksInstalled;
     bool loginEnabled;
-    string? hookMessage;
-    /// <summary>The helper self-test line shows once Install ran it from here.</summary>
-    bool selfTestStarted;
+    string? loginMessage;
 
     public string TitleKey => "settings.general";
     public string Glyph => "";
@@ -44,7 +54,17 @@ public sealed class GeneralTab : ISettingsTab, IDisposable
         var s = model.Strings;
         var form = Form = new SettingsForm(colors);
 
-        form.AddSection().Add(form.Toggle(s.T("settings.login"), () => loginEnabled, SetLogin));
+        form.AddSection().Add(SettingsForm.Stack(
+            form.Toggle(s.T("settings.login"), () => loginEnabled, SetLogin),
+            form.Caption(() => loginMessage, () => colors.Secondary, selectable: true)));
+
+        var connections = form.AddSection(s.T("settings.tools"));
+        foreach (var agent in Enum.GetValues<Agent>()) connections.Add(ToolRow(form, agent));
+
+        var environments = form.AddSection(s.T("settings.environments"), visible: () => model.WslAllowed && model.Wsl is { Count: > 0 });
+        environments.Add(form.Row(s.T("settings.environments.windows"),
+            Bound(form, () => tools[(int)Agent.Claude].Installed ? s.T("settings.environments.installed") : s.T("settings.hooks.missing"), colors)));
+        environments.Add(wslRows, () => wslRows.Children.Count > 0);
 
         var shortcut = form.AddSection(s.T("settings.shortcut"));
         HotKeyChoice[] choices = [HotKeyChoice.ControlOptionSpace, HotKeyChoice.ControlOptionJ, HotKeyChoice.CommandShiftJ, HotKeyChoice.Off];
@@ -53,37 +73,165 @@ public sealed class GeneralTab : ISettingsTab, IDisposable
                 () => model.Prefs.HotKey, choice => model.Preferences.Update(p => p.HotKey = choice)),
             form.Caption(() => model.HotKeyAvailable ? null : s.T("settings.shortcut.taken"), () => colors.Warning, warningSign: true)));
 
-        var hooks = form.AddSection(s.T("settings.hooks"));
-        hooks.Add(SettingsForm.Stack(
-            form.Caption(() => hooksInstalled ? s.F("settings.hooks.installed", model.ClaudeSettingsPath) : s.T("settings.hooks.missing"),
-                () => colors.Secondary, selectable: true),
-            form.Caption(() => HealthText(DateTimeOffset.Now), () => model.Health == HookHealth.Ok ? colors.Secondary : colors.Warning)));
-        hooks.Add(SettingsForm.Buttons(
-            form.Button(() => s.T("settings.hooks.choose"), ChooseSettingsFile),
-            Visible(form, form.Button(() => s.T("settings.hooks.default"), UseDefaultSettingsFile), () => model.Prefs.ClaudeSettingsPath is not null)));
-        hooks.Add(SettingsForm.Stack(
-            SettingsForm.Buttons(
-                form.Button(() => s.T(hooksInstalled ? "settings.hooks.install" : "onboarding.install"), Install),
-                form.Button(() => s.T("settings.hooks.remove"), Remove, () => hooksInstalled)),
-            form.Caption(SelfTestText, SelfTestBrush),
-            form.Caption(() => hookMessage, () => colors.Secondary, selectable: true)));
+        var taskbar = form.AddSection(s.T("settings.menuBar.windows"), visible: () => model.Prefs.Agents.Count > 1);
+        taskbar.Add(SettingsForm.Stack(
+            form.Picker(s.T("settings.menuBar.layout.windows"),
+                [(MenuBarLayout.SideBySide, s.T("settings.menuBar.layout.sideBySide")), (MenuBarLayout.Latest, s.T("settings.menuBar.layout.latest")),
+                 (MenuBarLayout.ClaudeOnly, s.T("settings.menuBar.layout.claudeOnly")), (MenuBarLayout.CodexOnly, s.T("settings.menuBar.layout.codexOnly"))],
+                () => model.Prefs.MenuBarLayout, layout => model.Preferences.Update(p => p.MenuBarLayout = layout)),
+            form.Caption(() => model.Prefs.MenuBarLayout is MenuBarLayout.ClaudeOnly or MenuBarLayout.CodexOnly ? s.T("settings.menuBar.layout.only.caption") : null,
+                () => colors.Secondary)));
 
-        var environments = form.AddSection(s.T("settings.environments"));
-        environments.Add(form.Row(s.T("settings.environments.windows"),
-            Bound(form, () => hooksInstalled ? s.T("settings.environments.installed") : s.T("settings.hooks.missing"), colors)));
-        environments.Add(wslRows, () => model.WslAllowed && wslRows.Children.Count > 0);
         model.WslChanged += BuildWslRows;
         BuildWslRows();
     }
 
     public void Opened()
     {
-        hooksInstalled = model.Hooks.IsInstalled;
+        ReadInstalled();
         loginEnabled = model.LoginItem.IsEnabled;
         model.RefreshWsl();
     }
 
     public void Dispose() => model.WslChanged -= BuildWslRows;
+
+    // MARK: a tool
+
+    /// <summary>The tool's name and state with Connect or "Manage…", and under it what needs doing (the Mac's <c>ToolRow</c> and <c>ToolSheet</c>).</summary>
+    System.Windows.Controls.StackPanel ToolRow(SettingsForm form, Agent agent)
+    {
+        var s = model.Strings;
+        var colors = form.Colors;
+        var tool = tools[(int)agent];
+        var name = Strings.Name(agent);
+        System.Windows.Controls.Button Named(string key, Action click, Func<bool>? enabled = null)
+        {
+            var button = form.Button(() => s.T(key), click, enabled);
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{name}: {s.T(key)}");
+            return button;
+        }
+
+        var status = Bound(form, () => s.T(StatusKey(agent)), colors);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        var connect = Visible(form, Named("codex.offer.connect", () => Connect(agent)), () => !Connected(agent) && !tool.Managing);
+        var manage = Visible(form, Named("tool.manage", () => Manage(agent, true)), () => !tool.Managing && (Connected(agent) || model.Uses(agent)));
+        connect.Margin = manage.Margin = new Thickness(8, 0, 0, 0);
+        var right = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { status, connect, manage } };
+
+        var custom = () => (agent == Agent.Codex ? model.Prefs.CodexHome : model.Prefs.ClaudeSettingsPath) is not null;
+        var details = SettingsForm.Stack(
+            // The trust steps above already say it.
+            form.Caption(() => model.Of(agent).Health == HookHealth.Untrusted ? null : HealthText(agent, DateTimeOffset.Now),
+                () => model.Of(agent).Health == HookHealth.Ok ? colors.Secondary : colors.Warning),
+            form.Caption(() => s.F("onboarding.step1.file", model.HooksPath(agent)), () => colors.Secondary, selectable: true),
+            SettingsForm.Buttons(
+                form.Button(() => s.T("settings.hooks.choose", agent), () => Choose(agent)),
+                Visible(form, form.Button(() => s.T("settings.hooks.default", agent), () => UseDefault(agent)), custom)),
+            SettingsForm.Buttons(
+                form.Button(() => s.T(tool.Installed ? "tool.reconnect" : "codex.offer.connect"), () => Connect(agent)),
+                form.Button(() => s.T("tool.disconnect"), () => Disconnect(agent), () => tool.Installed),
+                form.Button(() => s.T("onboarding.done"), () => Manage(agent, false))));
+        details.Margin = new Thickness(0, 8, 0, 0);
+
+        var trust = agent == Agent.Codex ? TrustStepsView.Build(form, s) : new System.Windows.Controls.StackPanel();
+        trust.Margin = new Thickness(0, 8, 0, 0);
+        var problem = form.Caption(() => tool.Managing || !Connected(agent) || model.Of(agent).IsHealthy ? null : HealthText(agent, DateTimeOffset.Now), () => colors.Warning);
+        return SettingsForm.Stack(form.Row(name, right),
+            Visible(form, trust, () => agent == Agent.Codex && (tool.Installed || model.Uses(agent)) && model.Of(agent).Health == HookHealth.Untrusted),
+            problem,
+            Visible(form, details, () => tool.Managing),
+            form.Caption(() => SelfTestText(agent), () => SelfTestBrush(agent)),
+            form.Caption(() => tool.Message, () => colors.Secondary, selectable: true));
+    }
+
+    /// <summary>In Windows' own file, or (Claude Code) in a WSL distro's.</summary>
+    bool Connected(Agent agent) => tools[(int)agent].Installed || (agent == Agent.Claude && model.HooksInWsl);
+
+    string StatusKey(Agent agent) => !Connected(agent) ? "tool.notConnected" : model.Of(agent).Health switch
+    {
+        HookHealth.Ok => "tool.connected",
+        HookHealth.Untrusted => "tool.oneStepLeft",
+        _ => "tool.problem",
+    };
+
+    /// <summary>The Mac's HealthLine: the last signal, or an orange warning.</summary>
+    string HealthText(Agent agent, DateTimeOffset now)
+    {
+        var s = model.Strings;
+        var tool = model.Of(agent);
+        if (MenuBuilder.HealthKey(tool.Health) is { } key) return "⚠ " + s.T(key, agent);
+        return tool.LastEventAt is { } at ? s.F(Strings.Key("health.lastEvent", agent), MenuBuilder.Elapsed(at, now, s)) : s.T("health.noEventYet", agent);
+    }
+
+    string? SelfTestText(Agent agent) => !tools[(int)agent].SelfTestStarted ? null : HelperSelfTest.Text(model.Of(agent).SelfTest.State, model.Strings);
+    System.Windows.Media.Brush SelfTestBrush(Agent agent) => Form.Colors.For(model.Of(agent).SelfTest.State);
+
+    void Connect(Agent agent)
+    {
+        var tool = tools[(int)agent];
+        tool.Message = model.InstallHooks(agent, out var installed);
+        if (installed) tool.SelfTestStarted = true;
+        RefreshHookState();
+    }
+
+    void Disconnect(Agent agent)
+    {
+        var tool = tools[(int)agent];
+        tool.Message = model.RemoveHooks(agent);
+        tool.SelfTestStarted = false;
+        RefreshHookState();
+        if (tool.Installed) return;   // a failure stays here to read
+        tool.Managing = false;
+        Form.Refresh();
+    }
+
+    void Manage(Agent agent, bool open)
+    {
+        var tool = tools[(int)agent];
+        tool.Managing = open;
+        if (!open) (tool.Message, tool.SelfTestStarted) = (null, false);
+        Form.Refresh();
+    }
+
+    void Choose(Agent agent)
+    {
+        var owner = Window.GetWindow(Form.Root);
+        if (agent == Agent.Codex)
+        {
+            if (PickCodexFolder(model, owner) is { } folder) model.UseCodexFolder(folder);
+        }
+        else if (PickSettingsFile(model, owner) is { } file) model.UseClaudeSettingsFile(file);
+        RefreshHookState();
+    }
+
+    void UseDefault(Agent agent)
+    {
+        if (agent == Agent.Codex) model.UseCodexFolder(null);
+        else model.UseClaudeSettingsFile(null);
+        RefreshHookState();
+    }
+
+    void SetLogin(bool on)
+    {
+        // Like the Mac: a failure shows under the toggle, which shows the real state after.
+        loginMessage = model.SetLaunchAtLogin(on);
+        loginEnabled = model.LoginItem.IsEnabled;
+        Form.Refresh();
+    }
+
+    void ReadInstalled()
+    {
+        foreach (var agent in Enum.GetValues<Agent>()) tools[(int)agent].Installed = model.HooksFor(agent).IsInstalled;
+    }
+
+    void RefreshHookState()
+    {
+        ReadInstalled();
+        model.CheckHealth();
+        Form.Refresh();
+    }
+
+    // MARK: WSL
 
     /// <summary>
     /// A row per distro: installed or not, and Install (with the usage status line when it is on for Windows) or Remove;
@@ -137,70 +285,6 @@ public sealed class GeneralTab : ISettingsTab, IDisposable
         Form.Refresh();
     }
 
-    /// <summary>The Mac's HealthLine: the last signal, or an orange warning.</summary>
-    string HealthText(DateTimeOffset now)
-    {
-        var s = model.Strings;
-        return model.Health switch
-        {
-            HookHealth.NotInstalled => "⚠ " + s.T("health.notInstalled"),
-            HookHealth.Disabled => "⚠ " + s.T("health.disabled"),
-            HookHealth.Unreadable => "⚠ " + s.T("health.unreadable"),
-            _ => model.LastEventAt is { } at ? s.F("health.lastEvent", MenuBuilder.Elapsed(at, now, s)) : s.T("health.noEventYet"),
-        };
-    }
-
-    string? SelfTestText() => !selfTestStarted ? null : model.HelperSelfTest.State switch
-    {
-        HelperSelfTestState.Running => "⏳ " + model.Strings.T("onboarding.selfTest.running"),
-        HelperSelfTestState.Passed => "✓ " + model.Strings.T("onboarding.selfTest.passed"),
-        HelperSelfTestState.Failed => "⚠ " + model.Strings.T("onboarding.selfTest.failed"),
-        _ => null,
-    };
-
-    System.Windows.Media.Brush SelfTestBrush() => model.HelperSelfTest.State switch
-    {
-        HelperSelfTestState.Passed => Form.Colors.Success,
-        HelperSelfTestState.Failed => Form.Colors.Warning,
-        _ => Form.Colors.Secondary,
-    };
-
-    void SetLogin(bool on)
-    {
-        // Like the Mac: a failure shows in the hooks' result line; the toggle shows the real state after.
-        if (model.SetLaunchAtLogin(on) is { } error) hookMessage = error;
-        loginEnabled = model.LoginItem.IsEnabled;
-        Form.Refresh();
-    }
-
-    void Install()
-    {
-        hookMessage = model.InstallHooks(out var installed);
-        if (installed) selfTestStarted = true;
-        RefreshHookState();
-    }
-
-    void Remove()
-    {
-        hookMessage = model.RemoveHooks();
-        RefreshHookState();
-    }
-
-    void RefreshHookState()
-    {
-        hooksInstalled = model.Hooks.IsInstalled;
-        model.CheckHealth();
-        Form.Refresh();
-    }
-
-    /// <summary>"Settings file…": a settings file, or a folder (its settings.json is used). Hidden files show.</summary>
-    void ChooseSettingsFile()
-    {
-        if (PickSettingsFile(model, Window.GetWindow(Form.Root)) is not { } file) return;
-        model.UseClaudeSettingsFile(file);
-        RefreshHookState();
-    }
-
     /// <summary>The "Settings file…" dialog (Settings and the first-run window): the picked file, or null.</summary>
     public static string? PickSettingsFile(AppModel model, Window? owner)
     {
@@ -216,10 +300,12 @@ public sealed class GeneralTab : ISettingsTab, IDisposable
         return Directory.Exists(picked) ? Path.Combine(picked, "settings.json") : picked;
     }
 
-    void UseDefaultSettingsFile()
+    /// <summary>The "Codex folder…" dialog (Settings and the first-run window): the picked folder, or null.</summary>
+    public static string? PickCodexFolder(AppModel model, Window? owner)
     {
-        model.UseClaudeSettingsFile(null);
-        RefreshHookState();
+        var dialog = new OpenFolderDialog { Title = model.Strings.T("settings.hooks.choose.message", Agent.Codex), ShowHiddenItems = true };
+        if (Path.GetDirectoryName(model.CodexHooksPath) is { } current && Directory.Exists(current)) dialog.InitialDirectory = current;
+        return dialog.ShowDialog(owner) == true ? dialog.FolderName : null;
     }
 
     static T Visible<T>(SettingsForm form, T element, Func<bool> visible) where T : UIElement

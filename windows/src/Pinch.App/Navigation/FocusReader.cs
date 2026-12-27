@@ -4,10 +4,13 @@ using Pinch.Core;
 
 namespace Pinch.App.Navigation;
 
-/// <summary>What <see cref="FocusReader"/> saw: the rules' <see cref="FocusState"/> plus the foreground window.</summary>
-public sealed record FocusSnapshot(FocusState State, IntPtr ForegroundWindow)
+/// <summary>
+/// What <see cref="FocusReader"/> saw: the rules' <see cref="FocusState"/> plus the foreground window, when it was read
+/// and since when that window has been in front (the first read that saw it there, so up to a tick late).
+/// </summary>
+public sealed record FocusSnapshot(FocusState State, IntPtr ForegroundWindow, DateTimeOffset At, DateTimeOffset ForegroundSince)
 {
-    public static readonly FocusSnapshot Nothing = new(new FocusState(double.MaxValue, null, [], null), IntPtr.Zero);
+    public static readonly FocusSnapshot Nothing = new(new FocusState(double.MaxValue, null, [], null), IntPtr.Zero, DateTimeOffset.MinValue, DateTimeOffset.MinValue);
 }
 
 /// <summary>
@@ -46,6 +49,7 @@ public sealed class FocusReader
     /// </summary>
     public FocusSnapshot Read(bool needTerminalState, bool waitForTabs = false)
     {
+        var now = DateTimeOffset.Now;
         var idle = assumeActive ? 0 : UserActivity.IdleSeconds();
         var window = Win32.GetForegroundWindow();
         Win32.GetWindowThreadProcessId(window, out var pidValue);
@@ -70,7 +74,7 @@ public sealed class FocusReader
                 if (lastRead is { } read && read.Window == window && DateTimeOffset.Now - read.At <= MaxTabAge) tabs = read.Tabs;
             }
         }
-        Latest = new FocusSnapshot(new FocusState(idle, process, tabs, consolePid), window);
+        Latest = new FocusSnapshot(new FocusState(idle, process, tabs, consolePid), window, now, window == Latest.ForegroundWindow ? Latest.ForegroundSince : now);
         return Latest;
     }
 
@@ -80,7 +84,7 @@ public sealed class FocusReader
         var watch = Stopwatch.StartNew();
         IReadOnlyList<TabInfo> tabs = [];
         string? failure = null;
-        try { tabs = WindowsTerminalTabs.ReadWindow(window, 0).Tabs; }
+        try { tabs = WindowsTerminalTabs.ReadTabs(window); }
         catch (Exception e) { failure = e.GetType().Name + ": " + e.Message; }
         var seconds = watch.Elapsed.TotalSeconds;
         lock (gate)

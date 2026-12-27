@@ -17,24 +17,25 @@ public sealed class HelperMissingException(string helperPath)
 public enum HelperRefresh { NoBundledHelper, UpToDate, Copied, Skipped }
 
 /// <summary>
-/// Puts the hook helper in the data folder and adds or removes Pinch's hooks in Claude Code's settings (port of the
-/// Mac's <c>HookSetup.swift</c>, inventory §3). The helper is copied from the app folder to
+/// Puts the hook helper in the data folder and adds or removes Pinch's hooks in Claude Code's settings, or in Codex's
+/// <c>hooks.json</c> (port of the Mac's <c>HookSetup.swift</c>, inventory §3). The helper is copied from the app folder to
 /// <c>&lt;root&gt;\bin\notifier-hook.exe</c>, so app updates reach the hooks and moving the app never breaks them.
 /// </summary>
-public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundledHelper = null)
+public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundledHelper = null, Agent agent = Agent.Claude)
 {
     const int CopyAttempts = 3;
     static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(200);
 
     public AppPaths Paths { get; } = paths;
     public string SettingsPath { get; } = settingsPath;
+    public Agent Agent { get; } = agent;
     /// <summary>The helper shipped next to Pinch.exe.</summary>
     public string BundledHelper { get; } = bundledHelper ?? Path.Combine(AppContext.BaseDirectory, AppPaths.HelperFileName);
 
-    /// <summary>The installed command (exec form: the helper's path with forward slashes).</summary>
-    public string Command => HookInstaller.WindowsCommand(Paths.HelperExecutable);
+    /// <summary>The installed command: for Claude Code the exec form (the helper's path with forward slashes), for Codex a shell line.</summary>
+    public string Command => Agent == Agent.Codex ? HookInstaller.CodexCommand(Paths.HelperExecutable) : HookInstaller.WindowsCommand(Paths.HelperExecutable);
     /// <summary>Finds this copy's entries only, so removing a dev copy's hooks leaves the real app's alone.</summary>
-    public string Marker => Command;
+    public string Marker => HookInstaller.WindowsCommand(Paths.HelperExecutable);
 
     /// <summary>
     /// Copies the shipped helper over the installed one when it is missing or differs (SHA-256), through a temporary
@@ -90,7 +91,7 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
     {
         get
         {
-            try { return new SettingsFile(SettingsPath).Read() is { } current && HookInstaller.IsInstalled(current.Text, Command); }
+            try { return new SettingsFile(SettingsPath).Read() is { } current && HookInstaller.IsInstalled(current.Text, Command, Agent); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException) { return false; }
         }
     }
@@ -104,7 +105,8 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
         EnsureHelper();
         var file = new SettingsFile(SettingsPath);
         var current = file.Read();
-        var updated = HookInstaller.Install(current?.Text, HookInstaller.WindowsEntry(Paths.HelperExecutable));
+        var updated = Agent == Agent.Codex ? HookInstaller.InstallCodex(current?.Text, Command)
+            : HookInstaller.Install(current?.Text, HookInstaller.WindowsEntry(Paths.HelperExecutable));
         return file.Write(updated, current, DateTimeOffset.Now);
     }
 
@@ -122,15 +124,38 @@ public sealed class HookSetup(AppPaths paths, string settingsPath, string? bundl
         return unchanged ? null : file.Write(updated, current, DateTimeOffset.Now);
     }
 
-    /// <summary>Rewrites this copy's hooks when they use an older command form. Returns the backup when it changed the file.</summary>
+    /// <summary>
+    /// This copy's hooks are in <paramref name="path"/>, whole or in part. A file that can't be parsed counts when it
+    /// mentions the helper: uninstall must stop on it, not pass it over.
+    /// </summary>
+    public static bool Holds(string path, string marker)
+    {
+        try
+        {
+            if (new SettingsFile(path).Read() is not { } current) return false;
+            return HookInstaller.Uninstall(current.Text, marker) != OrderedJson.Serialize(HookInstaller.Load(current.Text));
+        }
+        catch (InstallerException)
+        {
+            try { return File.ReadAllText(path).Contains(marker, StringComparison.Ordinal); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>
+    /// Rewrites this copy's hooks when they use an older command form. Returns the backup when it changed the file.
+    /// Codex's form never changes: it would have to be trusted again.
+    /// </summary>
     public string? UpgradeIfNeeded()
     {
+        if (Agent == Agent.Codex) return null;
         if (new SettingsFile(SettingsPath).Read() is not { } current || !HookInstaller.NeedsUpgrade(current.Text, Marker, Command)) return null;
         return Install();
     }
 
     /// <summary>The words for a failed install or removal: <c>error.invalidJSON</c>, <c>error.shape</c>, else <c>error.generic</c>.</summary>
-    public static string Message(Exception error, Strings strings) => StatusLineSetup.Message(error, strings);
+    public static string Message(Exception error, Strings strings, Agent agent = Agent.Claude) => StatusLineSetup.Message(error, strings, agent);
 }
 
 /// <summary>

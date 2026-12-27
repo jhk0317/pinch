@@ -31,6 +31,7 @@ public static partial class SelfTest
 
         var appDir = AppContext.BaseDirectory;
         Check("skin loads", () => Skin.Load(Path.Combine(appDir, "Skins", "clawd", "skin.json")).Width == 16);
+        Check("Codex's skin loads", () => Skin.Load(Path.Combine(appDir, "Skins", "codex", "skin.json")).Width == 16);
         Check("English words", () => Strings.Load(appDir, new CultureInfo("en-US")).T("bubble.done") == "%@ is done!");
         Check("Korean words", () => Strings.Load(appDir, new CultureInfo("ko-KR")).T("state.done") == "끝남");
         var sounds = Path.Combine(appDir, "Sounds");
@@ -48,6 +49,7 @@ public static partial class SelfTest
             {
                 ["NOTIFIER_ROOT"] = root,
                 ["NOTIFIER_CLAUDE_SETTINGS"] = Path.Combine(root, "no-settings.json"),
+                [CodexHomeLocator.OverrideKey] = Path.Combine(root, "no-codex"),
             };
             env.Remove("NOTIFIER_OPEN");
             using var model = new AppModel(dispatcher, env, appDir);
@@ -59,7 +61,7 @@ public static partial class SelfTest
             Check("health without settings is not installed", () =>
             {
                 model.CheckHealth();
-                return model.Health == HookHealth.NotInstalled;
+                return Enum.GetValues<Agent>().All(a => model.Of(a).Health == HookHealth.NotInstalled);
             });
             Check("usage is off without Pinch's status line", () => !model.UsageInstalled && model.Usage is null);
             Check("the update feed and EdDSA key from Config/app.env are embedded", () =>
@@ -207,15 +209,15 @@ public static partial class SelfTest
                     first.WslHooks(distro).Install();
                     first.UseWslEnvironments([distro]);
                     first.CheckHealth();
-                    installed = first.Health == HookHealth.Ok && !first.HooksBroken;
+                    installed = first.Of(Agent.Claude).Health == HookHealth.Ok && !first.HooksBroken(Agent.Claude);
                 }
                 // A restart: WSL isn't looked at until the user looks, the last look still counts.
                 using var second = new AppModel(dispatcher, wslEnv, appDir);
                 second.CheckHealth();
-                var restarted = second.Wsl is null && second.Health == HookHealth.Ok && !second.HooksBroken;
+                var restarted = second.Wsl is null && second.Of(Agent.Claude).Health == HookHealth.Ok && !second.HooksBroken(Agent.Claude);
                 second.UseWslEnvironments([distro]);
                 second.RemoveWsl(second.Wsl!.Single());
-                var removed = second.Health == HookHealth.NotInstalled && second.HooksBroken;
+                var removed = second.Of(Agent.Claude).Health == HookHealth.NotInstalled && second.HooksBroken(Agent.Claude);
                 Console.WriteLine($"self-test: wsl-only installed {installed}, after restart {restarted}, after removal {removed}");
                 return installed && restarted && removed && !File.Exists(Path.Combine(dir, "windows-settings.json"));
             });
@@ -240,6 +242,34 @@ public static partial class SelfTest
                 var text = File.ReadAllText(settings);
                 return installed && same && copied && removed && text.Contains("echo mine", StringComparison.Ordinal)
                     && !text.Contains("notifier-hook", StringComparison.Ordinal) && text.Contains("\r\n", StringComparison.Ordinal);
+            });
+            Check("Codex's hooks round-trip a hooks file and leave Claude Code's alone", () =>
+            {
+                var dir = Path.Combine(root, "codex-hooks");
+                var home = Path.Combine(dir, "codex home");
+                Directory.CreateDirectory(home);
+                var codexEnv = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase)
+                {
+                    ["NOTIFIER_ROOT"] = Path.Combine(dir, "root"),
+                    ["NOTIFIER_CLAUDE_SETTINGS"] = Path.Combine(dir, "claude.json"),
+                    [CodexHomeLocator.OverrideKey] = home,
+                };
+                using var codexModel = new AppModel(dispatcher, codexEnv, appDir);
+                Directory.CreateDirectory(codexModel.Paths.Bin);
+                if (!File.Exists(codexModel.Paths.HelperExecutable)) File.WriteAllText(codexModel.Paths.HelperExecutable, "helper");
+                const string original = "{\n  \"hooks\": {\n    \"Stop\": [ { \"hooks\": [ { \"type\": \"command\", \"command\": \"echo mine\" } ] } ]\n  }\n}\n";
+                File.WriteAllText(codexModel.CodexHooksPath, original);
+                codexModel.Preferences.Update(p => { p.OnboardingDone = true; p.Agents = [Agent.Codex]; });
+                var offered = !codexModel.OffersCodex;
+                codexModel.InstallHooks(Agent.Codex, out var done);
+                // Codex passes over hooks until the person trusts them: a step left, not broken.
+                var installed = done && codexModel.Of(Agent.Codex).Health == HookHealth.Untrusted && !codexModel.HooksBroken(Agent.Codex)
+                    && codexModel.Shown is [Agent.Codex] && File.ReadAllText(codexModel.CodexHooksPath).Contains("notifier-hook.exe", StringComparison.Ordinal);
+                codexModel.RemoveHooks(Agent.Codex);
+                var text = File.ReadAllText(codexModel.CodexHooksPath);
+                return offered && installed && codexModel.Of(Agent.Codex).Health == HookHealth.NotInstalled && codexModel.HooksBroken(Agent.Codex)
+                    && text.Contains("echo mine", StringComparison.Ordinal) && !text.Contains("notifier-hook", StringComparison.Ordinal)
+                    && !File.Exists(codexModel.ClaudeSettingsPath) && !File.Exists(Path.Combine(home, "config.toml"));
             });
             Check("a second instance lock fails", () =>
             {
@@ -279,7 +309,9 @@ public static partial class SelfTest
                 var now = DateTimeOffset.Now;
                 var reading = new UsageReading(new UsageWindow(42, now.AddHours(3)), new UsageWindow(11, now.AddDays(3)), now);
                 var usage = new Menu.UsageSection(new UsageMenuState { Installed = true, Reading = reading }, model, new Menu.MenuTheme(true));
-                var entries = Menu.MenuBuilder.Build(model, now).Append(new Menu.MenuEntry("", Custom: usage)).ToList();
+                var faces = Enum.GetValues<Agent>().ToDictionary(a => a,
+                    a => (System.Windows.Media.ImageSource)new Taskbar.SpriteImages(Skin.Load(model.SkinPath(a))).Body("idle"));
+                var entries = Menu.MenuBuilder.Build(model, faces, now).Append(new Menu.MenuEntry("", Custom: usage)).ToList();
                 var window = new Menu.MenuWindow(entries, new RectD(0, 0, 0, 0), new Menu.MenuTheme(false));
                 window.Close();
                 return entries.Count > 3;
@@ -324,6 +356,23 @@ public static partial class SelfTest
                 // Building it never finishes the first run or touches the login item.
                 return ok && !model.Prefs.OnboardingDone && model.LoginItem.ValueName == LoginItem.DevName;
             });
+            // The widget reads the taskbar every 30 s for as long as Pinch runs. (No taskbar, as on a server: nothing to read.)
+            Check("reading the taskbar again and again leaves no memory behind", () => Task.Run(() =>
+            {
+                // The first reads set things up once (some 400 blocks each); a leak goes on (it was 145 in every read).
+                const int reads = 20, batches = 8;
+                var left = 0.0;
+                for (var batch = 0; batch < batches; batch++)
+                {
+                    var before = Native.HeapBlocks.Count();
+                    for (var i = 0; i < reads; i++)
+                        if (Taskbar.TaskbarLocator.Find() is null) return true;
+                    left = (Native.HeapBlocks.Count() - before) / (double)reads;
+                    if (left < 20) return true;
+                }
+                Console.WriteLine($"  {left:0.0} blocks of memory left per read");
+                return false;
+            }).GetAwaiter().GetResult());
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {

@@ -47,7 +47,7 @@ seconds first, so a prompt you approve straight away never sets it off.
 | iTerm2 (including background-hosted sessions) | the exact tab and split |
 | Terminal.app | the exact tab |
 | VS Code (Claude Code extension) | the window for that folder |
-| Claude desktop app (Code tab) | the app |
+| Claude desktop app (Code tab) | the app (on Windows, that chat) |
 | anything else | the app |
 
 Press ⌃⌥J to go to the newest session waiting for you, and again for the next one. You can change the
@@ -109,7 +109,7 @@ or the screen is locked (a Mac or PC that is asleep sends it when it wakes), but
 its limit. A minute later Pinch runs `/usage` once, even while you are away, to learn when the new
 session ends. Turn it off in Settings › Usage › Start the next session right away.
 
-## Use it with Codex (macOS)
+## Use it with Codex
 
 Pinch also works with [Codex](https://developers.openai.com/codex), on its own or next to Claude Code. The first-run
 window offers the tools it finds; later, choose **Connect Codex…** in the menu or go to Settings › General. Codex has
@@ -118,8 +118,9 @@ approval.
 
 - Codex runs new hooks only after you trust them: type `/hooks` in Codex and trust Pinch's. Settings › General shows
   the steps until you have.
-- With both tools connected, Settings › General › Menu bar characters shows them side by side, one at
-  a time (the tool you used last), or always just Clawd or just Codex. Alerts from both tools jump out either way.
+- With both tools connected, Settings › General › Menu bar characters (Taskbar characters on Windows)
+  shows them side by side, one at a time (the tool you used last), or always just Clawd or just Codex.
+  Alerts from both tools jump out either way.
 - Usage comes from your own Codex (`codex app-server`), which Pinch asks in the background. No model runs, and Pinch
   never reads your Codex credentials.
 - When two Codex terminals are open in the same folder, Pinch may open the terminal app instead of the exact tab.
@@ -146,10 +147,10 @@ You need macOS 14 or later, and Claude Code or Codex.
 ## Pinch for Windows
 
 Pinch also runs on Windows 10 and 11 (x64). Clawd lives in the taskbar next to the usage numbers
-instead of the menu bar, and it does the same things: it jumps out with a sound when a Claude Code
-session finishes or needs approval, takes you to that session's Windows Terminal tab, VS Code or
+instead of the menu bar, and it does the same things: it jumps out with a sound when a Claude Code or
+Codex session finishes or needs approval, takes you to that session's Windows Terminal tab, VS Code or
 console window, and shows your usage limits. It also installs its hooks into Claude Code running in
-WSL.
+WSL (Codex in WSL isn't connected yet).
 
 - Download `Pinch-x.y.z-setup.exe` from [Releases](https://github.com/jhk0317/pinch/releases/latest).
 - The installer is per-user: it needs no administrator rights and puts Pinch in your user folder.
@@ -159,7 +160,7 @@ WSL.
 - Pinch for Windows updates itself from the same feed as the Mac's, checked with the same signing
   key, and installs an update while you are away.
 - The first-run window asks before it changes Claude Code's `settings.json`, in Windows and in each
-  WSL distro it finds.
+  WSL distro it finds, or Codex's `hooks.json`.
 - Settings › Usage › Usage shown picks the figures in the compact taskbar display, as next to the Mac's
   Clawd; in the detailed one it picks the rows (Auto keeps both). A session in WSL keeps its folder name:
   Pinch doesn't read titles from WSL transcripts.

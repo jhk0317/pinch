@@ -3,9 +3,10 @@ using Pinch.Core;
 namespace Pinch.App.Settings;
 
 /// <summary>
-/// Usage (inventory §1.3): Pinch's status line on or off (also after "Not Now" on the menu's offer; a failure in red
-/// under it), the claude.ai page, auto-refresh, starting the next session when one resets, where the numbers show (next to Clawd and which ones, Mac 1.0.4; the Windows taskbar style, the
-/// terminal line or a line under the user's own), and the thresholds for Clawd's short jumps.
+/// Usage (the Mac's <c>UsageSettings</c>): for Claude Code Pinch's status line on or off (also after "Not Now" on the menu's
+/// offer; a failure in red under it), the claude.ai page, starting the next session when one resets, and the terminal line or
+/// a line under the user's own; for Codex its usage on or off and its page; then auto-refresh, where the numbers show and
+/// which ones, the Windows taskbar style, and the thresholds for the characters' short jumps.
 /// </summary>
 public sealed class UsageTab : ISettingsTab
 {
@@ -25,26 +26,37 @@ public sealed class UsageTab : ISettingsTab
         var form = Form = new SettingsForm(colors);
         var prefs = model.Preferences;
 
-        var main = form.AddSection();
-        main.Add(SettingsForm.Stack(
+        // A section per tool, named when there are two.
+        bool Both() => model.Prefs.Agents.Count > 1;
+        var claude = form.AddSection(Strings.Name(Agent.Claude), visible: () => model.Uses(Agent.Claude), titled: Both);
+        claude.Add(SettingsForm.Stack(
             form.Toggle(s.T("settings.usage.show"), () => model.UsageInstalled, SetUsage),
             form.Caption(() => usageMessage, () => colors.Error, selectable: true)));
-        main.Add(SettingsForm.Buttons(form.Button(() => s.T("menu.usageDetails"), model.OpenUsagePage)));
-
-        var refresh = form.AddSection();
-        refresh.Add(form.Picker(s.T("settings.usage.refresh"),
-            [.. UsageRefreshPolicy.Intervals.Select(v => (v, s.T($"settings.usage.refresh.{(int)v}"))), (0.0, s.T("settings.usage.refresh.off"))],
-            () => model.Prefs.UsageRefreshInterval, v => prefs.Update(p => p.UsageRefreshInterval = v)));
-        refresh.Add(SettingsForm.Stack(
+        claude.Add(SettingsForm.Buttons(form.Button(() => s.T("menu.usageDetails"), () => model.OpenUsagePage(Agent.Claude))));
+        claude.Add(SettingsForm.Stack(
             form.Toggle(s.T("settings.usage.startNextSession"), () => model.Prefs.StartNextSession, on => prefs.Update(p => p.StartNextSession = on),
                 enabled: () => model.UsageInstalled),
             form.Caption(() => s.T("settings.usage.startNextSession.caption"), () => colors.Secondary)));
+        claude.Add(form.Toggle(s.T("settings.usage.underOwnLine"), () => model.Prefs.UsageUnderOwnLine, on => prefs.Update(p => p.UsageUnderOwnLine = on)),
+            () => chained);
+        claude.Add(form.Toggle(s.T("settings.usage.terminal"), () => model.Prefs.UsageInTerminal, on => prefs.Update(p => p.UsageInTerminal = on)),
+            () => !chained);
+
+        var codex = form.AddSection(Strings.Name(Agent.Codex), visible: () => model.Uses(Agent.Codex), titled: Both);
+        codex.Add(form.Toggle(s.T("settings.usage.show", Agent.Codex), () => model.Prefs.CodexUsage, on => prefs.Update(p => p.CodexUsage = on)));
+        codex.Add(SettingsForm.Buttons(form.Button(() => s.T("menu.usageDetails", Agent.Codex), () => model.OpenUsagePage(Agent.Codex))));
 
         var display = form.AddSection(s.T("settings.usage.display"));
-        display.Add(form.Picker(s.T("settings.usage.menuBar"),
+        display.Add(form.Picker(s.T("settings.usage.refresh"),
+            [.. UsageRefreshPolicy.Intervals.Select(v => (v, s.T($"settings.usage.refresh.{(int)v}"))), (0.0, s.T("settings.usage.refresh.off"))],
+            () => model.Prefs.UsageRefreshInterval, v => prefs.Update(p => p.UsageRefreshInterval = v)));
+        System.Windows.Controls.Grid Beside(string label) => form.Picker(s.T(label),
             [(UsageMenuBarMode.Always, s.T("settings.usage.menuBar.always")), (UsageMenuBarMode.WhenWarning, s.T("settings.usage.menuBar.whenWarning")),
              (UsageMenuBarMode.Off, s.T("settings.usage.menuBar.off"))],
-            () => model.Prefs.UsageMenuBar, mode => prefs.Update(p => p.UsageMenuBar = mode)));
+            () => model.Prefs.UsageMenuBar, mode => prefs.Update(p => p.UsageMenuBar = mode));
+        // "Next to Clawd" only while he is the only one.
+        display.Add(Beside("settings.usage.menuBar"), () => !model.Uses(Agent.Codex));
+        display.Add(Beside("settings.usage.menuBar.any.windows"), () => model.Uses(Agent.Codex));
         display.Add(form.Picker(s.T("settings.usage.menuBarFigure"),
             [.. Enum.GetValues<UsageMenuBarFigure>().Select(f => (f, s.T("settings.usage.menuBarFigure." + f.ToString().ToLowerInvariant())))],
             () => model.Prefs.UsageMenuBarFigure, figure => prefs.Update(p => p.UsageMenuBarFigure = figure),
@@ -53,10 +65,6 @@ public sealed class UsageTab : ISettingsTab
             [(TaskbarStyle.Detailed, s.T("settings.taskbarStyle.detailed")), (TaskbarStyle.Compact, s.T("settings.taskbarStyle.compact")),
              (TaskbarStyle.TrayOnly, s.T("settings.taskbarStyle.trayOnly"))],
             () => prefs.Windows.TaskbarStyle, style => prefs.UpdateWindows(w => w.TaskbarStyle = style)));
-        display.Add(form.Toggle(s.T("settings.usage.underOwnLine"), () => model.Prefs.UsageUnderOwnLine, on => prefs.Update(p => p.UsageUnderOwnLine = on)),
-            () => chained);
-        display.Add(form.Toggle(s.T("settings.usage.terminal"), () => model.Prefs.UsageInTerminal, on => prefs.Update(p => p.UsageInTerminal = on)),
-            () => !chained);
 
         var alerts = form.AddSection(s.T("settings.usage.alerts"));
         alerts.Add(ThresholdEditor.Build(form, s, s.T("usage.session"), () => model.Prefs.SessionThresholds, v => prefs.Update(p => p.SessionThresholds = v)));
