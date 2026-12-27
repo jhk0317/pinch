@@ -5,9 +5,14 @@ namespace Pinch.Hook;
 /// <summary>One hook event: slimmed, stamped with where the session runs, dropped into the spool.</summary>
 static class HookMode
 {
-    public static void Run(AppPaths paths, byte[] input, IReadOnlyDictionary<string, string> environment, DateTimeOffset now)
+    public static void Run(AppPaths paths, byte[] input, IReadOnlyDictionary<string, string> environment, DateTimeOffset now, Agent agent)
     {
-        var e = HookPayload.MakeEvent(input, environment, ClaudePid(environment), tty: null, now);
+        // Codex runs its hooks under a shell: the nearest codex above it is the session's process, or the server's.
+        var pid = agent == Agent.Codex
+            ? ProcessAncestry.Find(Environment.ProcessId, name => name.Equals("codex.exe", StringComparison.OrdinalIgnoreCase))
+            : ClaudePid(environment);
+        var viaServer = agent == Agent.Codex && pid is { } codex && ProcessDetails.IsCodexServer(codex);
+        var e = HookPayload.MakeEvent(input, environment, pid, tty: null, now, agent, viaServer);
         Directory.CreateDirectory(paths.Events);
         new EventSpool(paths.Events).Write(e);
     }

@@ -8,7 +8,7 @@ namespace Pinch.App;
 public enum HelperSelfTestState { Idle, Running, Passed, Failed }
 
 /// <summary>
-/// Runs the installed helper the way Claude Code would, with an event the app recognises but the session store ignores
+/// Runs the installed helper the way Claude Code (or Codex) would, with an event the app recognises but the session store ignores
 /// (non-interactive entry point). Passes when that event comes back through the spool within 4 s (Mac
 /// <c>HealthMonitor.runSelfTest</c>, inventory §8).
 /// </summary>
@@ -22,12 +22,21 @@ public sealed class HelperSelfTest
 
     public HelperSelfTestState State { get; private set; } = HelperSelfTestState.Idle;
 
+    /// <summary>The line Settings and the first run show, or null before a run.</summary>
+    public static string? Text(HelperSelfTestState state, Strings s) => state switch
+    {
+        HelperSelfTestState.Running => "⏳ " + s.T("onboarding.selfTest.running"),
+        HelperSelfTestState.Passed => "✓ " + s.T("onboarding.selfTest.passed"),
+        HelperSelfTestState.Failed => "⚠ " + s.T("onboarding.selfTest.failed"),
+        _ => null,
+    };
+
     /// <summary>Starts the helper in <paramref name="paths"/>. Fails at once when it can't start.</summary>
-    public void Run(AppPaths paths)
+    public void Run(AppPaths paths, Agent agent = Agent.Claude)
     {
         startedAt = DateTimeOffset.Now;
-        State = Start(paths.HelperExecutable) ? HelperSelfTestState.Running : HelperSelfTestState.Failed;
-        Log.Write("helper self-test: " + State);
+        State = Start(paths.HelperExecutable, agent) ? HelperSelfTestState.Running : HelperSelfTestState.Failed;
+        Log.Write($"helper self-test ({agent}): {State}");
     }
 
     /// <summary>Drained events: the self-test's own passes it.</summary>
@@ -49,7 +58,7 @@ public sealed class HelperSelfTest
         return true;
     }
 
-    static bool Start(string helper)
+    static bool Start(string helper, Agent agent)
     {
         if (!File.Exists(helper)) return false;
         try
@@ -59,6 +68,7 @@ public sealed class HelperSelfTest
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                 RedirectStandardOutput = false, RedirectStandardError = false,
             };
+            if (agent == Agent.Codex) info.ArgumentList.Add("codex");
             info.Environment["CLAUDE_CODE_ENTRYPOINT"] = "sdk-selftest";
             using var process = Process.Start(info);
             if (process is null) return false;

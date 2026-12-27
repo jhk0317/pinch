@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using Pinch.Core;
 
 namespace Pinch.App.Menu;
@@ -6,11 +7,12 @@ namespace Pinch.App.Menu;
 /// <summary>
 /// One line of the menu: an action, a greyed note, a submenu, a separator, or a view of its own (<see cref="Custom"/>,
 /// the usage section). <see cref="Shortcut"/> is the grey text on the right (a session's state, time and terminal);
-/// <see cref="Marker"/> and <see cref="Dot"/> are the drawn marks at the left (Mac SessionMarkerImage).
+/// <see cref="Marker"/> and <see cref="Dot"/> are the drawn marks at the left (Mac SessionMarkerImage), <see cref="Face"/>
+/// a session's tool when there are two.
 /// </summary>
 public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList<MenuEntry>? Children = null, bool Checked = false,
                                UIElement? Custom = null, string? Shortcut = null, SessionMarker? Marker = null, StatusDot? Dot = null,
-                               string? ToolTip = null)
+                               string? ToolTip = null, ImageSource? Face = null)
 {
     public static readonly MenuEntry Separator = new("-");
     public bool IsSeparator => ReferenceEquals(this, Separator);
@@ -19,14 +21,15 @@ public sealed record MenuEntry(string Text, Action? Action = null, IReadOnlyList
 
 /// <summary>
 /// The menu under the widget and the tray icon (the Mac's MenuBuilder, spec §5.5, §5.11): the usage section (or the
-/// offer to turn it on) with the claude.ai link, the hooks' health, "go to the newest" and "dismiss all" while alerts
+/// offer to turn it on) of each tool with its web page, a problem with a tool's hooks, "go to the newest" and "dismiss all" while alerts
 /// wait, the sessions (those needing a look first, a drawn marker at the left, state, time and terminal on the right),
 /// the sharing note, snooze, Settings…, "Check for Updates…", uninstall, quit. A ready update ("Restart to Update") or
 /// one waiting for the user ("Update available") comes first. Shown in Pinch's own window (<see cref="MenuWindow"/>).
 /// </summary>
 public static class MenuBuilder
 {
-    public static IReadOnlyList<MenuEntry> Build(AppModel model, DateTimeOffset now)
+    /// <param name="faces">Each tool's character, for the session rows.</param>
+    public static IReadOnlyList<MenuEntry> Build(AppModel model, IReadOnlyDictionary<Agent, ImageSource> faces, DateTimeOffset now)
     {
         var s = model.Strings;
         model.CheckHealth();
@@ -44,16 +47,18 @@ public static class MenuBuilder
             menu.AddRange(usage);
             menu.Add(MenuEntry.Separator);
         }
-        menu.Add(HealthItem(model, now));
-        if (model.Attention.BadgeCount > 0) menu.Add(new(s.T("menu.jumpNewest"), model.JumpToNewest));
-        if (model.Attention.BadgeCount > 1) menu.Add(new(s.T("menu.dismissAll"), model.AcknowledgeAll));
-        menu.Add(MenuEntry.Separator);
+        menu.AddRange(model.Prefs.Agents.Select(agent => HealthItem(model, agent)).OfType<MenuEntry>());
+        if (model.OffersCodex) menu.Add(new(s.T("menu.connectCodex"), model.OfferCodex));
+        if (model.BadgeCount > 0) menu.Add(new(s.T("menu.jumpNewest"), model.JumpToNewest));
+        if (model.BadgeCount > 1) menu.Add(new(s.T("menu.dismissAll"), model.AcknowledgeAll));
+        if (menu.Count > 0 && !menu[^1].IsSeparator) menu.Add(MenuEntry.Separator);
         var sessions = model.Store.OrderedForMenu;
-        if (sessions.Count == 0) menu.Add(new(s.T("menu.empty")));
+        var both = model.Prefs.Agents.Count > 1;
+        if (sessions.Count == 0) menu.Add(new(s.T("menu.empty", model.Prefs.Agents)));
         foreach (var session in sessions)
         {
             var id = session.Id;
-            menu.Add(SessionRow(session, model.MenuName(id), s, now) with { Action = () => model.Activate(id) });
+            menu.Add(SessionRow(session, model.MenuName(id), s, now) with { Action = () => model.Activate(id), Face = both ? faces[session.Agent] : null });
         }
         menu.Add(MenuEntry.Separator);
         if (model.IsQuietForSharing) menu.Add(new(s.T("menu.sharingQuiet")));
@@ -75,7 +80,7 @@ public static class MenuBuilder
     {
         var meta = new List<string> { s.T("state." + Camel(session.State)) };
         if (session.State != SessionState.Idle) meta.Add(Elapsed(session.StateSince, now, s));
-        meta.Add(AppLabel.For(session.Origin));
+        meta.Add(AppLabel.For(session.Origin, session.Agent));
         return new(name, Shortcut: string.Join(" · ", meta), Marker: SessionMarkers.For(session.State));
     }
 
@@ -95,18 +100,34 @@ public static class MenuBuilder
 
     // MARK: usage (spec §5.11)
 
-    /// <summary>
-    /// The bars and "Usage details on claude.ai…"; before the first reading a note, the problem, and "Refresh Usage";
-    /// while off, the offer to turn it on (until "Not Now"). Reads <see cref="AppModel.UsageInstalled"/> after the
-    /// health check, so a menu opened right after Pinch's status line came or went is not stale.
-    /// </summary>
+    /// <summary>Each tool's usage, under its name when there are two.</summary>
     static List<MenuEntry> UsageItems(AppModel model)
+    {
+        var both = model.Prefs.Agents.Count > 1;
+        var items = new List<MenuEntry>();
+        foreach (var agent in model.Prefs.Agents)
+        {
+            var own = agent == Agent.Codex ? CodexUsageItems(model) : ClaudeUsageItems(model);
+            if (own.Count == 0) continue;
+            if (both) items.Add(new("", Custom: new UsageHeader(model, agent, link: agent == Agent.Codex || model.UsageInstalled)));
+            items.AddRange(own);
+            // With two tools the header links to the page.
+            if (!both && (agent == Agent.Codex || model.UsageInstalled)) items.Add(new(model.Strings.T("menu.usageDetails", agent), () => model.OpenUsagePage(agent)));
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// The bars; before the first reading a note, the problem, and "Refresh Usage"; while off, the offer to turn it on
+    /// (until "Not Now"). Reads <see cref="AppModel.UsageInstalled"/> after the health check, so a menu opened right after
+    /// Pinch's status line came or went is not stale.
+    /// </summary>
+    static List<MenuEntry> ClaudeUsageItems(AppModel model)
     {
         var s = model.Strings;
         if (!model.UsageInstalled)
             return model.Prefs.UsageOfferDismissed ? [] : [new(s.T("menu.usageTurnOn"), model.OfferUsage)];
-        var details = new MenuEntry(s.T("menu.usageDetails"), model.OpenUsagePage);
-        if (model.Usage is not null) return [new("", Custom: new UsageSection(model.UsageMenu, model)), details];
+        if (model.Usage is not null) return [new("", Custom: new UsageSection(model.UsageMenu, model))];
         var items = new List<MenuEntry> { new(s.T("menu.usageWaiting")) };
         if (model.UsageMenu.Refreshing) items.Add(new(s.T("usage.refreshing")));
         else
@@ -116,27 +137,43 @@ public static class MenuBuilder
                 var key = UsageSection.ProblemKey(problem);
                 items.Add(new(s.T("menu." + key), ToolTip: s.T(key + ".help")));
             }
-            items.Add(new(s.T("menu.usageRefresh"), model.RefreshUsage));
+            items.Add(new(s.T("menu.usageRefresh"), () => model.RefreshUsage(Agent.Claude)));
         }
-        items.Add(details);
         return items;
+    }
+
+    /// <summary>Codex answers with its usage when asked: nothing to turn on in Codex.</summary>
+    static List<MenuEntry> CodexUsageItems(AppModel model)
+    {
+        var s = model.Strings;
+        if (!model.Prefs.CodexUsage) return [];
+        var state = model.UsageMenuFor(Agent.Codex);
+        if (state.Reading is not null) return [new("", Custom: new UsageSection(state, model, agent: Agent.Codex))];
+        if (state.Refreshing) return [new(s.T("usage.refreshing"))];
+        var note = state.Problem is { } problem ? new MenuEntry(s.T("menu." + UsageSection.ProblemKey(problem), Agent.Codex),
+            ToolTip: s.T(UsageSection.ProblemKey(problem) + ".help", Agent.Codex)) : new MenuEntry(s.T("menu.usageWaiting", Agent.Codex));
+        return [note, new(s.T("menu.usageRefresh"), () => model.RefreshUsage(Agent.Codex))];
     }
 
     // MARK: health
 
-    static MenuEntry HealthItem(AppModel model, DateTimeOffset now)
+    /// <summary>What is wrong with a tool's hooks, as a key (<see cref="Strings.Key"/>); null while they work.</summary>
+    public static string? HealthKey(HookHealth health) => health switch
     {
-        var s = model.Strings;
-        var key = model.Health switch
-        {
-            HookHealth.NotInstalled => "health.notInstalled",
-            HookHealth.Disabled => "health.disabled",
-            HookHealth.Unreadable => "health.unreadable",
-            _ => null,
-        };
+        HookHealth.NotInstalled => "health.notConnected",
+        HookHealth.Disabled => "health.disabled",
+        HookHealth.Unreadable => "health.unreadable",
+        HookHealth.Untrusted => "health.untrusted",
+        _ => null,
+    };
+
+    /// <summary>Nothing while the hooks work (Settings has the last signal): a problem, or that no signal has come yet.</summary>
+    static MenuEntry? HealthItem(AppModel model, Agent agent)
+    {
+        var tool = model.Of(agent);
         // "click to fix": opens Settings on General.
-        if (key is not null) return new(s.T(key), () => model.OpenSettings(0), Dot: StatusDot.Warning);
-        return new(model.LastEventAt is { } at ? s.F("health.lastEvent", Elapsed(at, now, s)) : s.T("health.noEventYet"));
+        if (HealthKey(tool.Health) is { } key) return new(model.Strings.T(key, agent), () => model.OpenSettings(0), Dot: StatusDot.Warning);
+        return tool.LastEventAt is null ? new(model.Strings.T("health.noEventYet", agent)) : null;
     }
 
     // MARK: snooze

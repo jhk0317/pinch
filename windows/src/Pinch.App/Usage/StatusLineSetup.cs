@@ -80,12 +80,12 @@ public sealed class StatusLineSetup(AppPaths paths, string settingsPath, string 
     }
 
     /// <summary>The words for a failed install or removal (the Mac's <c>HookSetup.message(for:)</c>).</summary>
-    public static string Message(Exception error, Strings strings) => error switch
+    public static string Message(Exception error, Strings strings, Agent agent = Agent.Claude) => error switch
     {
         HelperMissingException => strings.T("error.helperMissing"),
-        InstallerException { Code: "invalidJSON" } => strings.T("error.invalidJSON"),
+        InstallerException { Code: "invalidJSON" } => strings.T("error.invalidJSON", agent),
         InstallerException { Code: var code } when code.StartsWith("unexpectedShape:", StringComparison.Ordinal) =>
-            strings.F("error.shape", code["unexpectedShape:".Length..]),
+            strings.F(Strings.Key("error.shape", agent), code["unexpectedShape:".Length..]),
         _ => strings.F("error.generic", error.Message),
     };
 }

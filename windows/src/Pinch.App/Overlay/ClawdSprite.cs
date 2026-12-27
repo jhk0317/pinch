@@ -7,7 +7,7 @@ using Pinch.Core;
 namespace Pinch.App.Overlay;
 
 /// <summary>
-/// The on-screen Clawd: a stage frame drawn crisp (whole physical pixels per art pixel) with its anchor at the
+/// The on-screen character: a stage frame drawn crisp (whole physical pixels per art pixel) with its anchor at the
 /// body's bottom centre, so every position in <see cref="TaskbarGeometry"/> means "where Clawd stands". Runs a
 /// <see cref="MotionPhase"/> (position and squash/stretch), the bow's tilt and the dance's wiggle, a fade, and the
 /// settle that eases a bounce back to rest under the pointer.
@@ -19,15 +19,18 @@ public sealed class ClawdSprite
     readonly RotateTransform rotate = new();
     readonly TranslateTransform translate = new();
     readonly Skin skin;
+    readonly double artPixel;
     double anchorX, anchorY;
     int run;
     Action? pending;
 
     public Image Image { get; } = new() { Stretch = Stretch.Fill };
 
-    public ClawdSprite(Skin skin)
+    /// <param name="artPixel">DIPs per art pixel on screen (<see cref="CharacterLook.LandedPixel"/>).</param>
+    public ClawdSprite(Skin skin, double artPixel)
     {
         this.skin = skin;
+        this.artPixel = artPixel;
         RenderOptions.SetBitmapScalingMode(Image, BitmapScalingMode.NearestNeighbor);
         var group = new TransformGroup();
         group.Children.Add(phaseScale);
@@ -38,10 +41,10 @@ public sealed class ClawdSprite
         Image.IsHitTestVisible = false;
     }
 
-    /// <summary>Sizes the stage for the display scale: 4 DIPs per art pixel, rounded to whole physical pixels.</summary>
+    /// <summary>Sizes the stage for the display scale: the DIPs per art pixel, rounded to whole physical pixels.</summary>
     public void Layout(double dpiScale)
     {
-        var pixel = SpritePixel.Physical(SpritePixel.Landed, dpiScale) / dpiScale;
+        var pixel = SpritePixel.Physical(artPixel, dpiScale) / dpiScale;
         Image.Width = skin.StageWidth * pixel;
         Image.Height = skin.StageHeight * pixel;
         var (ox, oy) = skin.BodyOrigin;

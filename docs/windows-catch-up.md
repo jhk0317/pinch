@@ -2,7 +2,7 @@
 
 What the Mac app gained since 1.0.1, and where it is in the Windows app. `Config/app.env` keeps
 `WINDOWS_RELEASE=true` only while the Windows app has everything the release ships, checked on Windows. One exception:
-1.1.0 ships for both, with Codex support on the Mac alone (its release notes say so).
+1.1.0 shipped for both, with Codex support on the Mac alone (its release notes say so); Windows has it since.
 
 The Swift code is the reference (`testdata/vectors/README.md`).
 
@@ -65,10 +65,22 @@ The Swift code is the reference (`testdata/vectors/README.md`).
 - Not checked: a session run in the real desktop app, a click that brings its window forward or starts it, and VS Code
   Insiders or forks.
 
-## Codex support (Mac: branch `codex-support`)
+## Codex support (Mac: branch `codex-support`; Windows: branch `windows-codex-support`)
 
-- Seen on the Mac: alerts, sessions and usage for Codex, with its own character; either tool alone or both, and
-  a setting for how the menu bar shows them (`docs/superpowers/specs/2026-12-27-codex-support-design.md`).
-- Core: **not done**. Port `Agent.swift`, `CodexTerminal.swift`, `CodexServer.swift`, `MenuBarPlan.swift`, and the
-  Codex parts of `HookPayload`, `HookInstaller`, `SessionStore`, `Preferences` and `Snapshot` (tests: `CodexTests.swift`).
-- Left in the app: all of it. How Codex runs hooks on Windows, and whether its shared server exists there, is not checked.
+- Alerts, sessions and usage for Codex, with its own character; either tool alone or both, and a setting for how the
+  taskbar shows them. Spec: `docs/superpowers/specs/2026-12-27-codex-support-design.md`; what differs on Windows:
+  `docs/superpowers/plans/2026-12-27-codex-support-windows.md`.
+- Core: `Support/{Agent,ProcessDetails}.cs`, `Navigation/CodexTerminal.cs`, `Usage/CodexServer.cs`,
+  `Attention/MenuBarPlan.cs`, `Taskbar/CharacterLook.cs`, and the Codex parts of the files the Mac changed. Tests:
+  `CodexTests.cs`, `CodexTerminalTests.cs`, `CodexServerTests.cs`.
+- App: `AppModel` keeps a `ToolState` per tool and a `CodexLink`; one `OverlayController` per tool shares a bubble through
+  `BubbleDesk`; the widget is built from one `CharacterView` per character shown. Every character shows its usage in the
+  same form (detailed, compact or none), the widest that fits them all.
+- Settings › General follows the Mac's (Connections, with "Manage…" opening in place instead of a sheet). The WSL
+  environments show only on a PC that has a distro. In the first run each distro is a row under Claude Code.
+- Checked on Windows with a development copy and the real CLI: see `docs/verification.md`, "Codex on Windows".
+- Not checked: Codex's sessions in the VS Code extension and in the desktop app, usage from a signed-in Codex (a stand-in
+  program answered), and a click that opens VS Code on a Codex session.
+- Not in this version: Codex inside a WSL distro.
+- **For the Mac:** `CodexTerminal.IsLeftover` has no Swift counterpart yet. From the code, a terminal killed in the middle
+  of a turn can bring its session back there too, when the turn ends after the prune pass; not tried on a Mac.

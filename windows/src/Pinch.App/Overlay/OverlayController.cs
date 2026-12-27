@@ -10,7 +10,7 @@ using Pinch.Core;
 namespace Pinch.App.Overlay;
 
 /// <summary>
-/// Performs presentation commands (the Mac's OverlayController, spec §5.2, §5.9, Windows spec §5.2): Clawd pops up
+/// Performs one tool's presentation commands (the Mac's OverlayController, spec §5.2, §5.9, Windows spec §5.2): Clawd (or Codex) pops up
 /// out of the taskbar, bounces like a Dock icon, shows the bubble, rebounces, and drops back, with the moods:
 /// cheering or tapping while it bounces, blinking, tapping or dozing while it rests, waving at the pointer, bowing
 /// when clicked, dancing when everything is done, and a hat at night or in December.
@@ -31,6 +31,8 @@ public sealed class OverlayController : IDisposable
     enum Performance { Bow, Dance }
 
     readonly AppModel model;
+    readonly CharacterLook look;
+    readonly BubbleDesk desk;
     readonly WidgetThread widget;
     readonly Dispatcher dispatcher;
     readonly Skin skin;
@@ -47,32 +49,44 @@ public sealed class OverlayController : IDisposable
 
     (int Id, IReadOnlyList<UsageNotice> Value)? notice;
     int noticeSerial;
-    bool busy, isOut, landed, hovering, screensAsleep, performing;
+    bool busy, landed, hovering, screensAsleep, performing;
     PointD start, landing;
-    TaskbarGeometry? geometry;
     RectD panelPhysical;
     double scale = 1;
     /// <summary>The taskbar Clawd's size relative to the landed one, so the leap starts and ends at the size it has there.</summary>
     double startScale = MotionPhases.MenuScale;
     RectD spriteHitRect;
-    IReadOnlyList<AttentionLine> lines = [];
-    int overflow;
     RestingMood restingMood = RestingMood.Content;
     Gaze? gaze;
     DateTimeOffset? clickedAt;
 
+    /// <summary>The tool whose character this is; the desk shares one bubble between them.</summary>
+    public Agent Agent { get; }
+    public bool IsOut { get; private set; }
+    /// <summary>Landed and not leaving yet: its rows belong in the bubble.</summary>
+    public bool WantsBubble { get; private set; }
+    public IReadOnlyList<AttentionLine> Lines { get; private set; } = [];
+    public int Overflow { get; private set; }
+    public IReadOnlyList<UsageNotice> Notices => notice?.Value ?? [];
+    public TaskbarGeometry? Geometry { get; private set; }
+    /// <summary>The monitor it was last laid out on.</summary>
+    public IntPtr Monitor { get; private set; }
+
     /// <summary>A session was clicked (Clawd for the newest, or its bubble row).</summary>
     public event Action<string>? Selected;
 
-    public OverlayController(AppModel model, Skin skin, WidgetThread widget, Dispatcher dispatcher)
+    public OverlayController(AppModel model, Agent agent, Skin skin, WidgetThread widget, SoundPlayer sounds, BubbleDesk desk, Dispatcher dispatcher)
     {
         this.model = model;
+        Agent = agent;
+        look = CharacterLook.Of(agent);
+        this.sounds = sounds;
+        this.desk = desk;
         this.skin = skin;
         this.widget = widget;
         this.dispatcher = dispatcher;
         images = new SpriteImages(skin);
-        sprite = new ClawdSprite(skin);
-        sounds = new SoundPlayer(model.SoundsDirectory);
+        sprite = new ClawdSprite(skin, look.LandedPixel);
         sequencer = new FrameSequencer(frame => sprite.Image.Source = images.Stage(frame), (delay, wake) =>
         {
             var timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher) { Interval = TimeSpan.FromSeconds(delay) };
@@ -93,28 +107,29 @@ public sealed class OverlayController : IDisposable
         sprite.Image.Source = images.Stage("idle");
         bubble.Selected += id =>
         {
-            clickedAt = DateTimeOffset.Now;
+            desk.Clicked(id);
             Selected?.Invoke(id);
         };
-        bubble.NoticeClicked += DismissNotice;
+        bubble.NoticeClicked += desk.DismissNotices;
         spriteHit.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (lines.Count == 0)
+            if (Lines.Count == 0)
             {
                 DismissNotice();
                 return;
             }
             clickedAt = DateTimeOffset.Now;
-            Selected?.Invoke(lines[^1].SessionId);
+            Selected?.Invoke(Lines[^1].SessionId);
         };
-        sounds.Prepare(model.Prefs.SoundId);
-        model.Preferences.Changed += () => sounds.Prepare(model.Prefs.SoundId);
         if (Environment.GetEnvironmentVariable("PINCH_SNAPSHOT") is { Length: > 0 } folder)
-            Snapshots.Every(window.Stage, folder, "overlay", dispatcher, onlyWhile: () => isOut);
+            Snapshots.Every(window.Stage, folder, agent == Agent.Codex ? "overlay-codex" : "overlay", dispatcher, onlyWhile: () => IsOut);
     }
 
     static bool ReduceMotion => !Win32.AnimationsEnabled();
+
+    /// <summary>One of its rows was clicked, in whichever window the bubble hangs.</summary>
+    public void NoteClick() => clickedAt = DateTimeOffset.Now;
 
     // MARK: frames and moods
 
@@ -126,18 +141,18 @@ public sealed class OverlayController : IDisposable
     /// <summary>Done alerts cheer on every bounce; a waiting one taps its feet under a "?". A usage notice on its own startles ("!"), or cheers when a limit has reset.</summary>
     FrameMotion AlertMotion(int bounces, double duration)
     {
-        if (lines.Count == 0 && notice is { } n)
+        if (Lines.Count == 0 && notice is { } n)
         {
             if (n.Value.All(v => v.Event is UsageEvent.LimitBack)) return ClawdMotions.Cheer(bounces, duration);
             return new FrameMotion([new MotionStep("startled", duration), new MotionStep("idle", 0.3)], false);
         }
-        return lines.Any(l => l.Kind == AlertKind.Waiting) ? ClawdMotions.Wait : ClawdMotions.Cheer(bounces, duration);
+        return Lines.Any(l => l.Kind == AlertKind.Waiting) ? ClawdMotions.Wait : ClawdMotions.Cheer(bounces, duration);
     }
 
     /// <summary>Between bounces: blinking, tapping or dozing, or waving while the pointer is over Clawd.</summary>
     void Rest()
     {
-        if (!isOut || !landed || performing || screensAsleep) return;
+        if (!IsOut || !landed || performing || screensAsleep) return;
         sequencer.Play(Dressed(gaze is { } g ? ClawdMotions.Wave(g) : ClawdMotions.Resting(restingMood)));
     }
 
@@ -181,7 +196,7 @@ public sealed class OverlayController : IDisposable
                 Execute(command, Done);
                 break;
             case Step.NoticeHop(var id):
-                if (notice?.Id != id || !isOut || lines.Count > 0) Done();
+                if (notice?.Id != id || !IsOut || Lines.Count > 0) Done();
                 else Hop(Done);
                 break;
             case Step.NoticeEnd(var id, var clicked):
@@ -195,14 +210,14 @@ public sealed class OverlayController : IDisposable
         switch (command)
         {
             case PresentationCommand.JumpOut j:
-                if (isOut) Update(j.Lines, j.Overflow, hop: true, j.Sound, done);
+                if (IsOut) Update(j.Lines, j.Overflow, hop: true, j.Sound, done);
                 else JumpOut(j.Lines, j.Overflow, j.Sound, done);
                 break;
             case PresentationCommand.Update u:
                 Update(u.Lines, u.Overflow, u.Hop, u.Sound, done);
                 break;
             case PresentationCommand.Rebounce r:
-                if (!isOut)
+                if (!IsOut)
                 {
                     done();
                     return;
@@ -211,7 +226,7 @@ public sealed class OverlayController : IDisposable
                 Hop(done);
                 break;
             case PresentationCommand.ReturnToMenuBar back:
-                if (!isOut)
+                if (!IsOut)
                 {
                     done();
                     return;
@@ -225,8 +240,8 @@ public sealed class OverlayController : IDisposable
                 }
                 if (notice is not null)
                 {
-                    lines = [];
-                    overflow = 0;
+                    Lines = [];
+                    Overflow = 0;
                     ShowBubble();
                     done();
                     return;
@@ -254,14 +269,14 @@ public sealed class OverlayController : IDisposable
         CancelNoticeTimers();
         var id = ++noticeSerial;
         notice = (id, value);
-        if (!isOut || lines.Count == 0)
+        if (!IsOut || Lines.Count == 0)
             foreach (var delay in NoticeHops) Schedule(new Step.NoticeHop(id), delay);
         Schedule(new Step.NoticeEnd(id, false), NoticeStay);
-        if (isOut) Update(lines, overflow, hop: true, sound, done);
+        if (IsOut) Update(Lines, Overflow, hop: true, sound, done);
         else JumpOut([], 0, sound, done);
     }
 
-    void DismissNotice()
+    public void DismissNotice()
     {
         if (notice is not { } n) return;
         queue.Enqueue(new Step.NoticeEnd(n.Id, true));
@@ -277,12 +292,12 @@ public sealed class OverlayController : IDisposable
         }
         CancelNoticeTimers();
         notice = null;
-        if (!isOut)
+        if (!IsOut)
         {
             done();
             return;
         }
-        if (lines.Count > 0)
+        if (Lines.Count > 0)
         {
             ShowBubble();
             done();
@@ -321,25 +336,25 @@ public sealed class OverlayController : IDisposable
 
     void JumpOut(IReadOnlyList<AttentionLine> newLines, int newOverflow, AlertKind? sound, Action done)
     {
-        lines = newLines;
-        overflow = newOverflow;
+        Lines = newLines;
+        Overflow = newOverflow;
         if (!LayoutForCurrentScreen())
         {
             Play(sound); // no screen: the sound and the badge still tell
             done();
             return;
         }
-        isOut = true;
+        IsOut = true;
         landed = false;
         performing = false;
         gaze = null;
         window.ClickThrough = true;
         sequencer.Stop();
-        bubble.Visibility = Visibility.Hidden;
+        HideBubble();
         SetSprite(FrameName("idle"), start, new SizeD(startScale, startScale));
         sprite.Opacity = 1;
         window.ShowFront();
-        widget.SetHiddenForJump(true);
+        widget.SetHiddenForJump(Agent, true);
         Play(sound);
 
         if (ReduceMotion)
@@ -374,9 +389,9 @@ public sealed class OverlayController : IDisposable
 
     void Update(IReadOnlyList<AttentionLine> newLines, int newOverflow, bool hop, AlertKind? sound, Action done)
     {
-        lines = newLines;
-        overflow = newOverflow;
-        if (!isOut)
+        Lines = newLines;
+        Overflow = newOverflow;
+        if (!IsOut)
         {
             done();
             return;
@@ -457,7 +472,7 @@ public sealed class OverlayController : IDisposable
 
     void ReturnToTaskbar(ReturnReason reason, Action done)
     {
-        var farewell = ClawdMood.FarewellFor(reason, TakeClick(), model.IsAnySessionWorking);
+        var farewell = ClawdMood.FarewellFor(reason, TakeClick(), model.IsAnySessionWorking());
         LeaveScreen();
         if (!landed || screensAsleep || farewell == Farewell.Leap)
         {
@@ -475,7 +490,7 @@ public sealed class OverlayController : IDisposable
         hovering = false;
         gaze = null;
         window.ClickThrough = true;
-        bubble.Visibility = Visibility.Hidden;
+        HideBubble();
     }
 
     void LeapBack(Action done)
@@ -486,9 +501,9 @@ public sealed class OverlayController : IDisposable
         void Finish()
         {
             window.Hide();
-            widget.SetHiddenForJump(false);
-            isOut = false;
-            lines = [];
+            widget.SetHiddenForJump(Agent, false);
+            IsOut = false;
+            Lines = [];
             notice = null;
             CancelNoticeTimers();
             done();
@@ -517,12 +532,13 @@ public sealed class OverlayController : IDisposable
         scale = Win32.MonitorScale(monitor);
         RectD Dip(RECT r) => new(r.Left / scale, r.Top / scale, r.Width / scale, r.Height / scale);
         var screen = Dip(info.Monitor);
-        RectD? anchor = null;
-        if (widget.ClawdScreenRect is { } clawd && clawd.MidX >= info.Monitor.Left && clawd.MidX < info.Monitor.Right
-            && clawd.MidY >= info.Monitor.Top && clawd.MidY < info.Monitor.Bottom)
-            anchor = new RectD(clawd.X / scale, clawd.Y / scale, clawd.Width / scale, clawd.Height / scale);
-        startScale = anchor is null ? MotionPhases.MenuScale : MotionPhases.StartScale(widget.SpriteWidth);
-        var layout = TaskbarGeometry.Compute(screen, Dip(info.Work), anchor);
+        RectD? Anchor(Agent character) => widget.ScreenRect(character) is { } r && r.MidX >= info.Monitor.Left && r.MidX < info.Monitor.Right
+            && r.MidY >= info.Monitor.Top && r.MidY < info.Monitor.Bottom ? new RectD(r.X / scale, r.Y / scale, r.Width / scale, r.Height / scale) : null;
+        var anchor = Anchor(Agent);
+        startScale = anchor is null ? MotionPhases.MenuScale : MotionPhases.StartScale(widget.SpriteWidth(Agent), look.LandedSize.Width);
+        // The other character is out already: stand beside it, though the widget has moved since (its badge).
+        var lead = desk.SharedSpot(this, monitor) ?? Anchor(Agent.Claude) ?? anchor;
+        var layout = TaskbarGeometry.Compute(screen, Dip(info.Work), anchor, look.LandedSize, model.Prefs.Agents.Count > 1 ? Agent : null, lead);
         panelPhysical = new RectD(layout.Panel.X * scale, layout.Panel.Y * scale, layout.Panel.Width * scale, layout.Panel.Height * scale);
         window.Place(panelPhysical);
         sprite.Layout(scale);
@@ -538,33 +554,41 @@ public sealed class OverlayController : IDisposable
         Canvas.SetTop(spriteHit, spriteHitRect.Y);
         spriteHit.Width = spriteHitRect.Width;
         spriteHit.Height = spriteHitRect.Height;
-        geometry = layout;
+        Geometry = layout;
+        Monitor = monitor;
         return true;
-    }
-
-    /// <summary>The names changed while the bubble shows (the name length in Settings, or a session's new title; Mac 1.0.2).</summary>
-    public void RefreshBubble()
-    {
-        if (!isOut || bubble.Visibility != Visibility.Visible) return;
-        ShowBubble();
     }
 
     void ShowBubble()
     {
-        if (geometry is null) return;
-        var now = DateTimeOffset.Now;
-        var rows = (notice?.Value ?? []).Select(n => (UsageText.Notice(n, now, model.Strings, model.Culture), n.Event is UsageEvent.LimitBack)).ToList();
-        bubble.Show(lines, overflow, rows, geometry.MaxBubbleWidth, model.DisplayName, model.Strings);
+        WantsBubble = true;
+        desk.Refresh();
+    }
+
+    void HideBubble()
+    {
+        WantsBubble = false;
+        desk.Refresh();
+    }
+
+    /// <summary>Called by the desk: this window carries the bubble, beside <paramref name="characters"/>.</summary>
+    public void HangBubble(IReadOnlyList<AttentionLine> lines, int overflow, IReadOnlyList<(string Text, bool Good)> notices, RectD characters)
+    {
+        if (Geometry is not { } geometry) return;
+        bubble.Show(lines, overflow, notices, geometry.MaxBubbleWidthBeside(characters), model.DisplayName, model.Strings);
         // New rows only mark themselves dirty; without this the bubble would report its old (empty) size.
         bubble.InvalidateMeasure();
         bubble.UpdateLayout();
         bubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = bubble.DesiredSize;
-        var origin = geometry.BubbleOrigin(new SizeD(size.Width, size.Height));
+        var origin = geometry.BubbleOrigin(new SizeD(size.Width, size.Height), characters);
         Canvas.SetLeft(bubble, origin.X);
         Canvas.SetTop(bubble, origin.Y);
         bubble.Visibility = Visibility.Visible;
     }
+
+    /// <summary>Called by the desk: the other character's window carries it, or nobody does.</summary>
+    public void TakeDownBubble() => bubble.Visibility = Visibility.Hidden;
 
     // MARK: animation helpers
 
@@ -587,7 +611,7 @@ public sealed class OverlayController : IDisposable
 
     void EvaluateHover()
     {
-        if (!isOut || !Win32.GetCursorPos(out var cursor)) return;
+        if (!IsOut || !Win32.GetCursorPos(out var cursor)) return;
         var local = new PointD((cursor.X - panelPhysical.X) / scale, (cursor.Y - panelPhysical.Y) / scale);
         var bubbleRect = bubble.IsVisible ? new RectD(Canvas.GetLeft(bubble), Canvas.GetTop(bubble), bubble.ActualWidth, bubble.ActualHeight) : default;
         var over = spriteHitRect.Contains(local) || (bubble.IsVisible && bubbleRect.Contains(local));
@@ -611,9 +635,6 @@ public sealed class OverlayController : IDisposable
 
     void StopHoverTracking() => hoverTimer.Stop();
 
-    /// <summary>Settings' "▶ Done" / "▶ Approval": the same player, so there is one audio output.</summary>
-    public void PreviewSound(string soundId, AlertKind kind, double volume) => sounds.Play(kind, soundId, volume);
-
     void Play(AlertKind? kind)
     {
         if (kind is not { } k) return;
@@ -632,6 +653,5 @@ public sealed class OverlayController : IDisposable
         hoverTimer.Stop();
         CancelNoticeTimers();
         window.Close();
-        sounds.Dispose();
     }
 }

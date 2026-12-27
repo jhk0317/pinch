@@ -24,50 +24,64 @@ public sealed record TaskbarGeometry(RectD Panel, PointD Start, PointD Landing)
     public const double MaxBubbleHeight = 160;
     public const double BubbleGap = 10;
     const double EdgeMargin = 4;
+    /// <summary>Codex, landed: as tall as Clawd, but square.</summary>
+    public static readonly SizeD CodexLandedSize = new(40, 40);
+    /// <summary>With both tools connected Codex lands this far right of Clawd, so they stand side by side.</summary>
+    public const double CompanionOffset = 62;
 
-    public RectD SpriteRect => new(Landing.X - LandedSize.Width / 2, Landing.Y - LandedSize.Height, LandedSize.Width, LandedSize.Height);
+    /// <summary>The landed character's size.</summary>
+    public SizeD Size { get; init; } = LandedSize;
+
+    public RectD SpriteRect => new(Landing.X - Size.Width / 2, Landing.Y - Size.Height, Size.Width, Size.Height);
+
+    /// <summary>Both characters' spots, from Clawd's own geometry: what a shared bubble keeps clear of.</summary>
+    public RectD PairRect => RectD.FromEdges(SpriteRect.Left, SpriteRect.Top, Landing.X + CompanionOffset + CodexLandedSize.Width / 2, SpriteRect.Bottom);
 
     public PointD ToScreen(PointD local) => new(local.X + Panel.X, local.Y + Panel.Y);
 
     /// <param name="screen">The monitor's bounds.</param>
     /// <param name="workArea">The monitor's work area (without the taskbar).</param>
-    /// <param name="widgetClawd">The taskbar Clawd's screen rectangle, when the widget is on this monitor.</param>
-    public static TaskbarGeometry Compute(RectD screen, RectD workArea, RectD? widgetClawd)
+    /// <param name="widgetClawd">The taskbar character's screen rectangle, when the widget is on this monitor.</param>
+    /// <param name="size">The landed character's size (Clawd's when not given).</param>
+    /// <param name="paired">Set while both tools are connected: which of the two this is.</param>
+    /// <param name="lead">Paired: the first taskbar character's rectangle. The two land around one spot, wherever each starts.</param>
+    public static TaskbarGeometry Compute(RectD screen, RectD workArea, RectD? widgetClawd, SizeD? size = null, Agent? paired = null, RectD? lead = null)
     {
+        var own = size ?? LandedSize;
         var start = widgetClawd is { } w ? new PointD(w.MidX, w.Bottom) : new PointD(screen.Right - 200, workArea.Bottom + 34);
         var half = LandedSize.Width / 2 + EdgeMargin;
-        var landing = new PointD(Math.Clamp(start.X - LandingLeft, screen.Left + half, screen.Right - half), workArea.Bottom - LandingAbove);
+        var x = Math.Clamp(start.X - LandingLeft, screen.Left + half, screen.Right - half);
+        if (paired is { } character)
+        {
+            x = Math.Min((lead?.MidX ?? start.X) - LandingLeft, screen.Right - EdgeMargin - CompanionOffset - CodexLandedSize.Width / 2);
+            x = Math.Max(x, screen.Left + half) + (character == Agent.Codex ? CompanionOffset : 0);
+        }
+        var landing = new PointD(x, workArea.Bottom - LandingAbove);
         // Room for a bubble on either side of Clawd, and for the tallest one above its feet.
         var panel = RectD.FromEdges(
-            Math.Max(screen.Left, landing.X - BubbleRoom),
+            Math.Max(screen.Left, Math.Min(landing.X - BubbleRoom, start.X - own.Width)),
             landing.Y - MaxBubbleHeight - 2 * EdgeMargin,
             Math.Min(screen.Right, Math.Max(start.X + 80, landing.X + BubbleRoom)),
             screen.Bottom);
-        return new TaskbarGeometry(panel, new PointD(start.X - panel.X, start.Y - panel.Y), new PointD(landing.X - panel.X, landing.Y - panel.Y));
+        return new TaskbarGeometry(panel, new PointD(start.X - panel.X, start.Y - panel.Y), new PointD(landing.X - panel.X, landing.Y - panel.Y)) { Size = own };
     }
 
     /// <summary>
     /// The widest bubble that fits beside Clawd inside the panel, on whichever side has more room. The bubble cuts a name
     /// that would make it wider (<see cref="BubbleText.Fitted"/>).
     /// </summary>
-    public double MaxBubbleWidth
-    {
-        get
-        {
-            var sprite = SpriteRect;
-            var left = sprite.Left - BubbleGap - EdgeMargin;
-            var right = Panel.Width - EdgeMargin - sprite.Right - BubbleGap;
-            return Math.Max(left, right);
-        }
-    }
+    public double MaxBubbleWidth => MaxBubbleWidthBeside(SpriteRect);
+
+    public double MaxBubbleWidthBeside(RectD characters) =>
+        Math.Max(characters.Left - BubbleGap - EdgeMargin, Panel.Width - EdgeMargin - characters.Right - BubbleGap);
 
     /// <summary>
     /// Left of Clawd with its bottom at Clawd's feet, growing up; on the right when it only fits there (Clawd near the
     /// screen's left edge). A bubble wider than <see cref="MaxBubbleWidth"/> goes on the side with more room.
     /// </summary>
-    public PointD BubbleOrigin(SizeD size)
+    public PointD BubbleOrigin(SizeD size, RectD? beside = null)
     {
-        var sprite = SpriteRect;
+        var sprite = beside ?? SpriteRect;
         var left = sprite.Left - BubbleGap - size.Width;
         var right = sprite.Right + BubbleGap;
         var fitsLeft = left >= EdgeMargin;

@@ -16,13 +16,12 @@ public sealed class WidgetThread : IDisposable
     readonly Dispatcher dispatcher;
     readonly WidgetController controller;
     readonly object gate = new();
-    RectD? clawdRect;
-    double spriteWidth = WidgetLayout.ClawdSize.Width;
+    readonly Dictionary<Agent, (RectD? Rect, double Width)> places = [];
 
     /// <summary>The widget was clicked (raised on the widget's thread); the rectangle is the widget in physical screen pixels.</summary>
     public event Action<RectD>? Clicked;
 
-    public WidgetThread(Skin skin, bool attach)
+    public WidgetThread(IReadOnlyDictionary<Agent, Skin> skins, bool attach)
     {
         using var ready = new ManualResetEventSlim();
         Dispatcher? created = null;
@@ -33,7 +32,7 @@ public sealed class WidgetThread : IDisposable
             try
             {
                 created = Dispatcher.CurrentDispatcher;
-                built = new WidgetController(skin, created);
+                built = new WidgetController(skins, created);
                 built.Clicked += rect => Clicked?.Invoke(rect);
                 built.Host.Located += Publish;
             }
@@ -58,17 +57,17 @@ public sealed class WidgetThread : IDisposable
         });
     }
 
-    /// <summary>The taskbar Clawd's rectangle on screen in physical pixels, when the widget shows (for where the overlay leaps from).</summary>
-    public RectD? ClawdScreenRect
+    /// <summary>Where the overlay's leap starts and ends: the taskbar character's rectangle on screen in physical pixels, when the widget shows.</summary>
+    public RectD? ScreenRect(Agent agent)
     {
-        get
-        {
-            lock (gate) return clawdRect;
-        }
+        lock (gate) return places.GetValueOrDefault(agent).Rect;
     }
 
-    /// <summary>The taskbar Clawd's width in DIPs (the overlay starts its leap at that size).</summary>
-    public double SpriteWidth => Volatile.Read(ref spriteWidth);
+    /// <summary>The taskbar character's width in DIPs (the overlay starts its leap at that size).</summary>
+    public double SpriteWidth(Agent agent)
+    {
+        lock (gate) return places.GetValueOrDefault(agent).Width;
+    }
 
     public void Apply(WidgetState state) => dispatcher.BeginInvoke(() =>
     {
@@ -76,18 +75,17 @@ public sealed class WidgetThread : IDisposable
         Publish();
     });
 
-    public void SetHiddenForJump(bool hidden) => dispatcher.BeginInvoke(() =>
+    public void SetHiddenForJump(Agent agent, bool hidden) => dispatcher.BeginInvoke(() =>
     {
-        controller.SetHiddenForJump(hidden);
+        controller.SetHiddenForJump(agent, hidden);
         Publish();
     });
 
     /// <summary>Copies what the app's thread reads (on the widget's thread, after anything that may move the widget).</summary>
     void Publish()
     {
-        var rect = controller.Host.ClawdScreenRect();
-        lock (gate) clawdRect = rect;
-        Volatile.Write(ref spriteWidth, controller.View.SpriteWidth);
+        lock (gate)
+            foreach (var agent in Enum.GetValues<Agent>()) places[agent] = (controller.ScreenRect(agent), controller.SpriteWidth(agent));
     }
 
     public void Dispose()

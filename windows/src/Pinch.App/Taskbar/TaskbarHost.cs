@@ -61,13 +61,12 @@ public sealed class TaskbarHost : IDisposable
         Place();
     }
 
-    /// <summary>The taskbar Clawd's rectangle on screen in physical pixels, when the widget shows.</summary>
-    public RectD? ClawdScreenRect()
+    /// <summary>A part of the widget on screen in physical pixels, when the widget shows.</summary>
+    public RectD? ScreenRect(FrameworkElement slot)
     {
         if (source is null || Mode == HostMode.None || !view.IsVisible) return null;
         try
         {
-            var slot = view.ClawdSlot;
             var topLeft = slot.PointToScreen(new Point(0, 0));
             var bottomRight = slot.PointToScreen(new Point(slot.ActualWidth, slot.ActualHeight));
             return RectD.FromEdges(topLeft.X, topLeft.Y, bottomRight.X, bottomRight.Y);

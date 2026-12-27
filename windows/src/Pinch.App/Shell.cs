@@ -12,33 +12,43 @@ public static class Shell
     /// <param name="start">False for the self-test: build everything, attach nothing.</param>
     public static IReadOnlyList<IDisposable> Build(AppModel model, Dispatcher dispatcher, bool start)
     {
-        var skin = Skin.Load(model.SkinPath);
+        var skins = Enum.GetValues<Agent>().ToDictionary(a => a, a => Skin.Load(model.SkinPath(a)));
+        var faces = skins.ToDictionary(s => s.Key, s => (System.Windows.Media.ImageSource)new SpriteImages(s.Value).Body("idle"));
         // The widget runs on a thread of its own (see WidgetThread); the rest of the UI stays on this one.
-        var widget = new WidgetThread(skin, attach: start);
-        var tray = new TrayIcon(skin);
+        var widget = new WidgetThread(skins, attach: start);
+        var tray = new TrayIcon(skins);
         var menus = new MenuHost(dispatcher);
-        var overlay = new OverlayController(model, skin, widget, dispatcher);
+        var sounds = new SoundPlayer(model.SoundsDirectory);
+        sounds.Prepare(model.Prefs.SoundId);
+        model.Preferences.Changed += () => sounds.Prepare(model.Prefs.SoundId);
+        var desk = new BubbleDesk(model);
+        var overlays = skins.ToDictionary(s => s.Key, s => new OverlayController(model, s.Key, s.Value, widget, sounds, desk, dispatcher));
 
         void Refresh()
         {
             var state = WidgetState.From(model);
             widget.Apply(state);
-            tray.SetFrame(state.Broken ? "worried" : "idle");
-            tray.SetTooltip(WidgetController.Tooltip(state, DateTimeOffset.Now));
+            tray.SetFrame(state.Characters[0].Agent, state.Broken ? "worried" : "idle");
+            tray.SetTooltip(WidgetController.TrayTooltip(state, DateTimeOffset.Now));
         }
         model.StateChanged += Refresh;
         model.ScreensAsleepChanged += _ => Refresh();
         Refresh();
 
-        widget.Clicked += rect => dispatcher.BeginInvoke(() => OpenMenu(menus, model, rect));
-        tray.MenuRequested += _ => OpenMenu(menus, model, null);
-        overlay.Selected += model.Activate;
-        model.SoundPreview = overlay.PreviewSound;
-        model.Present += overlay.Perform;
-        model.RestingMoodChanged += overlay.SetRestingMood;
-        model.NamesChanged += overlay.RefreshBubble;
-        model.ScreensAsleepChanged += overlay.SetScreensAsleep;
-        IReadOnlyList<IDisposable> parts = [menus, overlay, tray, widget];
+        widget.Clicked += rect => dispatcher.BeginInvoke(() => OpenMenu(menus, model, faces, rect));
+        tray.MenuRequested += _ => OpenMenu(menus, model, faces, null);
+        foreach (var overlay in overlays.Values)
+        {
+            desk.Add(overlay);
+            overlay.Selected += model.Activate;
+            model.ScreensAsleepChanged += overlay.SetScreensAsleep;
+        }
+        // Settings' previews use the same player, so there is one audio output.
+        model.SoundPreview = (soundId, kind, volume) => sounds.Play(kind, soundId, volume);
+        model.Present += (agent, commands) => overlays[agent].Perform(commands);
+        model.RestingMoodChanged += (agent, mood) => overlays[agent].SetRestingMood(mood);
+        model.NamesChanged += desk.Refresh;
+        IReadOnlyList<IDisposable> parts = [menus, .. overlays.Values, tray, widget, sounds];
         if (!start) return parts;
         // Dev aid: NOTIFIER_OPEN=menu opens the menu once the widget is up.
         if (Environment.GetEnvironmentVariable("NOTIFIER_OPEN") == "menu")
@@ -47,7 +57,7 @@ public static class Shell
             timer.Tick += (_, _) =>
             {
                 timer.Stop();
-                OpenMenu(menus, model, null);
+                OpenMenu(menus, model, faces, null);
             };
             timer.Start();
         }
@@ -55,5 +65,6 @@ public static class Shell
     }
 
     /// <param name="widget">The widget's rectangle in physical screen pixels (the menu opens above it), or null for the tray icon (at the pointer).</param>
-    static void OpenMenu(MenuHost menus, AppModel model, RectD? widget) => menus.Open(() => MenuBuilder.Build(model, DateTimeOffset.Now), widget);
+    static void OpenMenu(MenuHost menus, AppModel model, IReadOnlyDictionary<Agent, System.Windows.Media.ImageSource> faces, RectD? widget) =>
+        menus.Open(() => MenuBuilder.Build(model, faces, DateTimeOffset.Now), widget);
 }

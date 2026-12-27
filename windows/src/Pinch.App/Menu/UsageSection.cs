@@ -23,6 +23,7 @@ public sealed class UsageSection : Border, IDisposable
 
     readonly UsageMenuState state;
     readonly AppModel model;
+    readonly Agent agent;
     readonly MenuTheme theme;
     readonly StackPanel content = new();
     readonly UsageRowView session, weekly;
@@ -30,9 +31,10 @@ public sealed class UsageSection : Border, IDisposable
     readonly Border refresh;
     readonly DispatcherTimer timer;
 
-    public UsageSection(UsageMenuState state, AppModel model, MenuTheme? theme = null)
+    public UsageSection(UsageMenuState state, AppModel model, MenuTheme? theme = null, Agent agent = Agent.Claude)
     {
         this.state = state;
+        this.agent = agent;
         this.model = model;
         this.theme = theme ?? MenuTheme.Current();
         // The Mac's padding: 22 leading, 14 trailing, 5 vertical from the menu's edge (the menu's own padding is 4).
@@ -53,7 +55,7 @@ public sealed class UsageSection : Border, IDisposable
         refresh = new Border
         {
             Child = label, Background = Brushes.Transparent, Cursor = Cursors.Hand, CornerRadius = new CornerRadius(3), Padding = new Thickness(3, 0, 3, 0),
-            ToolTip = model.Strings.T("usage.refreshHelp"),
+            ToolTip = model.Strings.T("usage.refreshHelp", agent),
         };
         AutomationProperties.SetName(refresh, model.Strings.T("usage.refresh"));
         refresh.MouseEnter += (_, _) => { refresh.Background = this.theme.Hover; label.Foreground = this.theme.Text; };
@@ -61,7 +63,7 @@ public sealed class UsageSection : Border, IDisposable
         refresh.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            model.RefreshUsage();   // the menu stays open and follows along
+            model.RefreshUsage(agent);   // the menu stays open and follows along
         };
 
         var right = new Grid { Margin = new Thickness(8, 0, 0, 0) };
@@ -116,8 +118,8 @@ public sealed class UsageSection : Border, IDisposable
         if (state.Problem is { } p && !state.Refreshing)
         {
             var key = ProblemKey(p);
-            problem.Text = s.T(key);
-            problem.ToolTip = s.T(key + ".help");
+            problem.Text = s.T(key, agent);
+            problem.ToolTip = s.T(key + ".help", agent);
             problem.Visibility = Visibility.Visible;
         }
         else problem.Visibility = Visibility.Collapsed;

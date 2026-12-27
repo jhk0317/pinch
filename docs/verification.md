@@ -104,3 +104,40 @@ Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
 - When the terminal is killed in the middle of a turn, the server sends `Interrupt` afterwards. The session keeps the process that is gone, so the next prune pass drops it.
 
 Not checked live: the VS Code extension and the ChatGPT app.
+
+## Codex on Windows (2026-12-27)
+
+Codex CLI 0.180.0 from npm, Windows 11 (26300), PowerShell 7, in a `CODEX_HOME` of its own with a mock model.
+
+How Codex behaves:
+- It runs a hook's command through a shell, `pwsh.exe` here. `cmd /c if exist "X" "X" codex` works in cmd, Windows
+  PowerShell 5.1 and PowerShell 7 with spaces, Hangul, `&`, `'` and `%` in the path, and exits 0 without an event when the
+  helper is gone. A `$` in the path gives no event in PowerShell.
+- The first terminal starts a shared server (`codex.exe app-server --listen unix:// … --managed-daemon`), which stays after
+  the terminal quits. Hooks run under it with the first terminal's environment: two sessions in two tabs both carried the
+  first one's `WT_SESSION`. The hook's `cwd` was right for each.
+- The copy of `codex.exe` in the VS Code extension can't start that server ("no complete local package").
+- At start Codex asks to review new hooks; "Trust all and continue" makes them run.
+- `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `Interrupt` (Esc on an approval and during a turn) and `Stop` came
+  with a `turn_id`. `SessionEnd` came only when the server stopped.
+- Tab titles: the folder at start, then `hello there | w1` with a spinner in front while working, and
+  `[ ! ] Action Required | hello there | w1` during an approval.
+
+Pinch, a development copy driving that CLI:
+- Connect in Settings wrote `hooks.json`; the state went from "One step left" to "Connected" once the hooks were trusted.
+- Two sessions at once: each was matched to its own terminal; the end of a turn and an approval alerted, and Esc in both
+  cases took the alert or the working state away. `codex exec` didn't alert.
+- In Windows Terminal with two Codex tabs, opening a session selected its own tab, both ways, and the session in the front
+  tab counted as looked at.
+- Two terminals closed, one of them in the middle of a turn: both sessions left the list within a minute while the shared
+  server ran on. The server still finished the turn and sent its `Stop`; before the fix that brought the session back as
+  "done" for good, as the server's own process lives on. `CodexTerminal.IsLeftover` passes such an event over.
+- "Connect Codex…" in the menu, Disconnect, Connect again and "Uninstall Pinch…", over a `hooks.json` with a hook of the
+  user's own: that hook stayed throughout, and after Disconnect and after the uninstall the file was the original again.
+- Both characters out: side by side with one bubble holding both rows. A click on the Codex row in Clawd's bubble opened
+  that session and dismissed only its alert.
+- Usage from a stand-in `codex` program: bars for both tools in the menu, and in the taskbar for the character shown.
+- Two copies of Pinch in one taskbar (the installed one and a development copy) push each other's widget aside when
+  both show usage. Only seen with a development copy; `-Style trayOnly` avoids it.
+
+Not checked: the VS Code extension's and the desktop app's own sessions, usage from a signed-in Codex, Windows 10.

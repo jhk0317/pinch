@@ -40,6 +40,39 @@ public static class NameLengths
     };
 }
 
+/// <summary>How the taskbar shows the characters when both tools are connected.</summary>
+[JsonConverter(typeof(MenuBarLayoutConverter))]
+public enum MenuBarLayout
+{
+    /// <summary>Both characters.</summary>
+    SideBySide,
+    /// <summary>The character of the tool used last.</summary>
+    Latest,
+    /// <summary>Always this one. It speaks for both tools; the other still jumps out with its own alerts.</summary>
+    ClaudeOnly, CodexOnly,
+}
+
+/// <summary>A layout this version doesn't have is only the default one, not the loss of every other setting.</summary>
+public sealed class MenuBarLayoutConverter : JsonConverter<MenuBarLayout>
+{
+    public override MenuBarLayout Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
+        (reader.TokenType == JsonTokenType.String ? reader.GetString() : throw new JsonException()) switch
+        {
+            "latest" => MenuBarLayout.Latest,
+            "claudeOnly" => MenuBarLayout.ClaudeOnly,
+            "codexOnly" => MenuBarLayout.CodexOnly,
+            _ => MenuBarLayout.SideBySide,
+        };
+
+    public override void Write(Utf8JsonWriter writer, MenuBarLayout value, JsonSerializerOptions options) => writer.WriteStringValue(value switch
+    {
+        MenuBarLayout.Latest => "latest",
+        MenuBarLayout.ClaudeOnly => "claudeOnly",
+        MenuBarLayout.CodexOnly => "codexOnly",
+        _ => "sideBySide",
+    });
+}
+
 /// <summary>
 /// User settings (Mac spec §5.7, §5.11). Every key is optional when decoding, so older or partial stored
 /// values fall back to the defaults below. Port of <c>Preferences.swift</c>; same JSON.
@@ -82,6 +115,23 @@ public sealed class AppPreferences
     /// <summary>Start the next 5-hour session as soon as one resets (<see cref="SessionKickoffPolicy"/>). On unless turned off.</summary>
     public bool StartNextSession { get; set; } = true;
     public NameLength NameLength { get; set; } = NameLength.Medium;
+    /// <summary>The tools the person uses with Pinch, never empty. Hooks missing for one of these is a problem to show; the
+    /// other tool stays out of sight.</summary>
+    [JsonConverter(typeof(AgentListConverter))] public IReadOnlyList<Agent> Agents { get; set; } = [Agent.Claude];
+    public MenuBarLayout MenuBarLayout { get; set; } = MenuBarLayout.SideBySide;
+    /// <summary><c>CODEX_HOME</c>, when it isn't <c>%USERPROFILE%\.codex</c>.</summary>
+    public string? CodexHome { get; set; }
+    /// <summary>Ask Codex for its usage.</summary>
+    public bool CodexUsage { get; set; } = true;
+    /// <summary>"Not now" on the menu's offer to connect Codex.</summary>
+    public bool CodexOfferDismissed { get; set; }
+
+    /// <summary>Adds or takes out a tool. The last one stays: Pinch always shows a character.</summary>
+    public void SetAgent(Agent agent, bool used)
+    {
+        if (used) Agents = AgentListConverter.Normalized(Agents.Append(agent));
+        else if (Agents.Count > 1) Agents = AgentListConverter.Normalized(Agents.Where(a => a != agent));
+    }
 
     public static AppPreferences FromJson(ReadOnlySpan<byte> json) =>
         JsonSerializer.Deserialize(json, PinchJsonContext.Default.AppPreferences) ?? new AppPreferences();

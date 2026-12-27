@@ -43,7 +43,10 @@ public static class MotionPhases
     static SizeD Scaled(double s, double sx = 1, double sy = 1) => new(s * sx, s * sy);
 
     /// <summary>The taskbar Clawd's size relative to the landed one (0.5 at 100%; a little more at 125%).</summary>
-    public static double StartScale(double taskbarSpriteWidth) => taskbarSpriteWidth / TaskbarGeometry.LandedSize.Width;
+    public static double StartScale(double taskbarSpriteWidth) => StartScale(taskbarSpriteWidth, TaskbarGeometry.LandedSize.Width);
+
+    /// <summary>As <see cref="StartScale(double)"/>, for a character drawn <paramref name="landedWidth"/> wide on screen.</summary>
+    public static double StartScale(double taskbarSpriteWidth, double landedWidth) => taskbarSpriteWidth / landedWidth;
 
     /// <param name="startScale">The taskbar Clawd's size relative to the landed one (<see cref="StartScale"/>).</param>
     public static MotionPhase Crouch(PointD at, double startScale = MenuScale) => new(

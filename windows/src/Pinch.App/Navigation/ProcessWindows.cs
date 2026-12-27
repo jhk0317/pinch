@@ -107,7 +107,7 @@ public static partial class ProcessWindows
     }
 
     /// <summary>
-    /// The windows of the VS Code that claude runs under (also Insiders or a fork like Cursor), front first: one process
+    /// The windows of the VS Code that claude (or codex) runs under (also Insiders or a fork like Cursor), front first: one process
     /// owns them all. Without a live claude process, every <c>Code.exe</c> window (<c>Hosts</c> false).
     /// </summary>
     public static (List<TopWindow> Windows, bool Hosts) VsCodeWindowList(int? claudePid)
@@ -115,7 +115,7 @@ public static partial class ProcessWindows
         var table = Snapshot();
         var windows = TopLevelWindows().Where(w => w.ClassName == ElectronClass).ToList();
         // A reused PID belongs to some other program.
-        if (claudePid is { } pid && ProcessName(pid, table)?.ToLowerInvariant() is "claude.exe" or "node.exe")
+        if (claudePid is { } pid && ProcessName(pid, table)?.ToLowerInvariant() is "claude.exe" or "codex.exe" or "node.exe")
             foreach (var p in SelfAndAncestors(claudePid.Value, table))
                 if (windows.Where(w => w.ProcessId == p).ToList() is { Count: > 0 } own) return (own, true);
         return (windows.Where(w => string.Equals(ProcessName(w.ProcessId, table), "Code.exe", StringComparison.OrdinalIgnoreCase)).ToList(), false);

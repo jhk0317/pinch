@@ -49,10 +49,27 @@ public class TextTests
         foreach (var key in new[] { "taskbar.session", "taskbar.weekly", "duration.d", "duration.dh", "duration.h", "duration.hm", "duration.m",
                                     "tray.tooltip", "settings.taskbarStyle", "settings.taskbarStyle.detailed", "settings.taskbarStyle.compact",
                                     "settings.sharing.windowsNote", "settings.environments", "settings.environments.windows",
-                                    "settings.environments.installed", "settings.taskbarStyle.trayOnly" })
+                                    "settings.environments.installed", "settings.taskbarStyle.trayOnly", "codex.trust.step2.windows",
+                                    "settings.menuBar.windows", "settings.menuBar.layout.windows", "settings.usage.menuBar.any.windows" })
         {
             Assert.NotEqual(key, En.T(key));
             Assert.NotEqual(key, Ko.T(key));
+        }
+    }
+
+    [Theory]
+    [InlineData("menu.empty")]
+    [InlineData("onboarding.title")]
+    [InlineData("onboarding.step1.body")]
+    [InlineData("onboarding.notConnected")]
+    public void WordsFollowTheToolsInUse(string key)
+    {
+        foreach (var words in new[] { En, Ko })
+        {
+            Assert.Equal(words.T(key), words.T(key, [Agent.Claude]));
+            Assert.Equal(words.T(key + ".codex"), words.T(key, [Agent.Codex]));
+            Assert.Equal(words.T(key + ".both"), words.T(key, [Agent.Claude, Agent.Codex]));
+            Assert.Equal(3, new[] { words.T(key, [Agent.Claude]), words.T(key, [Agent.Codex]), words.T(key, [Agent.Claude, Agent.Codex]) }.Distinct().Count());
         }
     }
 
@@ -119,6 +136,8 @@ public class TextTests
         Assert.Equal("Windows Terminal", AppLabel.For(new Origin { WtSession = "x" }));
         Assert.Equal("VS Code", AppLabel.For(new Origin { TermProgram = "vscode" }));
         Assert.Equal("Claude Code", AppLabel.For(new Origin()));
+        // Before Codex's transcript says where it runs, the tool is all there is.
+        Assert.Equal("Codex", AppLabel.For(new Origin(), Agent.Codex));
     }
 
     /// <summary>Like the Mac's KnownApp.label: the VS Code extension and the Claude desktop app are known by their entrypoint.</summary>

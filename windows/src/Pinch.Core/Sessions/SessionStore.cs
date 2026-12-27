@@ -11,7 +11,7 @@ public sealed class SessionStore
     static readonly HashSet<string> HandledEvents =
     [
         "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-        "PermissionRequest", "Notification", "Stop", "SessionEnd",
+        "PermissionRequest", "Notification", "Stop", "SessionEnd", "Interrupt",
     ];
     static readonly HashSet<string> InputNotifications = ["elicitation_dialog", "elicitation_url_dialog"];
 
@@ -22,6 +22,9 @@ public sealed class SessionStore
 
     /// <summary>How long to wait before alerting for a Stop inside a Stop-hook loop.</summary>
     public const double StopHookDelay = 15;
+
+    /// <summary>A turn that a Stop hook keeps going moves on later than this (seconds), and counts as work again.</summary>
+    const double LateHookWindow = 1;
 
     public Dictionary<string, Session> Sessions { get; init; } = new(StringComparer.Ordinal);
 
@@ -46,6 +49,7 @@ public sealed class SessionStore
             session = new Session { Id = id, Cwd = folder ?? "", State = SessionState.Idle, StateSince = at, LastEventAt = at, Origin = e.Origin };
         session.LastEventAt = at;
         session.Origin = e.Origin;
+        if (e.Agent == Agent.Codex) session.Tool = Agent.Codex;
         if (e.Event != "SessionStart") session.HasActivity = true;
         if (folder is not null) session.Cwd = folder;
         if (e.TranscriptPath is { } transcript) session.TranscriptPath = transcript;
@@ -57,6 +61,17 @@ public sealed class SessionStore
             session.State = state;
             session.StateSince = at;
             if (!state.NeedsAttention()) effects.Add(new StoreEffect.Retract(id));
+        }
+
+        if (e.TurnId is { } turn)
+        {
+            if (e.Event is "Stop" or "Interrupt") session.EndedTurn = turn;
+            else if (turn == session.EndedTurn && (at - session.StateSince).TotalSeconds < LateHookWindow)
+            {
+                // Codex runs its hooks side by side: one from before the end can arrive after it.
+                Sessions[id] = session;
+                return [];
+            }
         }
 
         switch (e.Event)
@@ -88,7 +103,7 @@ public sealed class SessionStore
                 session.WaitingDetail = e.ToolName;
                 // CLI sessions send Notification(permission_prompt) only while the prompt is still open after
                 // ~6 s; other clients fall back to the grace period.
-                if (e.Origin.IsClaudeDesktop || e.Origin.Entrypoint == "claude-vscode")
+                if (session.Agent == Agent.Codex || e.Origin.IsClaudeDesktop || e.Origin.Entrypoint == "claude-vscode")
                     effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at.AddSeconds(waitingGrace)));
                 break;
             case "Notification":
@@ -107,6 +122,10 @@ public sealed class SessionStore
                     session.WaitingDetail = e.Message;
                     effects.Add(new StoreEffect.Raise(id, AlertKind.Waiting, at.AddSeconds(waitingGrace)));
                 }
+                break;
+            case "Interrupt":
+                // Codex reports Esc; Claude Code doesn't, so the app reads its transcript instead (MarkInterrupted).
+                Move(SessionState.Idle);
                 break;
             case "PostToolUse" or "PostToolUseFailure":
                 Move(SessionState.Working);
@@ -245,6 +264,8 @@ public sealed class SessionStore
     /// </summary>
     public IReadOnlyList<string> TabNames(string id)
     {
+        // Codex titles its tab "thread | folder"; before the thread has a name only the folder, which could be any tab.
+        if (Sessions.TryGetValue(id, out var codex) && codex.Agent == Agent.Codex) return codex.AiTitle is { } thread ? [$"{thread} | {codex.FolderName}"] : [];
         var name = DisplayName(id, int.MaxValue);
         return Sessions.TryGetValue(id, out var session) && session.AiTitle is { } aiTitle && aiTitle != name ? [name, aiTitle] : [name];
     }

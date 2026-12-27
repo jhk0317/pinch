@@ -2,7 +2,7 @@ using Pinch.Core;
 
 namespace Pinch.Hook;
 
-/// <summary>The helper's two modes, with stdin, stdout, environment, clock and paths passed in (so tests can run it in-process).</summary>
+/// <summary>The helper's modes (a Claude Code hook, a Codex hook with <c>codex</c>, the status line), with stdin, stdout, environment, clock and paths passed in (so tests can run it in-process).</summary>
 public static class Helper
 {
     /// <returns>Always 0.</returns>
@@ -16,7 +16,7 @@ public static class Helper
             if (args.Length > 0 && args[0] == StatusLineInstaller.Mode)
                 StatusLineMode.Run(paths, input, args.Length > 1 ? args[1] : null, stdout, environment, now, previousCap);
             else
-                HookMode.Run(paths, input, environment, now);
+                HookMode.Run(paths, input, environment, now, args.Length > 0 && args[0] == "codex" ? Agent.Codex : Agent.Claude);
         }
         catch
         {

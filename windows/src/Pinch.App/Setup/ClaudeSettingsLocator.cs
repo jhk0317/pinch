@@ -33,12 +33,15 @@ public static class ClaudeSettingsLocator
     /// <c>CLAUDE_CONFIG_DIR</c> as the user set it (<c>HKCU\Environment</c>, expanded): a terminal opened after it was
     /// set sees it, but Pinch, started earlier or by the login item, may not have it in its own environment.
     /// </summary>
-    public static string? UserConfigDir()
+    public static string? UserConfigDir() => UserVariable("CLAUDE_CONFIG_DIR");
+
+    /// <summary>A variable of the user environment (as <see cref="UserConfigDir"/>), or null.</summary>
+    public static string? UserVariable(string name)
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey("Environment");
-            return key?.GetValue("CLAUDE_CONFIG_DIR") is string value && value.Trim().Length > 0
+            return key?.GetValue(name) is string value && value.Trim().Length > 0
                 ? Environment.ExpandEnvironmentVariables(value.Trim())
                 : null;
         }

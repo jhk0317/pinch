@@ -9,7 +9,7 @@ using Pinch.Core;
 namespace Pinch.App;
 
 /// <summary>
-/// Owns the session store and the attention policy, feeds them spool events and timer ticks, and tells the
+/// Owns the session store and each tool's attention policy, feeds them spool events and timer ticks, and tells the
 /// widget and the overlay what to show. Port of the Mac's AppModel.swift event flow and its usage parts (status line,
 /// Claude Code's state file, the /usage refresh), the app plumbing of Plan 4 (helper copy, hook upgrade, the shortcut,
 /// sharing quiet, open at login, the helper self-test), going to a session and "looking at" (Navigation/), and what the
@@ -29,12 +29,13 @@ public sealed class AppModel : IDisposable
     /// <summary>How often Claude Code's state file is looked at (its write time; read only when it changed).</summary>
     static readonly TimeSpan ClaudeStateCheckInterval = TimeSpan.FromSeconds(2);
     public const string UsagePageUrl = "https://claude.ai/settings/usage";
+    public const string CodexUsagePageUrl = "https://chatgpt.com/codex/settings/usage";
     public const string SupportUrl = "https://buymeacoffee.com/jhk0317";
 
     readonly Dispatcher dispatcher;
     readonly IReadOnlyDictionary<string, string> environment;
     SessionStore store = new();
-    AttentionCenter attention = new();
+    readonly ToolState[] tools = [new(), new()];
     UsageMonitor usageMonitor = new();
     DispatcherTimer? tickTimer;
     readonly SessionNavigator navigator = new();
@@ -65,6 +66,8 @@ public sealed class AppModel : IDisposable
     bool locked;
     /// <summary><c>CLAUDE_CONFIG_DIR</c> in the user environment, read at start and with each health check.</summary>
     string? userConfigDir;
+    /// <summary><c>CODEX_HOME</c> in the user environment, read with it.</summary>
+    string? userCodexHome;
     GlobalHotKey? hotKey;
     HotKeyChoice? registeredHotKey;
 
@@ -77,13 +80,16 @@ public sealed class AppModel : IDisposable
     public string ClaudeSettingsPath => ClaudeSettingsLocator.Path(environment, Prefs, userConfigDir);
     /// <summary>True when <c>NOTIFIER_CLAUDE_SETTINGS</c> points at a test file (then only that file is changed).</summary>
     public bool UsesTestSettings => ClaudeSettingsLocator.UsesTestOverride(environment);
+    /// <summary>Codex's <c>hooks.json</c> in use (<see cref="CodexHomeLocator"/>).</summary>
+    public string CodexHooksPath => Path.Combine(CodexHomeLocator.Folder(environment, Prefs, userCodexHome), CodexHomeLocator.HooksFile);
+    /// <summary>The hooks file of a tool, as Settings and the first run show it.</summary>
+    public string HooksPath(Agent agent) => agent == Agent.Codex ? CodexHooksPath : ClaudeSettingsPath;
     /// <summary>False when Windows refused the chosen shortcut (another app owns it; shown in Settings).</summary>
     public bool HotKeyAvailable { get; private set; } = true;
     /// <summary>The screen is mirrored (Duplicate) or in presentation mode, read each tick.</summary>
     public bool Sharing { get; private set; }
     /// <summary>Shown in the menu so the quiet isn't a mystery.</summary>
     public bool IsQuietForSharing => Sharing && Prefs.QuietWhileSharing;
-    public HelperSelfTest HelperSelfTest { get; } = new();
     /// <summary>Updates from the Mac's feed (Mac spec §5.10); null for a copy without one (not installed, or the feed or key unusable).</summary>
     public Updates.Updater? Updater { get; private set; }
     /// <summary>"Open at login" (a development copy uses its own value name).</summary>
@@ -91,27 +97,29 @@ public sealed class AppModel : IDisposable
 
     public AppPreferences Prefs => Preferences.Value;
     public SessionStore Store => store;
-    public AttentionCenter Attention => attention;
+    /// <summary>A tool's alerts and the health of its hooks.</summary>
+    public ToolState Of(Agent agent) => tools[(int)agent];
+    /// <summary>The person uses this tool with Pinch.</summary>
+    public bool Uses(Agent agent) => Prefs.Agents.Contains(agent);
+    /// <summary>Sessions waiting for the user, over both tools.</summary>
+    public int BadgeCount => tools.Sum(t => t.Attention.BadgeCount);
+    public AttentionLine? NewestLine => tools.Select(t => t.Attention.NewestLine).OfType<AttentionLine>().MaxBy(l => l.RaisedAt);
+    bool HasPendingWork => tools.Any(t => t.Attention.HasPendingWork);
+    /// <summary>Codex's usage and whether it trusts Pinch's hooks.</summary>
+    public CodexLink Codex { get; }
     /// <summary>The usage the widget and the menu show: none while Pinch's status line isn't installed (like the Mac).</summary>
     public UsageReading? Usage => UsageInstalled ? usage : null;
     /// <summary>Pinch's status line is in Claude Code's settings (checked with the hooks' health).</summary>
     public bool UsageInstalled { get; private set; }
     public UsageMenuState UsageMenu { get; } = new();
     public string Home { get; }
-    public HookHealth Health { get; private set; } = HookHealth.Ok;
-    public DateTimeOffset? LastEventAt { get; private set; }
-    /// <summary>
-    /// The last drained event from a real, interactive Claude Code session (not the helper self-test, not an SDK run):
-    /// the first-run window's "Got a signal" (Mac <c>HealthMonitor.lastInteractiveEventAt</c>).
-    /// </summary>
-    public DateTimeOffset? LastInteractiveEventAt { get; private set; }
     public bool ScreensAsleep { get; private set; }
 
     /// <summary>Something the widget or the menu shows changed.</summary>
     public event Action? StateChanged;
-    /// <summary>Presentation commands for the overlay.</summary>
-    public event Action<IReadOnlyList<PresentationCommand>>? Present;
-    public event Action<RestingMood>? RestingMoodChanged;
+    /// <summary>Presentation commands for a tool's overlay.</summary>
+    public event Action<Agent, IReadOnlyList<PresentationCommand>>? Present;
+    public event Action<Agent, RestingMood>? RestingMoodChanged;
     public event Action<bool>? ScreensAsleepChanged;
     /// <summary>A session's name may read differently now (a new title, or Settings › Session name length): a bubble on screen redraws.</summary>
     public event Action? NamesChanged;
@@ -127,6 +135,13 @@ public sealed class AppModel : IDisposable
         Strings = Strings.Load(appDirectory, CultureInfo.CurrentUICulture);
         Preferences = new PreferencesStore(Path.Combine(Paths.Root, "preferences.json"));
         userConfigDir = ClaudeSettingsLocator.UserConfigDir();
+        userCodexHome = ClaudeSettingsLocator.UserVariable("CODEX_HOME");
+        Codex = new CodexLink(dispatcher, environment);
+        Codex.Changed += () =>
+        {
+            CheckHealth();
+            StateChanged?.Invoke();
+        };
         Home = ClaudeSettingsLocator.Home(environment);
         focus = new FocusReader(assumeActive: environment.GetValueOrDefault("NOTIFIER_ASSUME_ACTIVE") == "1");
         LoginItem = LoginItem.For(environment, Environment.ProcessPath ?? Path.Combine(appDirectory, "Pinch.exe"));
@@ -140,19 +155,27 @@ public sealed class AppModel : IDisposable
         if (Snapshot.Load(Paths.StateFile) is { } snapshot)
         {
             store = snapshot.Store;
-            attention = snapshot.Attention;
-            LastEventAt = snapshot.LastEventAt;
+            Of(Agent.Claude).Attention = snapshot.Attention;
+            Of(Agent.Claude).LastEventAt = snapshot.LastEventAt;
             usageMonitor = snapshot.Usage;
+            Of(Agent.Codex).Attention = snapshot.CodexAttention;
+            Of(Agent.Codex).LastEventAt = snapshot.CodexLastEventAt;
+            Codex.Monitor = snapshot.CodexUsage;
         }
         lastSaved = SnapshotKey();
     }
 
-    public string SkinPath => Path.Combine(AppDirectory, "Skins", "clawd", "skin.json");
+    public string SkinPath(Agent agent) => Path.Combine(AppDirectory, "Skins", CharacterLook.Of(agent).SkinFolder, "skin.json");
     public string SoundsDirectory => Path.Combine(AppDirectory, "Sounds");
     /// <summary>The helper shipped next to Pinch.exe.</summary>
     public string BundledHelper => Path.Combine(AppDirectory, AppPaths.HelperFileName);
     /// <summary>Pinch's hooks in the settings file in use.</summary>
     public HookSetup Hooks => new(Paths, ClaudeSettingsPath, BundledHelper);
+    public HookSetup HooksFor(Agent agent) => agent == Agent.Codex ? new(Paths, CodexHooksPath, BundledHelper, Agent.Codex) : Hooks;
+
+    /// <summary>The tool is on this PC: its folder or its program.</summary>
+    public bool ToolFound(Agent agent) => Directory.Exists(Path.GetDirectoryName(HooksPath(agent)))
+        || (agent == Agent.Codex ? CodexHomeLocator.Program(environment) : ClaudeLocator.Find(environment, File.Exists)) is not null;
 
     /// <summary>
     /// The Mac's <c>start()</c> order: the shortcut, the helper copy, the hook upgrade, (onboarding, Task 5), then a quiet
@@ -160,7 +183,7 @@ public sealed class AppModel : IDisposable
     /// </summary>
     public void Start()
     {
-        Log.Write($"start: root {Paths.Root}, settings {ClaudeSettingsPath}");
+        Log.Write($"start: root {Paths.Root}, settings {ClaudeSettingsPath}, codex {CodexHooksPath}, tools {string.Join("+", Prefs.Agents)}");
         hotKey = new GlobalHotKey();
         hotKey.Pressed += JumpToNewest;
         ApplyHotKey();
@@ -186,6 +209,9 @@ public sealed class AppModel : IDisposable
         {
             Log.Write("could not upgrade the hooks: " + e.Message);
         }
+        // The first character is of a tool the person has.
+        if (!Prefs.OnboardingDone && Tools.Where(ToolFound).ToList() is { Count: > 0 } found && !found.SequenceEqual(Prefs.Agents))
+            Preferences.Update(p => p.Agents = found);
         // The first run (Mac order: before the catch-up drain), at every launch until its Done.
         var onboardingStep = OnboardingDevAid(environment.GetValueOrDefault("NOTIFIER_OPEN"));
         if (!Prefs.OnboardingDone || onboardingStep is not null) ShowOnboarding(onboardingStep ?? 1);
@@ -201,9 +227,8 @@ public sealed class AppModel : IDisposable
         Drain(quiet: !afterUpdate);
         // Background waits that went quiet while the app was off become done like the drained events: with the badge
         // only, unless this is the relaunch after an update.
-        PresentCommands(attention.Handle(store.SettleBackgroundWaits(DateTimeOffset.Now, IsClaudeAlive()), Prefs, DateTimeOffset.Now,
-            !afterUpdate, Sharing, IsLookingAt));
-        if (afterUpdate) PresentCommands(attention.Resume(Prefs, DateTimeOffset.Now, Sharing));
+        PresentCommands(Handle(store.SettleBackgroundWaits(DateTimeOffset.Now, IsClaudeAlive()), DateTimeOffset.Now, quiet: !afterUpdate));
+        if (afterUpdate) PresentCommands(EachAttention(a => a.Resume(Prefs, DateTimeOffset.Now, Sharing)));
         watcher = new SpoolWatcher(Paths.Events, dispatcher, () => Drain(quiet: false));
         tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
         tickTimer.Start();
@@ -261,10 +286,38 @@ public sealed class AppModel : IDisposable
             };
             timer.Start();
         }
-        PresentCommands([]);
+        PresentCommands(new());
     }
 
     // MARK: event flow
+
+    /// <summary>In the order they show in.</summary>
+    static readonly IReadOnlyList<Agent> Tools = Enum.GetValues<Agent>();
+
+    /// <summary>Runs one step on every tool's alerts and collects what each character should do.</summary>
+    ToolCommands EachAttention(Func<AttentionCenter, IReadOnlyList<PresentationCommand>> step)
+    {
+        var commands = new ToolCommands();
+        foreach (var agent in Tools) commands[agent].AddRange(step(Of(agent).Attention));
+        return commands;
+    }
+
+    /// <summary>
+    /// Sends each effect to its session's tool. A retract goes to both: the session may be gone already, and dropping an
+    /// alert that isn't there does nothing.
+    /// </summary>
+    ToolCommands Handle(IReadOnlyList<StoreEffect> effects, DateTimeOffset now, bool quiet = false, Func<string, bool>? isLookingAt = null)
+    {
+        var commands = new ToolCommands();
+        foreach (var agent in Tools)
+        {
+            var own = effects.Where(e => e is not StoreEffect.Raise raise || AgentOf(raise.SessionId) == agent).ToList();
+            commands[agent].AddRange(Of(agent).Attention.Handle(own, Prefs, now, quiet, Sharing, isLookingAt ?? IsLookingAt));
+        }
+        return commands;
+    }
+
+    Agent AgentOf(string sessionId) => store.Sessions.TryGetValue(sessionId, out var session) ? session.Agent : Agent.Claude;
 
     public void Drain(bool quiet)
     {
@@ -276,28 +329,52 @@ public sealed class AppModel : IDisposable
             return;
         }
         if (events.Count == 0) return;
-        LastEventAt = DateTimeOffset.Now;
-        if (events.Any(e => e.SessionId != HelperSelfTest.SessionId && Interactivity.IsInteractive(e.Origin))) LastInteractiveEventAt = LastEventAt;
-        HelperSelfTest.Record(events);
+        foreach (var agent in Tools) Of(agent).Record(events.Where(e => (e.Agent ?? Agent.Claude) == agent).ToList(), DateTimeOffset.Now);
+        // Claude's self-test says it is an SDK run, which the store passes over; Codex's helper has no such word.
+        events = events.Where(e => e.Agent != Agent.Codex || e.SessionId != HelperSelfTest.SessionId).ToList();
+        if (events.Any(e => e.Agent == Agent.Codex) && Codex.Heard()) CheckHealth();
         // Like the Mac: an event that may alert needs to know, now, whether the user is looking at its session.
-        focus.Read(!quiet && (attention.HasPendingWork || events.Any(e => e.Event is "Stop" or "PermissionRequest" or "Notification")), waitForTabs: true);
-        var commands = new List<PresentationCommand>();
-        foreach (var e in events)
+        focus.Read(!quiet && (HasPendingWork || events.Any(e => e.Event is "Stop" or "PermissionRequest" or "Notification")), waitForTabs: true);
+        var commands = new ToolCommands();
+        IReadOnlyList<TerminalProcess>? terminals = null;
+        foreach (var received in events)
         {
-            var effects = store.Apply(e, Prefs.WaitingGrace);
-            commands.AddRange(attention.Handle(effects, Prefs, DateTimeOffset.Now, quiet, Sharing, IsLookingAt));
+            var e = received;
+            if (e.Agent == Agent.Codex && e.Origin.ViaServer == true)
+            {
+                terminals ??= ProcessDetails.CodexTerminals();
+                if (CodexTerminal.IsLeftover(e, store.Sessions.ContainsKey(e.SessionId), terminals))
+                {
+                    Log.Write($"codex session {e.SessionId}: {e.Event} after its terminal closed, passed over");
+                    continue;
+                }
+                e = e with { Origin = FindTerminal(e, terminals) };
+            }
+            commands.Add(Handle(store.Apply(e, Prefs.WaitingGrace), DateTimeOffset.Now, quiet));
         }
         RefreshTitles(events.Where(e => TitleEvents.Contains(e.Event)).Select(e => e.SessionId));
-        commands.AddRange(SettleAcknowledged(DateTimeOffset.Now));
+        commands.Add(SettleAcknowledged(DateTimeOffset.Now));
         Log.Write($"drained {events.Count} events");
         PresentCommands(commands);
+    }
+
+    /// <summary>Codex's shared server ran this hook: the session's own terminal, not the server's (<see cref="CodexTerminal"/>).</summary>
+    Origin FindTerminal(HookEvent e, IReadOnlyList<TerminalProcess> terminals)
+    {
+        var claimed = store.Sessions.Values.Where(s => s.Agent == Agent.Codex && s.Id != e.SessionId && s.Origin is { ViaServer: not true, ClaudePid: not null })
+            .Select(s => s.Origin.ClaudePid!.Value).ToHashSet();
+        var known = store.Sessions.TryGetValue(e.SessionId, out var session) ? session.Origin : null;
+        var origin = CodexTerminal.Resolve(e.Origin, e.Cwd ?? "", terminals, claimed, known);
+        if (origin.ClaudePid != known?.ClaudePid || origin.WtSession != known?.WtSession)
+            Log.Write($"codex session {e.SessionId}: {(origin.ViaServer == true ? "terminal not found" : $"in the terminal of pid {origin.ClaudePid}")} ({terminals.Count} running)");
+        return origin;
     }
 
     void Tick()
     {
         var now = DateTimeOffset.Now;
-        var commands = new List<PresentationCommand>();
-        focus.Read(attention.HasPendingWork);
+        var commands = new ToolCommands();
+        focus.Read(HasPendingWork);
         var sharing = ScreenShareDetector.IsActive();
         if (sharing != Sharing)
         {
@@ -306,29 +383,30 @@ public sealed class AppModel : IDisposable
         }
         // Sharing starting while Clawd is out sends him back (AttentionCenter.Tick, HeldBack); when it ends with
         // alerts waiting, Tick jumps once.
-        if (HelperSelfTest.Expire(now)) StateChanged?.Invoke();
+        if (tools.Count(t => t.SelfTest.Expire(now)) > 0) StateChanged?.Invoke();
         if (now - lastHealthCheck >= HealthCheckInterval) CheckHealth();
         var fullPass = now - lastPrune >= PruneInterval;
         if (fullPass)
         {
             lastPrune = now;
             var effects = store.Prune(now, IsClaudeAlive()).Concat(DropContinued()).ToList();
-            commands.AddRange(attention.Handle(effects, Prefs, now, false, Sharing, IsLookingAt));
+            commands.Add(Handle(effects, now));
             RefreshTitles(store.Sessions.Keys);   // a rename between turns
         }
-        commands.AddRange(attention.Handle(DetectInterrupts(now, fullPass), Prefs, now, false, Sharing, IsLookingAt));
+        commands.Add(Handle(DetectInterrupts(now, fullPass), now));
         // A background wait quiet for 2 minutes is a finished turn (a dev server never wakes Claude up).
-        commands.AddRange(attention.Handle(store.SettleBackgroundWaits(now, IsClaudeAlive()), Prefs, now, false, Sharing, IsLookingAt));
-        commands.AddRange(attention.Tick(Prefs, now, Sharing, IsLookingAt, HasUsedSince));
-        commands.AddRange(SettleAcknowledged(now));
-        commands.AddRange(PollUsage(now));
+        commands.Add(Handle(store.SettleBackgroundWaits(now, IsClaudeAlive()), now));
+        commands.Add(EachAttention(a => a.Tick(Prefs, now, Sharing, IsLookingAt, HasUsedSince)));
+        commands.Add(SettleAcknowledged(now));
+        commands[Agent.Claude].AddRange(PollUsage(now));
+        commands[Agent.Codex].AddRange(PollCodex(now));
         if (Prefs.SnoozeUntil is { } until && now >= until)
             Preferences.Update(p => { p.SnoozeMode = null; p.SnoozeUntil = null; });
         PresentCommands(commands);
         if (Updater is { } updater)
         {
             updater.Tick(now);
-            updater.InstallIfQuiet(UserActivity.IdleSeconds(), attention.HasPendingWork, blocked: uninstalling, now);
+            updater.InstallIfQuiet(UserActivity.IdleSeconds(), HasPendingWork, blocked: uninstalling, now);
         }
     }
 
@@ -343,11 +421,18 @@ public sealed class AppModel : IDisposable
         return pid => wslPids.Contains(pid) || ProcessLiveness.IsAlive(pid);
     }
 
-    /// <summary>Esc and permission denials send no hook event; the transcript shows them.</summary>
+    IReadOnlyList<PresentationCommand> PollCodex(DateTimeOffset now)
+    {
+        if (!Prefs.OnboardingDone || !Uses(Agent.Codex)) return [];
+        var notices = Codex.Tick(now, HooksFor(Agent.Codex), Prefs, UserActivity.IdleSeconds(), locked || ScreensAsleep);
+        return [.. UsageMonitor.Commands(notices, Prefs, now, Sharing)];
+    }
+
+    /// <summary>Esc and permission denials send no hook event in Claude Code; the transcript shows them. Codex reports Esc.</summary>
     List<StoreEffect> DetectInterrupts(DateTimeOffset now, bool fullPass)
     {
         var effects = new List<StoreEffect>();
-        foreach (var session in store.Sessions.Values.ToList())
+        foreach (var session in store.Sessions.Values.Where(s => s.Agent == Agent.Claude).ToList())
         {
             var quietFor = (now - session.LastEventAt).TotalSeconds;
             var due = (session.State == SessionState.Waiting && quietFor >= 1)
@@ -361,13 +446,20 @@ public sealed class AppModel : IDisposable
     /// <summary>
     /// A session's titles (the Claude desktop app's name for it or <c>/rename</c>, and Claude Code's own) are in its
     /// transcript, not in a hook event (Mac 1.0.2, 2026-12-11). A WSL session's transcript has a Linux path, which isn't
-    /// read here (nor for Esc).
+    /// read here (nor for Esc). Codex keeps its names in one file (<see cref="CodexIndex"/>).
     /// </summary>
     void RefreshTitles(IEnumerable<string> ids)
     {
         var renamed = false;
+        string? index = null;
         foreach (var id in ids.Distinct().ToList())
         {
+            if (AgentOf(id) == Agent.Codex)
+            {
+                index ??= Tail(Path.Combine(Path.GetDirectoryName(CodexHooksPath)!, "session_index.jsonl"), TitleTailBytes) ?? "";
+                if (CodexIndex.Title(id, index) is { } name && store.SetAiTitle(name, id)) renamed = true;
+                continue;
+            }
             if (!store.Sessions.TryGetValue(id, out var session) || session.TranscriptPath is not { } path
                 || Tail(path, TitleTailBytes) is not { } tail) continue;
             if (TranscriptProbe.CustomTitle(tail) is { } title && store.SetTitle(title, id)) renamed = true;
@@ -381,7 +473,7 @@ public sealed class AppModel : IDisposable
     List<StoreEffect> DropContinued()
     {
         var effects = new List<StoreEffect>();
-        foreach (var session in store.Sessions.Values.ToList())
+        foreach (var session in store.Sessions.Values.Where(s => s.Agent == Agent.Claude).ToList())
         {
             if (session.TranscriptPath is not { } path || Tail(path, 4096) is not { } tail || TranscriptProbe.ContinuedIn(tail) is null) continue;
             effects.AddRange(store.MarkContinued(session.Id));
@@ -477,7 +569,7 @@ public sealed class AppModel : IDisposable
     /// Runs <c>claude -p /usage</c> (the menu's refresh button, or <see cref="PollUsage"/> when the numbers are old) off
     /// the UI thread. It takes a few seconds; then the state file is read again.
     /// </summary>
-    public void RefreshUsage()
+    void RefreshUsage()
     {
         if (!UsageInstalled || !usageRefresh.Begin(DateTimeOffset.Now)) return;
         UpdateUsageMenu();
@@ -608,7 +700,9 @@ public sealed class AppModel : IDisposable
         if (usageProblem is { } problem) Log.Write("usage refresh problem: " + problem);
         claudeStateTime = null;
         lastClaudeStateCheck = DateTimeOffset.MinValue;
-        PresentCommands(PollUsage(now));
+        var commands = new ToolCommands();
+        commands[Agent.Claude].AddRange(PollUsage(now));
+        PresentCommands(commands);
     }
 
     void UpdateUsageMenu()
@@ -706,7 +800,7 @@ public sealed class AppModel : IDisposable
         UsageInstalled = StatusLine.IsInstalled || (Wsl?.Any(e => e.StatusLineInstalled) ?? false);
         Log.Write($"usage turned {(on ? "on" : "off")} (installed anywhere {UsageInstalled}, {errors.Count} errors)");
         WslChanged?.Invoke();
-        PresentCommands([]);
+        PresentCommands(new());
         if (errors.Count == 0) return null;
         return string.Join("\n", errors.Select(e => wslInvolved ? e.Where + ": " + e.Message : e.Message));
     }
@@ -715,8 +809,19 @@ public sealed class AppModel : IDisposable
     public void OfferUsage() =>
         UsageOffer.Open(Strings, DisplayPath(ClaudeSettingsPath), TurnOnUsage, () => Preferences.Update(p => p.UsageOfferDismissed = true));
 
-    /// <summary>claude.ai's usage page in the default browser.</summary>
-    public void OpenUsagePage() => OpenUrl(UsagePageUrl);
+    /// <summary>The tool's own usage page in the default browser.</summary>
+    public void OpenUsagePage(Agent agent) => OpenUrl(agent == Agent.Codex ? CodexUsagePageUrl : UsagePageUrl);
+
+    /// <summary>The menu's refresh button.</summary>
+    public void RefreshUsage(Agent agent)
+    {
+        if (agent == Agent.Claude) RefreshUsage();
+        else Codex.Refresh(HooksFor(Agent.Codex), Prefs.CodexUsage);
+        StateChanged?.Invoke();
+    }
+
+    public UsageMenuState UsageMenuFor(Agent agent) => agent == Agent.Codex ? Codex.Menu : UsageMenu;
+    public UsageReading? UsageFor(Agent agent) => agent == Agent.Codex ? Codex.Usage : Usage;
 
     /// <summary>A path under the user's folder as <c>~\...</c> (the Mac's <c>abbreviatingWithTildeInPath</c>).</summary>
     string DisplayPath(string path) =>
@@ -729,21 +834,25 @@ public sealed class AppModel : IDisposable
         Log.Write(value ? "session locked" : "session unlocked");
     }
 
-    void PresentCommands(IReadOnlyList<PresentationCommand> commands)
+    void PresentCommands(ToolCommands commands)
     {
-        if (commands.Count > 0) Present?.Invoke(commands);
+        foreach (var agent in Tools)
+        {
+            if (commands[agent].Count > 0) Present?.Invoke(agent, commands[agent]);
+            RestingMoodChanged?.Invoke(agent, ClawdMood.Resting(Of(agent).Attention.Lines, DateTimeOffset.Now));
+        }
         UpdateUsageMenu();
-        RestingMoodChanged?.Invoke(ClawdMood.Resting(attention.Lines, DateTimeOffset.Now));
         StateChanged?.Invoke();
         ScheduleSave();
     }
 
     /// <summary>Sessions the user checked become idle in the store.</summary>
-    List<PresentationCommand> SettleAcknowledged(DateTimeOffset now)
+    ToolCommands SettleAcknowledged(DateTimeOffset now)
     {
-        var commands = new List<PresentationCommand>();
-        foreach (var id in attention.TakeAcknowledged())
-            commands.AddRange(attention.Handle(store.Acknowledge(id, now), Prefs, now, false, Sharing, IsLookingAt));
+        var commands = new ToolCommands();
+        foreach (var tool in tools)
+            foreach (var id in tool.Attention.TakeAcknowledged())
+                commands.Add(Handle(store.Acknowledge(id, now), now));
         return commands;
     }
 
@@ -756,10 +865,12 @@ public sealed class AppModel : IDisposable
         if (!store.Sessions.TryGetValue(id, out var session)) return false;
         var target = NavigationTarget.Resolve(session.Origin, session.Cwd);
         var snapshot = focus.Latest;
-        var state = snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
+        // A Codex tab is known by its exact title only (SessionStore.TabNames).
+        var codex = session.Agent == Agent.Codex;
+        var state = codex ? snapshot.State : snapshot.State with { ForegroundTabs = SessionNavigator.ClaudeTabs(snapshot.State.ForegroundTabs) };
         if (target is NavigationTarget.Console console)
             state = state with { ForegroundConsolePid = ConsoleInFront(snapshot, console.ClaudePid) ? console.ClaudePid : null };
-        var looking = FocusRules.IsLookingAt(target, state, ClaudeSessionsInWindowsTerminal(), store.TabNames(id));
+        var looking = FocusRules.IsLookingAt(target, state, codex ? 0 : ClaudeSessionsInWindowsTerminal(), store.TabNames(id));
         if (looking ? lookedAt.Add(id) : lookedAt.Remove(id))
             Log.Write(looking
                 ? $"looking at {id} ({SessionNavigator.Describe(target)}; front tab \"{state.ForegroundTabs.FirstOrDefault(t => t.Selected)?.Title}\", idle {state.IdleSeconds:0} s)"
@@ -782,6 +893,8 @@ public sealed class AppModel : IDisposable
         {
             NavigationTarget.VsCode code => ProcessWindows.VsCodeWindowFor(code.Folder, session.Origin.ClaudePid)?.Handle == snapshot.ForegroundWindow,
             NavigationTarget.Desktop => ProcessWindows.ClaudeDesktopWindows().Any(w => w.Handle == snapshot.ForegroundWindow),
+            NavigationTarget.App app when session.Origin.Entrypoint == "codex-desktop" =>
+                ProcessWindows.AppWindowFor(app.ClaudePid)?.Handle == snapshot.ForegroundWindow,
             _ => false,
         };
         if (used) Log.Write($"used the window of {id} ({SessionNavigator.Describe(target)}) after its alert");
@@ -789,7 +902,7 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>Sessions whose tab is in Windows Terminal (WSL ones there too): with more than one, a Claude Code tab alone doesn't say which.</summary>
-    int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s =>
+    int ClaudeSessionsInWindowsTerminal() => store.Sessions.Values.Count(s => s.Agent == Agent.Claude &&
         NavigationTarget.Resolve(s.Origin, s.Cwd) is NavigationTarget.WindowsTerminal or NavigationTarget.Wsl { WtSession: not null });
 
     /// <summary>
@@ -823,23 +936,28 @@ public sealed class AppModel : IDisposable
         var now = DateTimeOffset.Now;
         if (sessionId == TestSessionId)
             store.Apply(new HookEvent { Ts = now.ToUnixTimeMilliseconds() / 1000.0, Event = "SessionEnd", SessionId = sessionId, Origin = new Origin() }, 0);
-        var commands = attention.Acknowledge(sessionId, Prefs, now, Sharing).ToList();
-        commands.AddRange(SettleAcknowledged(now));
-        PresentCommands(commands);
+        Dismiss([sessionId]);
     }
 
-    public void AcknowledgeAll()
+    public void AcknowledgeAll() => Dismiss([.. tools.SelectMany(t => t.Attention.Lines).Select(l => l.SessionId)]);
+
+    void Dismiss(IReadOnlyList<string> sessionIds)
     {
         var now = DateTimeOffset.Now;
-        var commands = new List<PresentationCommand>();
-        foreach (var line in attention.Lines.ToList()) commands.AddRange(attention.Acknowledge(line.SessionId, Prefs, now, Sharing));
-        commands.AddRange(SettleAcknowledged(now));
+        var commands = new ToolCommands();
+        foreach (var id in sessionIds)
+        {
+            // The tool holding the alert: its session may be gone already.
+            var holder = Tools.Where(a => Of(a).Attention.Lines.Any(l => l.SessionId == id)).Append(AgentOf(id)).First();
+            commands[holder].AddRange(Of(holder).Attention.Acknowledge(id, Prefs, now, Sharing));
+        }
+        commands.Add(SettleAcknowledged(now));
         PresentCommands(commands);
     }
 
     public void JumpToNewest()
     {
-        if (attention.NewestLine is { } line) Activate(line.SessionId);
+        if (NewestLine is { } line) Activate(line.SessionId);
     }
 
     /// <summary>Registers the chosen shortcut (at start and on every preference change; skipped when unchanged).</summary>
@@ -894,40 +1012,100 @@ public sealed class AppModel : IDisposable
     /// Settings' "Install": the helper, then the hooks (with a backup), then the helper self-test. The line to show
     /// (the backup, or why nothing changed); <paramref name="installed"/> says whether the hooks went in.
     /// </summary>
-    public string? InstallHooks(out bool installed)
+    public string? InstallHooks(Agent agent, out bool installed)
     {
         installed = false;
+        var hooks = HooksFor(agent);
         try
         {
-            var backup = Hooks.Install();
+            var before = hooks.IsInstalled;
+            var backup = hooks.Install();
             installed = true;
-            Log.Write($"hooks installed in {ClaudeSettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
-            CheckHealth();
-            RunHelperSelfTest();
+            Log.Write($"hooks installed in {hooks.SettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            // Installing the same Codex hooks again doesn't undo the person's trust.
+            if (agent == Agent.Claude || !before || !Uses(Agent.Codex)) ToolChanged(agent, installed: true);
+            else CheckHealth();
+            RunHelperSelfTest(agent);
             return backup is null ? null : Strings.F("settings.hooks.backup", backup);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
         {
             Log.Write("could not install the hooks: " + e.Message);
-            return HookSetup.Message(e, Strings);
+            return HookSetup.Message(e, Strings, agent);
         }
     }
 
-    /// <summary>Settings' "Remove": this copy's hooks out of the settings file (with a backup). The line to show, or null.</summary>
-    public string? RemoveHooks()
+    /// <summary>Settings' "Disconnect": this copy's hooks out of the tool's file (with a backup). The line to show, or null.</summary>
+    public string? RemoveHooks(Agent agent)
     {
         try
         {
-            var backup = Hooks.Uninstall();
-            Log.Write($"hooks removed from {ClaudeSettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
-            CheckHealth();
+            var hooks = HooksFor(agent);
+            var backup = hooks.Uninstall();
+            Log.Write($"hooks removed from {hooks.SettingsPath} (backup {(backup is null ? "none" : Path.GetFileName(backup))})");
+            if (agent == Agent.Codex || !HooksInWsl) Disconnected(agent);
+            else CheckHealth();
             return backup is null ? null : Strings.F("settings.hooks.backup", backup);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InstallerException)
         {
             Log.Write("could not remove the hooks: " + e.Message);
-            return HookSetup.Message(e, Strings);
+            return HookSetup.Message(e, Strings, agent);
         }
+    }
+
+    /// <summary>Claude Code's status line goes with its last hooks when Codex stays: nothing of an unused tool is left.</summary>
+    void Disconnected(Agent agent)
+    {
+        if (agent == Agent.Claude && Uses(Agent.Codex) && UsageInstalled) TurnOffUsage();
+        ToolChanged(agent, installed: false);
+    }
+
+    /// <summary>The person connected or removed a tool.</summary>
+    void ToolChanged(Agent agent, bool installed)
+    {
+        Preferences.Update(p => p.SetAgent(agent, installed));
+        Log.Write($"{agent} {(installed ? "connected" : "disconnected")}; tools {string.Join("+", Prefs.Agents)}");
+        if (agent == Agent.Codex)
+        {
+            if (installed) Codex.Connected(DateTimeOffset.Now);
+            else Codex.Forget();
+        }
+        // Its character has no place to stay out from.
+        if (!Uses(agent)) Dismiss([.. Of(agent).Attention.Lines.Select(l => l.SessionId)]);
+        CheckHealth();
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Worth offering: Codex is here, Pinch isn't connected to it, and the person hasn't said "Not Now".</summary>
+    public bool OffersCodex => !Uses(Agent.Codex) && !Prefs.CodexOfferDismissed && ToolFound(Agent.Codex);
+
+    /// <summary>The menu's "Connect Codex…": asks first, since it changes Codex's hooks.json, then says what only the person can do.</summary>
+    public void OfferCodex()
+    {
+        CheckHealth();   // the file the question names must be the one Codex reads
+        if (UninstallDialog.Ask(Strings.T("codex.offer.title"), Strings.F("codex.offer.body", DisplayPath(CodexHooksPath)),
+                [Strings.T("codex.offer.connect"), Strings.T("usage.offer.notNow")], DialogStyle.Informational) != 0)
+        {
+            Preferences.Update(p => p.CodexOfferDismissed = true);
+            return;
+        }
+        var message = InstallHooks(Agent.Codex, out var installed);
+        if (!installed)
+            UninstallDialog.Ask(message ?? "", "", [Strings.T("onboarding.done")], DialogStyle.Warning);
+        else if (UninstallDialog.Ask(Strings.T("codex.trust.title"), CodexTrustSteps.Text(Strings),
+                [Strings.T("codex.trust.copy"), Strings.T("codex.trust.later")], DialogStyle.Informational) == 0)
+            CodexTrustSteps.Copy();
+    }
+
+    /// <summary>"Codex folder…" (a folder) or "Use ~/.codex" (null): the <c>codexHome</c> preference, then a health check.</summary>
+    public void UseCodexFolder(string? folder)
+    {
+        Preferences.Update(p => p.CodexHome = folder);
+        Log.Write("codex hooks file: " + CodexHooksPath);
+        Codex.Forget();   // what the other folder's Codex said
+        CheckHealth();
+        StateChanged?.Invoke();
     }
 
     // MARK: WSL (Windows spec §6.3)
@@ -1039,6 +1217,7 @@ public sealed class AppModel : IDisposable
         finally
         {
             Reread(e);
+            if (installed) ToolChanged(Agent.Claude, installed: true);
         }
     }
 
@@ -1059,6 +1238,7 @@ public sealed class AppModel : IDisposable
         finally
         {
             Reread(e);
+            if (!HooksInWsl && !Hooks.IsInstalled) Disconnected(Agent.Claude);
         }
     }
 
@@ -1078,15 +1258,16 @@ public sealed class AppModel : IDisposable
     /// <summary>Lets go of the instance lock so the data folder can go (set by <see cref="App"/>).</summary>
     public Action? ReleaseInstanceLock { get; set; }
 
-    /// <summary>One settings file "Uninstall" cleans, and how (Windows form, or a distro's WSL form).</summary>
-    sealed record UninstallTarget(string File, Func<string?> Remove);
+    /// <summary>One settings file "Uninstall" cleans, and how (Windows form, a distro's WSL form, or Codex's).</summary>
+    sealed record UninstallTarget(string File, Func<string?> Remove, Agent Agent = Agent.Claude);
 
     /// <summary>
     /// The settings files Pinch's hooks are taken out of: the file in use and the standard one (only the test file in a
     /// development copy), then every WSL distro whose file mentions this copy's helper (redirected ones only in a
     /// development copy). Looks into WSL (each distro gets 20 s to start), and returns the distros that still didn't
     /// answer: any of those stops the uninstall; one that can't run the probe (no sh) is passed over
-    /// (<see cref="WslStatus.UninstallFiles"/>).
+    /// (<see cref="WslStatus.UninstallFiles"/>). Codex's file only when Pinch's hooks are in it: a Claude Code user needn't
+    /// read about it.
     /// </summary>
     (List<UninstallTarget> Targets, IReadOnlyList<string> Unanswered) UninstallTargets()
     {
@@ -1106,6 +1287,10 @@ public sealed class AppModel : IDisposable
                 var lineBackup = new StatusLineSetup(Paths, file, Home, BundledHelper).Uninstall();
                 return hooksBackup ?? lineBackup;
             }))];
+        var codexFiles = CodexHomeLocator.UsesTestOverride(environment) ? [CodexHooksPath]
+            : UninstallPlan.SettingsFiles(CodexHooksPath, Path.Combine(CodexHomeLocator.Standard(environment), CodexHomeLocator.HooksFile), false, []);
+        targets.AddRange(codexFiles.Where(file => HookSetup.Holds(file, hooksMarker))
+            .Select(file => new UninstallTarget(file, () => HookSetup.RemoveHooks(file, hooksMarker), Agent.Codex)));
         return (targets, decision.Unanswered);
     }
 
@@ -1178,7 +1363,8 @@ public sealed class AppModel : IDisposable
             return new QuietUninstallStop(names, Strings.F("uninstall.failed.wsl.windows", names));
         }
         Log.Write("uninstall (installer): " + string.Join(", ", targets.Select(t => t.File)));
-        var report = UninstallPlan.Run(new UninstallActions(this, targets, removeApp: false), e => HookSetup.Message(e, Strings));
+        var actions = new UninstallActions(this, targets, removeApp: false);
+        var report = UninstallPlan.Run(actions, e => HookSetup.Message(e, Strings, actions.Cleaning));
         if (!report.Finished)
         {
             Log.Write($"uninstall (installer) stopped at {report.FailedFile}: {report.FailedMessage}");
@@ -1198,7 +1384,8 @@ public sealed class AppModel : IDisposable
     void Uninstall(List<UninstallTarget> targets)
     {
         Log.Write("uninstall: " + string.Join(", ", targets.Select(t => t.File)));
-        var report = UninstallPlan.Run(new UninstallActions(this, targets, removeApp: true), e => HookSetup.Message(e, Strings));
+        var actions = new UninstallActions(this, targets, removeApp: true);
+        var report = UninstallPlan.Run(actions, e => HookSetup.Message(e, Strings, actions.Cleaning));
         if (!report.Finished)
         {
             Log.Write($"uninstall stopped at {report.FailedFile}: {report.FailedMessage}");
@@ -1261,9 +1448,14 @@ public sealed class AppModel : IDisposable
     {
         public IReadOnlyList<string> SettingsFiles { get; } = [.. targets.Select(t => t.File)];
 
+        /// <summary>The tool of the file being cleaned: a failure names it.</summary>
+        public Agent Cleaning { get; private set; }
+
         public string? RemoveHooks(string file)
         {
-            var backup = targets.First(t => t.File == file).Remove();
+            var target = targets.First(t => t.File == file);
+            Cleaning = target.Agent;
+            var backup = target.Remove();
             Log.Write($"uninstall: cleaned {file} (backup {backup ?? "none"})");
             return backup;
         }
@@ -1312,8 +1504,9 @@ public sealed class AppModel : IDisposable
 
     public void OpenSupportPage() => OpenUrl(SupportUrl);
 
-    /// <summary>Explorer on the character's folder (the Mac reveals Skins/clawd in Finder).</summary>
-    public void OpenSkinFolder() => OpenUrl(Path.GetDirectoryName(SkinPath)!);
+    /// <summary>Explorer on the character's folder, or on the one holding both.</summary>
+    public void OpenSkinFolder() =>
+        OpenUrl(Prefs.Agents is [var only] ? Path.GetDirectoryName(SkinPath(only))! : Path.Combine(AppDirectory, "Skins"));
 
     static void OpenUrl(string target)
     {
@@ -1325,9 +1518,9 @@ public sealed class AppModel : IDisposable
     }
 
     /// <summary>Runs the installed helper once and watches the spool for its event (Settings and onboarding show the result).</summary>
-    public void RunHelperSelfTest()
+    public void RunHelperSelfTest(Agent agent)
     {
-        HelperSelfTest.Run(Paths);
+        Of(agent).SelfTest.Run(Paths, agent);
         StateChanged?.Invoke();
     }
 
@@ -1350,13 +1543,13 @@ public sealed class AppModel : IDisposable
     public void Snooze(SnoozeMode mode, DateTimeOffset until)
     {
         Preferences.Update(p => { p.SnoozeMode = mode; p.SnoozeUntil = until; });
-        PresentCommands(attention.Tick(Prefs, DateTimeOffset.Now, Sharing, IsLookingAt));
+        PresentCommands(EachAttention(a => a.Tick(Prefs, DateTimeOffset.Now, Sharing, IsLookingAt)));
     }
 
     public void EndSnooze()
     {
         Preferences.Update(p => { p.SnoozeMode = null; p.SnoozeUntil = null; });
-        PresentCommands(attention.Tick(Prefs, DateTimeOffset.Now, Sharing, IsLookingAt));
+        PresentCommands(EachAttention(a => a.Tick(Prefs, DateTimeOffset.Now, Sharing, IsLookingAt)));
     }
 
     /// <summary>A fake finished session that shows what an alert looks like (dev aid <c>NOTIFIER_OPEN=test-alert</c>).</summary>
@@ -1366,9 +1559,9 @@ public sealed class AppModel : IDisposable
         var e = new HookEvent
         {
             Ts = now.ToUnixTimeMilliseconds() / 1000.0, Event = "Stop", SessionId = TestSessionId, Cwd = "/" + name,
-            BackgroundTaskCount = 0, SessionCronCount = 0, Origin = new Origin { Entrypoint = "cli" },
+            BackgroundTaskCount = 0, SessionCronCount = 0, Agent = Prefs.Agents[0], Origin = new Origin { Entrypoint = "cli" },
         };
-        PresentCommands(attention.Handle(store.Apply(e, 0), Prefs, now, false, Sharing, _ => false));
+        PresentCommands(Handle(store.Apply(e, 0), now, isLookingAt: _ => false));
     }
 
     public void SetScreensAsleep(bool asleep)
@@ -1383,11 +1576,20 @@ public sealed class AppModel : IDisposable
     {
         lastHealthCheck = DateTimeOffset.Now;
         userConfigDir = ClaudeSettingsLocator.UserConfigDir();
+        userCodexHome = ClaudeSettingsLocator.UserVariable("CODEX_HOME");
         // Hooks in a WSL distro count too (as last looked at, remembered across launches: reading WSL files would start
         // the distro), so a WSL-only install isn't "hooks broken".
-        Health = HealthCheck.Combine(
+        Of(Agent.Claude).Health = HealthCheck.Combine(
             HealthCheck.Evaluate(ClaudeSettings.Read(ClaudeSettingsPath), HookInstaller.WindowsCommand(Paths.HelperExecutable)),
-            hooksInWsl: WslAllowed && Preferences.Windows.WslHookDistros.Count > 0);
+            hooksInWsl: HooksInWsl);
+        // Codex skips hooks the person hasn't trusted, or has turned off.
+        var codex = HealthCheck.Evaluate(ClaudeSettings.Read(CodexHooksPath), HooksFor(Agent.Codex).Command, Agent.Codex);
+        Of(Agent.Codex).Health = (codex, Codex.Trust) switch
+        {
+            (HookHealth.Ok, CodexTrust.Untrusted) => HookHealth.Untrusted,
+            (HookHealth.Ok, CodexTrust.Disabled) => HookHealth.Disabled,
+            _ => codex,
+        };
         // A status line in a WSL distro counts too (as last looked at: reading WSL files would start the distro).
         var installed = StatusLine.IsInstalled || (Wsl?.Any(e => e.StatusLineInstalled) ?? false);
         if (installed != UsageInstalled) Log.Write("usage installed: " + installed);
@@ -1396,11 +1598,19 @@ public sealed class AppModel : IDisposable
         UpdateUsageMenu();          // a menu built right after this check shows what it found
     }
 
+    /// <summary>Pinch's hooks are in a WSL distro's Claude Code settings (as last looked at).</summary>
+    public bool HooksInWsl => WslAllowed && Preferences.Windows.WslHookDistros.Count > 0;
+
     // MARK: what the widget and the menu show
 
-    public bool IsAnySessionWorking => store.Sessions.Values.Any(s => s.HasActivity && s.State == SessionState.Working);
+    /// <summary>The characters in the taskbar, left to right.</summary>
+    public IReadOnlyList<Agent> Shown => MenuBarPlan.Shown(Prefs.MenuBarLayout, Prefs.Agents,
+        MenuBarPlan.Latest(NewestLine is { } line && store.Sessions.TryGetValue(line.SessionId, out var newest) ? newest.Agent : null, store.Sessions.Values));
+    /// <summary>Sessions at work, of one tool or (null) any.</summary>
+    public bool IsAnySessionWorking(Agent? agent = null) =>
+        store.Sessions.Values.Any(s => (agent is null || s.Agent == agent) && s.HasActivity && s.State == SessionState.Working);
     /// <summary>The warning look (Mac): only once onboarding is done, so a first run isn't greeted by a warning.</summary>
-    public bool HooksBroken => Prefs.OnboardingDone && Health != HookHealth.Ok;
+    public bool HooksBroken(Agent agent) => Prefs.OnboardingDone && Uses(agent) && !Of(agent).IsHealthy;
     public bool JumpSnoozed => Prefs.StopsJump(DateTimeOffset.Now, Sharing);
     /// <summary>The bubble's name, as long as Settings › Session name length allows.</summary>
     public string DisplayName(string id) => store.DisplayName(id, Prefs.NameLength.Characters());
@@ -1410,7 +1620,8 @@ public sealed class AppModel : IDisposable
     // MARK: state file
 
     string SnapshotKey() =>
-        store.ToJson() + attention.ToJson() + LastEventAt?.ToUnixTimeSeconds() + usageMonitor.Session + usageMonitor.Weekly;
+        store.ToJson() + string.Concat(tools.Select(t => t.Attention.ToJson() + t.LastEventAt?.ToUnixTimeSeconds()))
+        + usageMonitor.Session + usageMonitor.Weekly + Codex.Monitor.Session + Codex.Monitor.Weekly;
 
     /// <summary>Writes state.json a second after it changes, and only when it would change.</summary>
     void ScheduleSave()
@@ -1432,7 +1643,8 @@ public sealed class AppModel : IDisposable
         if (key == lastSaved) return;
         try
         {
-            new Snapshot(store, attention, LastEventAt, usageMonitor).Save(Paths.StateFile);
+            ToolState claude = Of(Agent.Claude), codex = Of(Agent.Codex);
+            new Snapshot(store, claude.Attention, claude.LastEventAt, usageMonitor, codex.Attention, codex.LastEventAt, Codex.Monitor).Save(Paths.StateFile);
             lastSaved = key;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -19,6 +19,10 @@ public static class HookInstaller
     public static readonly IReadOnlySet<string> MatcherEvents =
         new HashSet<string> { "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Notification" };
 
+    /// <summary>Codex's events (https://developers.openai.com/codex/hooks). It has no <c>Notification</c>; <c>Interrupt</c> is Esc.</summary>
+    public static readonly IReadOnlyList<string> CodexEvents =
+        ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Interrupt", "Stop", "SessionEnd"];
+
     /// <summary>Every command any copy of Pinch installs contains this (Mac and Windows paths alike).</summary>
     public const string Marker = "/bin/notifier-hook";
 
@@ -57,27 +61,55 @@ public static class HookInstaller
         ["type"] = "command", ["command"] = WindowsCommand(helperPath), ["args"] = new JsonArray(), ["async"] = true, ["timeout"] = TimeoutSeconds,
     };
 
+    /// <summary>
+    /// Codex runs its hooks through a shell, PowerShell or cmd depending on the PC: this form works in both, and does
+    /// nothing when the helper is gone. Never change it in a release: Codex trusts a hook by its exact definition, so
+    /// everyone would have to trust it again.
+    /// </summary>
+    public static string CodexCommand(string helperPath)
+    {
+        var quoted = $"\"{WindowsCommand(helperPath)}\"";
+        return $"cmd /c if exist {quoted} {quoted} codex";
+    }
+
+    /// <summary>
+    /// Codex runs <c>SessionEnd</c> in the foreground whatever it says, and warns when it says <c>async</c>. It gives
+    /// <c>SessionEnd</c> and <c>Interrupt</c> 3 seconds at most. No matcher means every tool.
+    /// </summary>
+    static JsonObject CodexGroup(string e, string command)
+    {
+        var entry = new JsonObject { ["type"] = "command", ["command"] = command };
+        if (e != "SessionEnd") entry["async"] = true;
+        entry["timeout"] = e is "SessionEnd" or "Interrupt" ? 3 : TimeoutSeconds;
+        return new JsonObject { ["hooks"] = new JsonArray(entry) };
+    }
+
+    /// <summary>Pinch's hooks in Codex's <c>hooks.json</c>, which has the same shape as Claude Code's settings.</summary>
+    public static string InstallCodex(string? settings, string command) => Install(settings, CodexEvents, e => CodexGroup(e, command));
+
     /// <summary>Removes every copy's entries (any command with <see cref="Marker"/>), then adds <paramref name="entry"/> for each event.</summary>
-    public static string Install(string? settings, JsonObject entry)
+    public static string Install(string? settings, JsonObject entry) => Install(settings, Events, e => Group(e, (JsonObject)entry.DeepClone()));
+
+    static string Install(string? settings, IReadOnlyList<string> events, Func<string, JsonObject> group)
     {
         var root = Stripped(Load(settings), Marker);
         if (!root.ContainsKey("hooks")) root["hooks"] = new JsonObject();
         if (root["hooks"] is not JsonObject hooks) throw new InstallerException("unexpectedShape:hooks");
-        foreach (var e in Events)
+        foreach (var e in events)
         {
             if (!hooks.ContainsKey(e)) hooks[e] = new JsonArray();
             if (hooks[e] is not JsonArray groups) throw new InstallerException("unexpectedShape:hooks." + e);
-            groups.Add((JsonNode)Group(e, (JsonObject)entry.DeepClone()));
+            groups.Add((JsonNode)group(e));
         }
         return OrderedJson.Serialize(root);
     }
 
     public static string Uninstall(string settings, string marker = Marker) => OrderedJson.Serialize(Stripped(Load(settings), marker));
 
-    public static bool IsInstalled(string settings, string command)
+    public static bool IsInstalled(string settings, string command, Agent agent = Agent.Claude)
     {
         if (OrderedJson.TryParse(settings) is not JsonObject root || root["hooks"] is not JsonObject hooks) return false;
-        return Events.All(e => hooks[e] is JsonArray groups && groups.Any(g =>
+        return (agent == Agent.Codex ? CodexEvents : Events).All(e => hooks[e] is JsonArray groups && groups.Any(g =>
             g is JsonObject group && group["hooks"] is JsonArray entries && entries.Any(x => Command(x) == command)));
     }
 
@@ -166,16 +198,18 @@ public enum HookHealth
     /// <summary><c>"disableAllHooks": true</c> turns every hook off, ours included.</summary>
     Disabled,
     Unreadable,
+    /// <summary>Codex only: installed, but the person hasn't trusted the hooks yet, so Codex skips them.</summary>
+    Untrusted,
 }
 
 public static class HealthCheck
 {
-    public static HookHealth Evaluate(string? settings, string command)
+    public static HookHealth Evaluate(string? settings, string command, Agent agent = Agent.Claude)
     {
         if (settings is null) return HookHealth.NotInstalled;
         if (!OrderedJson.TryParse(settings, out var root)) return HookHealth.Unreadable;
         if (root is JsonObject o && o["disableAllHooks"] is JsonValue v && v.GetValueKind() == JsonValueKind.True) return HookHealth.Disabled;
-        return HookInstaller.IsInstalled(settings, command) ? HookHealth.Ok : HookHealth.NotInstalled;
+        return HookInstaller.IsInstalled(settings, command, agent) ? HookHealth.Ok : HookHealth.NotInstalled;
     }
 
     /// <summary>

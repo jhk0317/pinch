@@ -280,7 +280,7 @@
 "settings.environments.wsl.unreachable" = "This distro didn't answer in time.";
 
 /* Windows: uninstall */
-"uninstall.body.windows" = "This takes Pinch's hooks out of:\n%@\n(a backup of each file is kept next to it), turns off Open at login, deletes Pinch's data and preferences, and removes the app.\n\nYour other Claude Code settings stay as they are.";
+"uninstall.body.windows" = "This takes Pinch's hooks out of:\n%@\n(a backup of each file is kept next to it), turns off Open at login, deletes Pinch's data and preferences, and removes the app.\n\nThe other settings in those files stay as they are.";
 "uninstall.failed.wsl.windows" = "Pinch couldn't check %@ for its hooks, so it stopped before removing anything:\nThe distro didn't answer in time.\n\nOpen its terminal once so it starts, then try again.";
 "uninstall.problem.loginItem.windows" = "Turn Pinch off in Settings → Apps → Startup.";
 "uninstall.problem.preferences.windows" = "Delete the file %@.";
@@ -366,3 +366,9 @@
 "onboarding.notConnected" = "Claude Code isn't connected, so I can't hear it yet. You can connect it later in Settings.";
 "onboarding.notConnected.codex" = "Codex isn't connected, so I can't hear it yet. You can connect it later in Settings.";
 "onboarding.notConnected.both" = "Nothing is connected, so I can't hear your sessions yet. You can connect them later in Settings.";
+
+/* Windows: Codex */
+"codex.trust.step2.windows" = "Type /hooks and press Enter.";
+"settings.menuBar.windows" = "Taskbar";
+"settings.menuBar.layout.windows" = "Taskbar characters";
+"settings.usage.menuBar.any.windows" = "In the taskbar";

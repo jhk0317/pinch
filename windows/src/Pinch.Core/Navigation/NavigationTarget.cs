@@ -25,12 +25,15 @@ public abstract record NavigationTarget
         if (!string.IsNullOrEmpty(origin.WslDistro)) return new Wsl(origin.WslDistro, Blank(origin.WtSession));
         // Before Windows Terminal: an app started from one of its tabs passes that tab's WT_SESSION on.
         if (origin.IsClaudeDesktop) return new Desktop(origin.ClaudePid);
+        if (origin.Entrypoint == "codex-desktop") return origin.ClaudePid is { } app ? new App(app) : None.Instance;
         if (origin.IsVsCode) return new VsCode(cwd ?? "");
         if (Blank(origin.WtSession) is { } wt) return new WindowsTerminal(wt);
+        // Codex's shared server ran the hook and the session's own terminal wasn't found: the server's is another session's.
+        if (origin.ViaServer == true) return None.Instance;
         if (origin.ClaudePid is { } pid)
         {
             // No terminal program and a command-line entrypoint: the session runs in a plain console.
-            var plain = string.IsNullOrEmpty(origin.TermProgram) && (string.IsNullOrEmpty(origin.Entrypoint) || origin.Entrypoint == "cli");
+            var plain = string.IsNullOrEmpty(origin.TermProgram) && (string.IsNullOrEmpty(origin.Entrypoint) || origin.Entrypoint is "cli" or "codex-cli");
             return plain ? new Console(pid) : new App(pid);
         }
         return None.Instance;

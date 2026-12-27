@@ -31,6 +31,11 @@ public sealed class Session
     public string? LastPrompt { get; set; }
     public string? WaitingDetail { get; set; }
     public required Origin Origin { get; set; }
+    /// <summary>The tool, when it isn't Claude Code (older saved sessions have none).</summary>
+    public Agent? Tool { get; set; }
+    /// <summary>Codex: the last turn that ended.</summary>
+    public string? EndedTurn { get; set; }
+    [JsonIgnore] public Agent Agent => Tool ?? Agent.Claude;
     public string? TranscriptPath { get; set; }
     /// <summary>The session's title from its transcript (the Desktop app's name for it, or <c>/rename</c>); names it.</summary>
     public string? Title { get; set; }

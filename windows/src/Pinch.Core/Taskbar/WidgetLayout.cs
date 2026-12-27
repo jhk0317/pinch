@@ -26,11 +26,18 @@ public static class TaskbarRecheck
 /// <summary>The widths the app measured for each form (text widths depend on the font, so the app measures them).</summary>
 public readonly record struct WidgetWidths(double Detailed, double Compact, double ClawdOnly);
 
+/// <summary>One character's measured widths: its slot, and its usage in both forms (none without numbers).</summary>
+public readonly record struct WidgetCharacter(double Slot, double? Detailed, double? Compact);
+
 /// <summary>Sizes from the approved mockup (docs/superpowers/specs/mockups/2026-12-04-windows-taskbar.html, <c>.pw</c>), in DIPs.</summary>
 public static class WidgetLayout
 {
     public const double Padding = 9;
     public const double Gap = 9;
+    /// <summary>Between one character's usage and the next character.</summary>
+    public const double PairGap = 14;
+    /// <summary>How far the count badge reaches past Clawd.</summary>
+    public const double BadgeRoom = 11;
     public static readonly SizeD ClawdSize = new(32, 20);
     public const double RowFontSize = 11.5;
     public const double RowLineHeight = 15;
@@ -59,7 +66,15 @@ public static class WidgetLayout
     /// Clawd's slot: the sprite plus room for the red count badge or the pixel "!" on its top right (the Mac
     /// adds 8 and 4.5 pt at 1.5 pt per art pixel; here art pixels are 2 DIPs).
     /// </summary>
-    public static double ClawdSlotWidth(bool badge, bool bang, double spriteWidth) => spriteWidth + (badge ? 11 : bang ? 6 : 0);
+    public static double ClawdSlotWidth(bool badge, bool bang, double spriteWidth, double badgeRoom = BadgeRoom) => spriteWidth + (badge ? badgeRoom : bang ? 6 : 0);
+
+    /// <summary>The whole widget in each form: every character shows its usage in the same one.</summary>
+    public static WidgetWidths Widths(IReadOnlyList<WidgetCharacter> characters)
+    {
+        var alone = 2 * Padding + characters.Sum(c => c.Slot) + PairGap * Math.Max(0, characters.Count - 1);
+        double With(Func<WidgetCharacter, double?> usage) => alone + characters.Sum(c => usage(c) is { } width ? Gap + width : 0);
+        return new WidgetWidths(With(c => c.Detailed), With(c => c.Compact), alone);
+    }
 
     /// <summary>The slot's height: the sprite, 2 DIPs under its feet and 2 above for the badge, within the taskbar.</summary>
     public static double SlotHeight(double spriteHeight) => Math.Min(MaxHeight, spriteHeight + 4);
