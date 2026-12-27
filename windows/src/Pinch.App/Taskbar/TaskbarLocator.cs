@@ -17,6 +17,8 @@ public sealed record TaskbarInfo(IntPtr Handle, RECT Bounds, int NotifyLeft, int
 
 public static class TaskbarLocator
 {
+    static readonly UiaTree Tree = new(AutomationElement.ClassNameProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.ControlTypeProperty);
+
     /// <summary>
     /// A cheap Win32 view of the taskbar (its rectangle and every visible child window's): when it changes, the
     /// expensive UI Automation walk in <see cref="Find"/> is due again (<see cref="TaskbarRecheck"/>).
@@ -59,7 +61,7 @@ public static class TaskbarLocator
         int appsRight = bounds.Left;
         try
         {
-            var (trayLeft, apps) = Walk(AutomationElement.FromHandle(taskbar), bounds);
+            var (trayLeft, apps) = Walk(Tree.Read(taskbar), bounds);
             if (notifyLeft is null && trayLeft is { } left)
             {
                 notifyLeft = left;
@@ -104,33 +106,22 @@ public static class TaskbarLocator
     {
         int? trayLeft = null;
         var appsRight = bounds.Left;
-        var walker = TreeWalker.ControlViewWalker;
         var stack = new Stack<(AutomationElement Element, int Depth)>();
         stack.Push((root, 0));
-        var visited = 0;
-        while (stack.Count > 0 && visited < 600)
+        while (stack.Count > 0)
         {
             var (element, depth) = stack.Pop();
-            visited++;
-            string className;
-            System.Windows.Rect rect;
-            try
-            {
-                className = element.Current.ClassName ?? "";
-                rect = element.Current.BoundingRectangle;
-            }
-            catch (ElementNotAvailableException) { continue; }
+            var className = element.Cached.ClassName ?? "";
+            var rect = element.Cached.BoundingRectangle;
             if (!rect.IsEmpty && rect.Width > 0 && rect.Top >= bounds.Top - 1 && rect.Bottom <= bounds.Bottom + 1)
             {
                 if (className.StartsWith("SystemTray.", StringComparison.Ordinal) && rect.Left > bounds.Left + bounds.Width / 2)
                     trayLeft = Math.Min(trayLeft ?? int.MaxValue, (int)rect.Left);
                 // Windows 11 app buttons; Windows 10 buttons live under MSTaskListWClass.
-                if (className == "Taskbar.TaskListButtonAutomationPeer" || className == "MSTaskListWClass" && depth > 0 && element.Current.ControlType == ControlType.Button)
+                if (className == "Taskbar.TaskListButtonAutomationPeer" || className == "MSTaskListWClass" && depth > 0 && element.Cached.ControlType == ControlType.Button)
                     appsRight = Math.Max(appsRight, (int)rect.Right);
             }
-            if (depth >= 12) continue;
-            for (var child = walker.GetFirstChild(element); child is not null; child = walker.GetNextSibling(child))
-                stack.Push((child, depth + 1));
+            foreach (AutomationElement child in element.CachedChildren) stack.Push((child, depth + 1));
         }
         return (trayLeft, appsRight);
     }

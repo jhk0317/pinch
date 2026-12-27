@@ -105,6 +105,39 @@ Codex CLI 0.180.0, in a `CODEX_HOME` of its own with a mock model.
 
 Not checked live: the VS Code extension and the ChatGPT app.
 
+## Memory on Windows (2026-12-27)
+
+The installed 1.0.7 had run for 356 hours and held 1,120 MB. The .NET heap had 26 MB in use; some 880 MB was native heap,
+and a forced collection gave nothing back.
+
+- Cause: UI Automation. Each element asked for (`AutomationElement.FromHandle`, each `TreeWalker` step) leaves about 4 to 8
+  blocks of native memory for good. Walking the taskbar's 37 elements left 145 blocks, about 17 KB, and Pinch walks it every
+  30 s: 43,000 walks, some 700 MB. Reading a property of an element leaves nothing.
+- Fix: `UiaTree` keeps the window's one element and gets the whole tree in one call with a `CacheRequest`: 0 blocks per
+  read after the first 40 or so, and the same positions as the walk. The read of Windows Terminal's tabs, up to one a
+  second while an alert waits, left 95 blocks and now leaves 0.
+- .NET can misread such an answer (`IndexOutOfRangeException` in `ParseTreeDescription`): 6 of 543 reads with four readers
+  at once, none of 377 with one. Asked again at once, it always worked, so `UiaTree` does that.
+- `Pinch.exe --self-test` now fails when reading the taskbar leaves memory behind (seen failing with the old walk, 144 blocks).
+
+The rest, driven in one process, counting the native blocks in use after each batch:
+
+| What | Repeated | Blocks (about 100 bytes) left per round, last three batches | Private memory after the first batch, and at the end |
+|---|---|---|---|
+| Nothing (the 1 s tick) | 4 min | 0 | 69, 67 MB |
+| Both characters jump out and leave | 110 | 0 | 124, 128 MB |
+| Events drained | 4,760 | 0 | 82, 77 MB |
+| Widget badge and animation changes | 274 | 0 | 85, 75 MB |
+| Menu opened and closed | 70 | 9 to 124 | 95, 100 MB |
+| Settings opened and closed | 166 | 8 to 35 | 194, 183 MB |
+| `codex app-server` asked (a stand-in) | 290 | 1 to 12 | 123, 116 MB |
+| `claude /usage` run (a stand-in) | 951 | 0 to 2 | 97, 83 MB |
+
+Handles, GDI and USER objects stayed level in all of them. CPU, next to a build from before the Codex port: both use about 2%
+of a core for the first half minute, then under 1% at rest, and 0.2 to 2.7% while a character moves in the taskbar.
+
+Not measured: the fixed app over days, and Explorer's side beyond the 2,449 MB it had before and after some 900 walks.
+
 ## Codex on Windows (2026-12-27)
 
 Codex CLI 0.180.0 from npm, Windows 11 (26300), PowerShell 7, in a `CODEX_HOME` of its own with a mock model.

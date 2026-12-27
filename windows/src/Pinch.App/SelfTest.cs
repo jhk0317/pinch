@@ -356,6 +356,23 @@ public static partial class SelfTest
                 // Building it never finishes the first run or touches the login item.
                 return ok && !model.Prefs.OnboardingDone && model.LoginItem.ValueName == LoginItem.DevName;
             });
+            // The widget reads the taskbar every 30 s for as long as Pinch runs. (No taskbar, as on a server: nothing to read.)
+            Check("reading the taskbar again and again leaves no memory behind", () => Task.Run(() =>
+            {
+                // The first reads set things up once (some 400 blocks each); a leak goes on (it was 145 in every read).
+                const int reads = 20, batches = 8;
+                var left = 0.0;
+                for (var batch = 0; batch < batches; batch++)
+                {
+                    var before = Native.HeapBlocks.Count();
+                    for (var i = 0; i < reads; i++)
+                        if (Taskbar.TaskbarLocator.Find() is null) return true;
+                    left = (Native.HeapBlocks.Count() - before) / (double)reads;
+                    if (left < 20) return true;
+                }
+                Console.WriteLine($"  {left:0.0} blocks of memory left per read");
+                return false;
+            }).GetAwaiter().GetResult());
             foreach (var part in Shell.Build(model, dispatcher, start: false))
                 Check($"{part.GetType().Name} builds", () =>
                 {

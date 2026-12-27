@@ -84,7 +84,7 @@ public sealed class FocusReader
         var watch = Stopwatch.StartNew();
         IReadOnlyList<TabInfo> tabs = [];
         string? failure = null;
-        try { tabs = WindowsTerminalTabs.ReadWindow(window, 0).Tabs; }
+        try { tabs = WindowsTerminalTabs.ReadTabs(window); }
         catch (Exception e) { failure = e.GetType().Name + ": " + e.Message; }
         var seconds = watch.Elapsed.TotalSeconds;
         lock (gate)

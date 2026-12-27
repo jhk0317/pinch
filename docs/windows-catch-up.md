@@ -65,6 +65,12 @@ The Swift code is the reference (`testdata/vectors/README.md`).
 - Not checked: a session run in the real desktop app, a click that brings its window forward or starts it, and VS Code
   Insiders or forks.
 
+## Memory that grew while Pinch ran (Windows only)
+
+- Pinch 1.0.7 held 1.1 GB after two weeks: each UI Automation walk of the taskbar, every 30 s, left 17 KB for good.
+  `Native/UiaTree.cs` reads the taskbar and Windows Terminal's tabs without that. Measurements: `docs/verification.md`,
+  "Memory on Windows". New reads that repeat should go through `UiaTree`, not a `TreeWalker`.
+
 ## Codex support (Mac: branch `codex-support`; Windows: branch `windows-codex-support`)
 
 - Alerts, sessions and usage for Codex, with its own character; either tool alone or both, and a setting for how the
