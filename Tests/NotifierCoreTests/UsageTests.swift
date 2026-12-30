@@ -101,34 +101,90 @@ private func week(_ used: Double) -> UsageWindow { UsageWindow(usedPercentage: u
     #expect(UsageThresholds.normalized([100, 80, 80, 0, 150, -3, 50]) == [50, 80, 100])
 }
 
-// MARK: merging a status line's reading into the saved one
+// MARK: folding a session's status line into the saved usage
 
 private func reading(_ session: (Double, Double)?, _ weekly: (Double, Double)?, at: Double) -> UsageReading {
     UsageReading(session: session.map { UsageWindow(usedPercentage: $0.0, resetsAt: t($0.1)) },
                  weekly: weekly.map { UsageWindow(usedPercentage: $0.0, resetsAt: t($0.1)) }, observedAt: t(at))
 }
 
-@Test func aStaleSessionCannotLowerTheSavedUsage() {
-    let saved = reading((60, 1000), (20, 9000), at: 100)
-    let stale = reading((40, 1000), (18, 9000), at: 200)
-    #expect(stale.merged(into: saved, now: t(200)) == nil)   // nothing new: no write, the time stays
-    let fresher = reading((65, 1000), (18, 9000), at: 300)
-    #expect(fresher.merged(into: saved, now: t(300)) == reading((65, 1000), (20, 9000), at: 300))
+/// The saved usage after each report, `nil` where nothing was written.
+private func fold(into saved: UsageReading? = nil, _ reports: [(from: String, UsageReading)]) -> [UsageReading?] {
+    var usage = saved.map { StatusLineUsage(reading: $0) }
+    return reports.map { from, report in
+        guard let next = StatusLineUsage.folding(report, from: from, into: usage, now: report.observedAt) else { return nil }
+        usage = next
+        return next.reading
+    }
 }
 
+@Test func usageThatDropsWithinItsWindowIsShown() {
+    // A bigger plan took the week from 22% to 11% with the same reset, and Pinch kept showing 22%.
+    let saved = reading((0, 1000), (22, 9000), at: 100)
+    #expect(fold(into: saved, [("new", reading((1, 1000), (11, 9000), at: 200))]) == [reading((1, 1000), (11, 9000), at: 200)])
+    // The session that reported 22% itself, after its next response.
+    #expect(fold([("a", reading(nil, (22, 9000), at: 100)), ("a", reading(nil, (11, 9000), at: 200))]).last
+            == reading(nil, (11, 9000), at: 200))
+}
+
+@Test func aSessionRepeatingItsOldNumbersChangesNothing() {
+    let old = { reading((40, 1000), (18, 9000), at: $0) }
+    #expect(fold([("a", old(100)), ("b", reading((60, 1000), (20, 9000), at: 200)), ("a", old(300))])
+            == [old(100), reading((60, 1000), (20, 9000), at: 200), nil])
+    // Also when its old numbers are the higher ones.
+    let high = { reading(nil, (22, 9000), at: $0) }
+    #expect(fold([("a", high(100)), ("b", reading(nil, (11, 9000), at: 200)), ("a", high(300))]).last == .some(nil))
+}
+
+@Test func aSessionFromAnEarlierWindowChangesNothing() {
+    let saved = reading((5, 19_000), (20, 9000), at: 1200)
+    #expect(fold(into: saved, [("old", reading((90, 1000), nil, at: 1300))]) == [nil])
+    #expect(fold([("old", reading((90, 1000), nil, at: 1300))]) == [nil])
+    // Its week still counts.
+    #expect(fold(into: saved, [("old", reading((90, 1000), (25, 9000), at: 1300))]) == [reading((5, 19_000), (25, 9000), at: 1300)])
+}
+
+@Test func onePointLowerIsTheSameNumberRoundedAnotherWay() {
+    // `/usage` said 11 for 10.1%.
+    let saved = reading((60, 1000), (11, 9000), at: 100)
+    #expect(fold(into: saved, [("a", reading((60, 1000), (10.1, 9000), at: 200))]) == [reading((60, 1000), (11, 9000), at: 200)])
+    #expect(fold(into: saved, [("a", reading((60, 1000), (9.9, 9000), at: 200))]) == [reading((60, 1000), (9.9, 9000), at: 200)])
+}
 
 @Test func aNewWindowTakesTheFreshNumber() {
     let saved = reading((90, 1000), (20, 9000), at: 100)
     let next = reading((5, 19_000), (20, 9000), at: 1200)
-    #expect(next.merged(into: saved, now: t(1200)) == reading((5, 19_000), (20, 9000), at: 1200))
+    #expect(fold(into: saved, [("a", next)]) == [next])
 }
 
 @Test func aMissingWindowKeepsTheSavedOneUntilItResets() {
     let saved = reading((60, 1000), (20, 9000), at: 100)
-    let weekOnly = reading(nil, (21, 9000), at: 200)
-    #expect(weekOnly.merged(into: saved, now: t(200)) == reading((60, 1000), (21, 9000), at: 200))
-    #expect(weekOnly.merged(into: saved, now: t(1000)) == reading(nil, (21, 9000), at: 1000))
-    #expect(reading((1, 2000), nil, at: 5).merged(into: nil, now: t(5)) == reading((1, 2000), nil, at: 5))
+    #expect(fold(into: saved, [("a", reading(nil, (21, 9000), at: 200))]) == [reading((60, 1000), (21, 9000), at: 200)])
+    #expect(fold(into: saved, [("a", reading(nil, (21, 9000), at: 1000))]) == [reading(nil, (21, 9000), at: 1000)])
+    #expect(fold([("a", reading((1, 2000), nil, at: 5))]) == [reading((1, 2000), nil, at: 5)])
+}
+
+@Test func aSessionIsForgottenOnceItsWindowsReset() {
+    let first = StatusLineUsage.folding(reading((40, 1000), (18, 9000), at: 100), from: "a", into: nil, now: t(100))
+    let second = StatusLineUsage.folding(reading((1, 19_000), nil, at: 8999), from: "b", into: first, now: t(8999))
+    #expect(second.map { Set($0.reports.keys) } == ["a", "b"])
+    let third = StatusLineUsage.folding(reading((2, 19_000), nil, at: 9000), from: "b", into: second, now: t(9000))
+    #expect(third.map { Set($0.reports.keys) } == ["b"])
+}
+
+@Test func theSavedUsageReadsAsAReadingAndFilesFromBeforeLoad() throws {
+    let plain = reading((60, 1000), (20, 9000), at: 100)
+    let saved = try #require(StatusLineUsage.folding(plain, from: "a", into: nil, now: t(100)))
+    let data = try JSONEncoder().encode(saved)
+    #expect(try JSONDecoder().decode(UsageReading.self, from: data) == plain)   // how the app reads it
+    #expect(try JSONDecoder().decode(StatusLineUsage.self, from: data) == saved)
+    #expect(try JSONDecoder().decode(StatusLineUsage.self, from: JSONEncoder().encode(plain)) == StatusLineUsage(reading: plain))
+}
+
+@Test func theSessionOfAStatusLineInput() {
+    #expect(StatusLineUsage.sessionID(statusLineInput: Data(#"{"session_id":"s1"}"#.utf8)) == "s1")
+    #expect(StatusLineUsage.sessionID(statusLineInput: Data(#"{"session_id":4}"#.utf8)) == "")
+    #expect(StatusLineUsage.sessionID(statusLineInput: Data("no".utf8)) == "")
 }
 
 @Test func impossiblePercentagesAreClamped() throws {
@@ -140,12 +196,11 @@ private func reading(_ session: (Double, Double)?, _ weekly: (Double, Double)?, 
 // MARK: when a reading was last confirmed, and Claude Code's /usage numbers
 
 @Test func theSameNumbersConfirmTheReadingAtMostEveryFifteenSeconds() {
-    let saved = reading((60, 1000), (20, 9000), at: 100)
-    let same = reading((60, 1000), (20, 9000), at: 0)
-    #expect(same.merged(into: saved, now: t(110)) == nil)                        // no write every few hundred ms
-    #expect(same.merged(into: saved, now: t(130)) == reading((60, 1000), (20, 9000), at: 130))
+    let same = { reading((60, 1000), (20, 9000), at: $0) }
+    #expect(fold([("a", same(100)), ("a", same(110)), ("a", same(130))]) == [same(100), nil, same(130)])   // no write every few hundred ms
     // An older session's smaller number confirms nothing.
-    #expect(reading((40, 1000), (20, 9000), at: 0).merged(into: saved, now: t(130)) == nil)
+    let old = { reading((40, 1000), (20, 9000), at: $0) }
+    #expect(fold([("b", old(50)), ("a", same(100)), ("b", old(130))]).last == .some(nil))
 }
 
 @Test func theNewestOfTheStatusLineAndUsageCommandWins() {
@@ -153,9 +208,12 @@ private func reading(_ session: (Double, Double)?, _ weekly: (Double, Double)?, 
     let usage = reading((64, 1000), (21, 9000), at: 150)
     #expect(UsageReading.newest(statusLine, usage) == reading((64, 1000), (21, 9000), at: 150))
     #expect(UsageReading.newest(usage, statusLine) == reading((64, 1000), (21, 9000), at: 150))
-    // Within a window usage only grows, so an older higher number stays; the time is the newest.
-    #expect(UsageReading.newest(reading((70, 1000), (20, 9000), at: 100), reading((64, 1000), (20, 9000), at: 150))
-            == reading((70, 1000), (20, 9000), at: 150))
+    // The newer number also when it is lower: usage can drop within a window (a bigger plan).
+    #expect(UsageReading.newest(reading((0, 1000), (22, 9000), at: 100), reading((0, 1000), (11, 9000), at: 150))
+            == reading((0, 1000), (11, 9000), at: 150))
+    // One point lower is the same number rounded another way.
+    #expect(UsageReading.newest(reading((0, 1000), (11, 9000), at: 100), reading((0, 1000), (10, 9000), at: 150))
+            == reading((0, 1000), (11, 9000), at: 150))
     // A new window takes the newer number; a window that reset before the newer reading is gone.
     #expect(UsageReading.newest(reading((90, 1000), (20, 9000), at: 100), reading((3, 19_000), nil, at: 1200))
             == reading((3, 19_000), (20, 9000), at: 1200))

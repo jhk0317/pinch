@@ -18,6 +18,7 @@ public sealed class CamelEnum<T> : JsonStringEnumConverter<T> where T : struct, 
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     Converters = [typeof(AppleDateConverter)])]
 [JsonSerializable(typeof(UsageReading))]
+[JsonSerializable(typeof(StatusLineUsage))]
 [JsonSerializable(typeof(StatusLineConfig))]
 [JsonSerializable(typeof(AppPreferences))]
 [JsonSerializable(typeof(HookEvent))]

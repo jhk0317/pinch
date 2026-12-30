@@ -41,13 +41,14 @@ func runStatusLine(previousArgument: String?) {
     guard let paths = helperPaths() else { return }
     let now = Date()
     let config = StatusLineConfig.load(from: paths.statusLineConfig) ?? StatusLineConfig()
-    let saved = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(UsageReading.self, from: $0) }
-    var reading = saved
-    if let fresh = UsageReading.parse(statusLineInput: input, now: now), let merged = fresh.merged(into: saved, now: now),
-       let data = try? JSONEncoder().encode(merged) {
+    let saved = (try? Data(contentsOf: paths.usageFile)).flatMap { try? JSONDecoder().decode(StatusLineUsage.self, from: $0) }
+    var reading = saved?.reading
+    if let fresh = UsageReading.parse(statusLineInput: input, now: now),
+       let folded = StatusLineUsage.folding(fresh, from: StatusLineUsage.sessionID(statusLineInput: input), into: saved, now: now),
+       let data = try? JSONEncoder().encode(folded) {
         try? FileManager.default.createDirectory(at: paths.root, withIntermediateDirectories: true)
         try? data.write(to: paths.usageFile, options: .atomic)
-        reading = merged
+        reading = folded.reading
     }
     let previous = previousArgument.flatMap(StatusLineInstaller.previousCommand(argument:)).map { runShell($0, input: input) }
     // Alone, Pinch's line shows unless turned off; under someone else's, only when asked for.

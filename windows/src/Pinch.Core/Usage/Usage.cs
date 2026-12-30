@@ -44,43 +44,25 @@ public sealed record UsageReading(UsageWindow? Session, UsageWindow? Weekly, Dat
         return o.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out value) && double.IsFinite(value);
     }
 
-    /// <summary>
-    /// How often a status line repeating the saved numbers moves <see cref="ObservedAt"/> forward. The status
-    /// line runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
-    /// </summary>
-    public const double ConfirmInterval = 15;
+    /// <summary>The same use rounded another way can differ by this much (<c>/usage</c> says 11 for 10.1%).</summary>
+    const double RoundingTolerance = 1.0;
 
     /// <summary>
-    /// This reading (from one session's status line) folded into the saved one; null when there's nothing to
-    /// write. Within one window usage only grows, so a session repeating an older number can't lower it; a
-    /// window this session doesn't report is kept until it resets. <see cref="ObservedAt"/> is when the
-    /// numbers were last confirmed: the same numbers again move it forward (at most every
-    /// <see cref="ConfirmInterval"/>), a smaller one from an older session doesn't.
+    /// One window: the fresh number, also when it is lower (usage can drop within a window: moving to a bigger plan
+    /// took a week from 22% to 11%), unless that is only rounding; the old one until it resets.
     /// </summary>
-    public UsageReading? MergedInto(UsageReading? saved, DateTimeOffset now)
-    {
-        UsageWindow? session = Merge(Session, saved?.Session, now), weekly = Merge(Weekly, saved?.Weekly, now);
-        if (saved is not null && session == saved.Session && weekly == saved.Weekly)
-        {
-            var agrees = (Session is null || Session.UsedPercentage == saved.Session?.UsedPercentage)
-                && (Weekly is null || Weekly.UsedPercentage == saved.Weekly?.UsedPercentage);
-            if (!agrees || (Session is null && Weekly is null) || (now - saved.ObservedAt).TotalSeconds < ConfirmInterval) return null;
-        }
-        return new UsageReading(session, weekly, now);
-    }
-
-    /// <summary>One window: the fresh number, or the larger in the same period; the old one until it resets.</summary>
-    static UsageWindow? Merge(UsageWindow? fresh, UsageWindow? old, DateTimeOffset now)
+    internal static UsageWindow? Merge(UsageWindow? fresh, UsageWindow? old, DateTimeOffset now)
     {
         old = old is not null && old.ResetsAt > now ? old : null;
         if (fresh is null) return old;
-        if (old is null || Math.Abs((fresh.ResetsAt - old.ResetsAt).TotalSeconds) > UsageMonitor.SamePeriodTolerance) return fresh;
-        return new UsageWindow(Math.Max(fresh.UsedPercentage, old.UsedPercentage), fresh.ResetsAt);
+        if (old is null || Math.Abs((fresh.ResetsAt - old.ResetsAt).TotalSeconds) > UsageMonitor.SamePeriodTolerance
+            || old.UsedPercentage - fresh.UsedPercentage is < 0 or > RoundingTolerance) return fresh;
+        return new UsageWindow(old.UsedPercentage, fresh.ResetsAt);
     }
 
     /// <summary>
     /// The picture from Claude Code's two sources (the status line after each response, <c>/usage</c> on
-    /// demand): the newer one folded over the older, timed by the newer.
+    /// demand): the newer one's numbers, the older one's for a window it lacks, timed by the newer.
     /// </summary>
     public static UsageReading? Newest(UsageReading? a, UsageReading? b)
     {
@@ -147,6 +129,77 @@ public sealed record UsageReading(UsageWindow? Session, UsageWindow? Weekly, Dat
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, PinchJsonContext.Default.UsageReading);
+}
+
+/// <summary>What one session last reported.</summary>
+public sealed record UsageReport(UsageWindow? Session, UsageWindow? Weekly);
+
+/// <summary>
+/// What the helper keeps in <c>usage.json</c>: the reading (its own keys, so the app reads the file as a
+/// <see cref="UsageReading"/>), and what each session last reported. A session's status line repeats the numbers
+/// of its last response for as long as it is open, so a report counts only when it differs from that session's
+/// last one; a repeated one may be hours old, whatever its numbers. Port of <c>StatusLineUsage</c> in Usage.swift.
+/// </summary>
+/// <param name="Reports">By session id, until the windows it reported have reset; null in a file from before it.</param>
+public sealed record StatusLineUsage(UsageWindow? Session, UsageWindow? Weekly, DateTimeOffset ObservedAt,
+    Dictionary<string, UsageReport>? Reports = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public UsageReading Reading => new(Session, Weekly, ObservedAt);
+
+    /// <summary>
+    /// How often a status line repeating the saved numbers moves <see cref="ObservedAt"/> forward. The status
+    /// line runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
+    /// </summary>
+    public const double ConfirmInterval = 15;
+
+    /// <summary>
+    /// <paramref name="saved"/> with one session's report folded in; null when there's nothing to write. A window
+    /// the session doesn't report is kept until it resets. <see cref="ObservedAt"/> is when the numbers were last
+    /// confirmed: repeating the saved numbers moves it forward (at most every <see cref="ConfirmInterval"/>),
+    /// repeating others doesn't.
+    /// </summary>
+    public static StatusLineUsage? Folding(UsageReading report, string sessionId, StatusLineUsage? saved, DateTimeOffset now)
+    {
+        var fresh = report.Current(now);
+        if (fresh.Session is null && fresh.Weekly is null) return null;   // a session from an earlier window
+        var last = new UsageReport(report.Session, report.Weekly);
+        if (saved?.Reports?.GetValueOrDefault(sessionId) == last)
+        {
+            var agrees = (fresh.Session is null || fresh.Session.UsedPercentage == saved.Session?.UsedPercentage)
+                && (fresh.Weekly is null || fresh.Weekly.UsedPercentage == saved.Weekly?.UsedPercentage);
+            return agrees && (now - saved.ObservedAt).TotalSeconds >= ConfirmInterval ? saved with { ObservedAt = now } : null;
+        }
+        var reports = (saved?.Reports ?? []).Where(r => r.Value.Session?.ResetsAt > now || r.Value.Weekly?.ResetsAt > now)
+            .ToDictionary(r => r.Key, r => r.Value);
+        reports[sessionId] = last;
+        return new StatusLineUsage(UsageReading.Merge(fresh.Session, saved?.Session, now),
+            UsageReading.Merge(fresh.Weekly, saved?.Weekly, now), now, reports);
+    }
+
+    /// <summary>The session a status line's input is from ("" when it doesn't say).</summary>
+    public static string SessionId(ReadOnlySpan<byte> statusLineInput)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(statusLineInput.ToArray());
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("session_id", out var id)
+                && id.ValueKind == JsonValueKind.String ? id.GetString()! : "";
+        }
+        catch (JsonException)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>usage.json, in the Mac app's format; null when it isn't a reading.</summary>
+    public static StatusLineUsage? FromJson(ReadOnlySpan<byte> json)
+    {
+        try { return JsonSerializer.Deserialize(json, PinchJsonContext.Default.StatusLineUsage); }
+        catch (JsonException) { return null; }
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, PinchJsonContext.Default.StatusLineUsage);
 }
 
 [System.Text.Json.Serialization.JsonConverter(typeof(CamelEnum<UsageWindowKind>))]

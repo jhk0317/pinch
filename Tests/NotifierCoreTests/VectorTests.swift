@@ -10,9 +10,14 @@ import Testing
         case "parse":
             guard let raw = input["statusLine"] else { throw VectorError.badInput("statusLine") }
             return V.json(UsageReading.parse(statusLineInput: try V.data(raw), now: try V.date(input["now"])))
-        case "merge":
-            guard let fresh = try V.reading(input["fresh"]) else { throw VectorError.badInput("fresh") }
-            return V.json(fresh.merged(into: try V.reading(input["saved"]), now: try V.date(input["now"])))
+        case "fold":
+            var usage = try V.reading(input["saved"]).map { StatusLineUsage(reading: $0) }
+            return try (input["steps"] as? [[String: Any]] ?? []).map { step -> Any in
+                guard let report = try V.reading(step["report"]), let from = step["from"] as? String else { throw VectorError.badInput("fold step") }
+                guard let next = StatusLineUsage.folding(report, from: from, into: usage, now: try V.date(step["now"])) else { return NSNull() }
+                usage = next
+                return V.json(next.reading)
+            }
         case "refresh":
             var policy = UsageRefreshPolicy()
             var results: [Any] = []

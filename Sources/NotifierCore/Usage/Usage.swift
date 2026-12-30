@@ -44,36 +44,21 @@ public struct UsageReading: Codable, Equatable, Sendable {
         return UsageWindow(usedPercentage: min(max(used, 0), 1000), resetsAt: Date(timeIntervalSince1970: resets))
     }
 
-    /// How often a status line repeating the saved numbers moves `observedAt` forward. The status line
-    /// runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
-    public static let confirmInterval: TimeInterval = 15
+    /// The same use rounded another way can differ by this much (`/usage` says 11 for 10.1%).
+    static let roundingTolerance = 1.0
 
-    /// This reading (from one session's status line) folded into the saved one; nil when there's
-    /// nothing to write. Several sessions report: within one window usage only grows, so a session
-    /// repeating an older number can't lower it; a window this session doesn't report is kept until it
-    /// resets. `observedAt` is when the numbers were last confirmed: the same numbers again move it
-    /// forward (at most every `confirmInterval`), a smaller one from an older session doesn't.
-    public func merged(into saved: UsageReading?, now: Date) -> UsageReading? {
-        let session = Self.merge(self.session, saved?.session, now: now), weekly = Self.merge(self.weekly, saved?.weekly, now: now)
-        if let saved, session == saved.session, weekly == saved.weekly {
-            let agrees = [(self.session, saved.session), (self.weekly, saved.weekly)]
-                .allSatisfy { fresh, old in fresh == nil || fresh?.usedPercentage == old?.usedPercentage }
-            guard agrees, self.session != nil || self.weekly != nil,
-                  now.timeIntervalSince(saved.observedAt) >= Self.confirmInterval else { return nil }
-        }
-        return UsageReading(session: session, weekly: weekly, observedAt: now)
-    }
-
-    /// One window: the fresh number, or the larger in the same period; the old one until it resets.
+    /// One window: the fresh number, also when it is lower (usage can drop within a window: moving to a bigger
+    /// plan took a week from 22% to 11%), unless that is only rounding; the old one until it resets.
     static func merge(_ fresh: UsageWindow?, _ old: UsageWindow?, now: Date) -> UsageWindow? {
         let old = old.flatMap { $0.resetsAt > now ? $0 : nil }
         guard let fresh else { return old }
-        guard let old, abs(fresh.resetsAt.timeIntervalSince(old.resetsAt)) <= UsageMonitor.samePeriodTolerance else { return fresh }
-        return UsageWindow(usedPercentage: max(fresh.usedPercentage, old.usedPercentage), resetsAt: fresh.resetsAt)
+        guard let old, abs(fresh.resetsAt.timeIntervalSince(old.resetsAt)) <= UsageMonitor.samePeriodTolerance,
+              (0...roundingTolerance).contains(old.usedPercentage - fresh.usedPercentage) else { return fresh }
+        return UsageWindow(usedPercentage: old.usedPercentage, resetsAt: fresh.resetsAt)
     }
 
     /// The picture from Claude Code's two sources (the status line after each response, `/usage` on
-    /// demand): the newer one folded over the older, timed by the newer.
+    /// demand): the newer one's numbers, the older one's for a window it lacks, timed by the newer.
     public static func newest(_ a: UsageReading?, _ b: UsageReading?) -> UsageReading? {
         guard let a, let b else { return a ?? b }
         let (older, newer) = a.observedAt <= b.observedAt ? (a, b) : (b, a)
@@ -120,6 +105,73 @@ public struct UsageReading: Codable, Equatable, Sendable {
 
     public func window(_ kind: UsageWindowKind) -> UsageWindow? {
         kind == .session ? session : weekly
+    }
+}
+
+/// What the helper keeps in `usage.json`: the reading, and what each session last reported. A session's
+/// status line repeats the numbers of its last response for as long as it is open, so a report counts only
+/// when it differs from that session's last one; a repeated one may be hours old, whatever its numbers.
+public struct StatusLineUsage: Codable, Equatable, Sendable {
+    public struct Report: Codable, Equatable, Sendable {
+        var session: UsageWindow?
+        var weekly: UsageWindow?
+    }
+
+    public private(set) var reading: UsageReading
+    /// By session id, until the windows it reported have reset.
+    public private(set) var reports: [String: Report]
+
+    public init(reading: UsageReading) {
+        self.reading = reading
+        reports = [:]
+    }
+
+    enum CodingKeys: String, CodingKey { case reports }
+
+    /// The reading's own keys with `reports` beside them: the app reads the file as a `UsageReading`,
+    /// and a file from before `reports` loads.
+    public init(from decoder: Decoder) throws {
+        reading = try UsageReading(from: decoder)
+        reports = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent([String: Report].self, forKey: .reports) ?? [:]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try reading.encode(to: encoder)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(reports, forKey: .reports)
+    }
+
+    /// The session a status line's input is from ("" when it doesn't say).
+    public static func sessionID(statusLineInput: Data) -> String {
+        let root = try? JSONSerialization.jsonObject(with: statusLineInput) as? [String: Any]
+        return root?["session_id"] as? String ?? ""
+    }
+
+    /// How often a status line repeating the saved numbers moves `observedAt` forward. The status line
+    /// runs every few hundred ms while Claude answers; the file needn't be rewritten that often.
+    public static let confirmInterval: TimeInterval = 15
+
+    /// `saved` with one session's report folded in; nil when there's nothing to write. A window the
+    /// session doesn't report is kept until it resets. `observedAt` is when the numbers were last
+    /// confirmed: repeating the saved numbers moves it forward (at most every `confirmInterval`),
+    /// repeating others doesn't.
+    public static func folding(_ report: UsageReading, from sessionID: String, into saved: StatusLineUsage?, now: Date) -> StatusLineUsage? {
+        let fresh = report.current(now: now)
+        guard fresh.session != nil || fresh.weekly != nil else { return nil }   // a session from an earlier window
+        let last = Report(session: report.session, weekly: report.weekly)
+        if var saved, saved.reports[sessionID] == last {
+            let agrees = [(fresh.session, saved.reading.session), (fresh.weekly, saved.reading.weekly)]
+                .allSatisfy { fresh, old in fresh == nil || fresh?.usedPercentage == old?.usedPercentage }
+            guard agrees, now.timeIntervalSince(saved.reading.observedAt) >= confirmInterval else { return nil }
+            saved.reading.observedAt = now
+            return saved
+        }
+        var next = StatusLineUsage(reading: UsageReading(session: UsageReading.merge(fresh.session, saved?.reading.session, now: now),
+                                                         weekly: UsageReading.merge(fresh.weekly, saved?.reading.weekly, now: now),
+                                                         observedAt: now))
+        next.reports = (saved?.reports ?? [:]).filter { _, old in [old.session, old.weekly].contains { $0.map { $0.resetsAt > now } ?? false } }
+        next.reports[sessionID] = last
+        return next
     }
 }
 
