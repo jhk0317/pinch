@@ -93,8 +93,8 @@ public sealed class HelperTests : IDisposable
         Assert.True(File.Exists(blocked));
     }
 
-    static byte[] StatusInput(double session, double weekly) => Encoding.UTF8.GetBytes(
-        "{\"session_id\":\"s1\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":" + session.ToString(System.Globalization.CultureInfo.InvariantCulture)
+    static byte[] StatusInput(double session, double weekly, string from = "s1") => Encoding.UTF8.GetBytes(
+        "{\"session_id\":\"" + from + "\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":" + session.ToString(System.Globalization.CultureInfo.InvariantCulture)
         + ",\"resets_at\":1795890000},\"seven_day\":{\"used_percentage\":" + weekly.ToString(System.Globalization.CultureInfo.InvariantCulture)
         + ",\"resets_at\":1796400000}}}");
 
@@ -106,9 +106,17 @@ public sealed class HelperTests : IDisposable
         Assert.Equal("\u001b[2mSession 42%\u001b[0m\u001b[2m · \u001b[0m\u001b[2mWeekly 18%\u001b[0m", output);
         var saved = UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!;
         Assert.Equal(42, saved.Session!.UsedPercentage);
-        // An older, lower number from another session can't lower it.
-        Run(["statusline"], StatusInput(30, 18));
-        Assert.Equal(42, UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!.Session!.UsedPercentage);
+    }
+
+    [Fact]
+    public void StatusLineTakesLowerUsageButNotAnOldSessionsNumbers()
+    {
+        double Weekly() => UsageReading.FromJson(File.ReadAllBytes(Path.Combine(root, "usage.json")))!.Weekly!.UsedPercentage;
+        Run(["statusline"], StatusInput(42, 22, "old"));
+        Assert.Contains("Weekly 11%", Run(["statusline"], StatusInput(1, 11, "new")).Out);   // it dropped within the week
+        Assert.Equal(11, Weekly());
+        Assert.Contains("Weekly 11%", Run(["statusline"], StatusInput(42, 22, "old")).Out);   // still open, no new response
+        Assert.Equal(11, Weekly());
     }
 
     [Fact]

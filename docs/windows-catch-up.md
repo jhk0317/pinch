@@ -97,3 +97,12 @@ The Swift code is the reference (`testdata/vectors/README.md`).
 - Not in this version: Codex inside a WSL distro.
 - **For the Mac:** `CodexTerminal.IsLeftover` has no Swift counterpart yet. From the code, a terminal killed in the middle
   of a turn can bring its session back there too, when the turn ends after the prune pass; not tried on a Mac.
+
+## Usage that drops within its window (both apps, 1.1.2)
+
+- Seen on the Mac: after a move to a bigger plan `/usage` said 11% for the week, and Pinch stayed at 22% in the menu and
+  the terminal. Both apps kept the higher number until the window reset, whatever came later.
+- Core: `StatusLineUsage` (`usage.json` now also holds each session's last report) and `UsageReading.Merge`. A newer number
+  counts also when it is lower; a session that only repeats its last report changes nothing. The `fold` and `newest`
+  vectors in `usage.json` pass.
+- Checked on Windows by CI only (unit and helper tests, the installer's self-test), not on a PC.

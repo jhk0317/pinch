@@ -34,6 +34,19 @@ public class UsageVectorTests
         return results;
     }
 
+    static JsonNode Fold(UsageReading? saved, JsonArray steps)
+    {
+        var usage = saved is null ? null : new StatusLineUsage(saved.Session, saved.Weekly, saved.ObservedAt);
+        var results = new JsonArray();
+        foreach (var step in steps)
+        {
+            var next = StatusLineUsage.Folding(Reading(step!["report"])!, Str(step["from"])!, usage, Time(step["now"]));
+            usage = next ?? usage;
+            results.Add(Json(next?.Reading));
+        }
+        return results;
+    }
+
     static JsonNode Kickoff(JsonArray steps)
     {
         var policy = new SessionKickoffPolicy();
@@ -57,7 +70,7 @@ public class UsageVectorTests
     public void Usage(string name) => VectorFile.Check("usage.json", name, input => Str(input["fn"]) switch
     {
         "parse" => Json(UsageReading.Parse(Bytes(input["statusLine"]!), Time(input["now"]))),
-        "merge" => Json(Reading(input["fresh"])!.MergedInto(Reading(input["saved"]), Time(input["now"]))),
+        "fold" => Fold(Reading(input["saved"]), input["steps"]!.AsArray()),
         "refresh" => Refresh(input["steps"]!.AsArray()),
         "kickoff" => Kickoff(input["steps"]!.AsArray()),
         "kickoffCommand" => new JsonObject

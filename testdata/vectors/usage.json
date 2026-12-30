@@ -281,11 +281,107 @@
       "name" : "normalized: whole percentages from 1 to 100"
     },
     {
-      "expected" : null,
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
+      "expected" : [
+        {
           "observedAt" : 200,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 1
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 0
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 22
+          }
+        },
+        "steps" : [
+          {
+            "from" : "new",
+            "now" : 200,
+            "report" : {
+              "observedAt" : 200,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 1
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 11
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: usage that drops within its window is taken (a bigger plan, the week 22% to 11%)"
+    },
+    {
+      "expected" : [
+        {
+          "observedAt" : 100,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 22
+          }
+        },
+        {
+          "observedAt" : 200,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : null,
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 100,
+            "report" : {
+              "observedAt" : 100,
+              "session" : null,
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 22
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 200,
+            "report" : {
+              "observedAt" : 200,
+              "session" : null,
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 11
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: the session that reported the higher number lowers it with its next response"
+    },
+    {
+      "expected" : [
+        {
+          "observedAt" : 100,
           "session" : {
             "resetsAt" : 1000,
             "usedPercentage" : 40
@@ -295,9 +391,8 @@
             "usedPercentage" : 18
           }
         },
-        "now" : 200,
-        "saved" : {
-          "observedAt" : 100,
+        {
+          "observedAt" : 200,
           "session" : {
             "resetsAt" : 1000,
             "usedPercentage" : 60
@@ -306,65 +401,122 @@
             "resetsAt" : 9000,
             "usedPercentage" : 20
           }
-        }
-      },
-      "name" : "merge: a stale session cannot lower the saved usage"
-    },
-    {
-      "expected" : {
-        "observedAt" : 300,
-        "session" : {
-          "resetsAt" : 1000,
-          "usedPercentage" : 65
         },
-        "weekly" : {
-          "resetsAt" : 9000,
-          "usedPercentage" : 20
-        }
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
-          "observedAt" : 300,
+        null,
+        {
+          "observedAt" : 400,
           "session" : {
             "resetsAt" : 1000,
-            "usedPercentage" : 65
+            "usedPercentage" : 30
           },
           "weekly" : {
             "resetsAt" : 9000,
-            "usedPercentage" : 18
+            "usedPercentage" : 10
           }
         },
-        "now" : 300,
+        null
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : null,
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 100,
+            "report" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 40
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 18
+              }
+            }
+          },
+          {
+            "from" : "b",
+            "now" : 200,
+            "report" : {
+              "observedAt" : 200,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 20
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 300,
+            "report" : {
+              "observedAt" : 300,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 40
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 18
+              }
+            }
+          },
+          {
+            "from" : "b",
+            "now" : 400,
+            "report" : {
+              "observedAt" : 400,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 30
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 10
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 500,
+            "report" : {
+              "observedAt" : 500,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 40
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 18
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: a session repeating its old numbers changes nothing, lower or higher"
+    },
+    {
+      "expected" : [
+        null,
+        {
+          "observedAt" : 1400,
+          "session" : {
+            "resetsAt" : 19000,
+            "usedPercentage" : 5
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 25
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
         "saved" : {
-          "observedAt" : 100,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 60
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
-          }
-        }
-      },
-      "name" : "merge: a higher number wins, the week keeps its high"
-    },
-    {
-      "expected" : {
-        "observedAt" : 1200,
-        "session" : {
-          "resetsAt" : 19000,
-          "usedPercentage" : 5
-        },
-        "weekly" : {
-          "resetsAt" : 9000,
-          "usedPercentage" : 20
-        }
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
           "observedAt" : 1200,
           "session" : {
             "resetsAt" : 19000,
@@ -375,7 +527,127 @@
             "usedPercentage" : 20
           }
         },
-        "now" : 1200,
+        "steps" : [
+          {
+            "from" : "old",
+            "now" : 1300,
+            "report" : {
+              "observedAt" : 1300,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 90
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "from" : "old",
+            "now" : 1400,
+            "report" : {
+              "observedAt" : 1400,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 90
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 25
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: a session from an earlier window changes nothing, but its week counts"
+    },
+    {
+      "expected" : [
+        {
+          "observedAt" : 200,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
+          }
+        },
+        {
+          "observedAt" : 300,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 9.9000000000000004
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
+          }
+        },
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 200,
+            "report" : {
+              "observedAt" : 200,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 10.1
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 300,
+            "report" : {
+              "observedAt" : 300,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 9.9000000000000004
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: one point lower is rounding, more is a drop"
+    },
+    {
+      "expected" : [
+        {
+          "observedAt" : 1200,
+          "session" : {
+            "resetsAt" : 19000,
+            "usedPercentage" : 5
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 20
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
         "saved" : {
           "observedAt" : 100,
           "session" : {
@@ -386,33 +658,51 @@
             "resetsAt" : 9000,
             "usedPercentage" : 20
           }
-        }
+        },
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 1200,
+            "report" : {
+              "observedAt" : 1200,
+              "session" : {
+                "resetsAt" : 19000,
+                "usedPercentage" : 5
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 20
+              }
+            }
+          }
+        ]
       },
-      "name" : "merge: a new window takes the fresh number"
+      "name" : "fold: a new window takes the fresh number"
     },
     {
-      "expected" : {
-        "observedAt" : 200,
-        "session" : {
-          "resetsAt" : 1000,
-          "usedPercentage" : 60
-        },
-        "weekly" : {
-          "resetsAt" : 9000,
-          "usedPercentage" : 21
-        }
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
+      "expected" : [
+        {
           "observedAt" : 200,
-          "session" : null,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 60
+          },
           "weekly" : {
             "resetsAt" : 9000,
             "usedPercentage" : 21
           }
         },
-        "now" : 200,
+        {
+          "observedAt" : 1000,
+          "session" : null,
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 22
+          }
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
         "saved" : {
           "observedAt" : 100,
           "session" : {
@@ -423,85 +713,70 @@
             "resetsAt" : 9000,
             "usedPercentage" : 20
           }
-        }
-      },
-      "name" : "merge: a missing window keeps the saved one"
-    },
-    {
-      "expected" : {
-        "observedAt" : 1000,
-        "session" : null,
-        "weekly" : {
-          "resetsAt" : 9000,
-          "usedPercentage" : 21
-        }
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
-          "observedAt" : 200,
-          "session" : null,
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 21
-          }
         },
-        "now" : 1000,
-        "saved" : {
-          "observedAt" : 100,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 60
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 200,
+            "report" : {
+              "observedAt" : 200,
+              "session" : null,
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 21
+              }
+            }
           },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
+          {
+            "from" : "a",
+            "now" : 1000,
+            "report" : {
+              "observedAt" : 1000,
+              "session" : null,
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 22
+              }
+            }
           }
-        }
+        ]
       },
-      "name" : "merge: a missing window goes once it resets"
+      "name" : "fold: a missing window keeps the saved one until it resets"
     },
     {
-      "expected" : {
-        "observedAt" : 5,
-        "session" : {
-          "resetsAt" : 2000,
-          "usedPercentage" : 1
-        },
-        "weekly" : null
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
+      "expected" : [
+        {
           "observedAt" : 5,
           "session" : {
             "resetsAt" : 2000,
             "usedPercentage" : 1
           },
           "weekly" : null
-        },
-        "now" : 5,
-        "saved" : null
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : null,
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 5,
+            "report" : {
+              "observedAt" : 5,
+              "session" : {
+                "resetsAt" : 2000,
+                "usedPercentage" : 1
+              },
+              "weekly" : null
+            }
+          }
+        ]
       },
-      "name" : "merge: nothing saved yet"
+      "name" : "fold: nothing saved yet"
     },
     {
-      "expected" : null,
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
-          "observedAt" : 0,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 60
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
-          }
-        },
-        "now" : 110,
-        "saved" : {
+      "expected" : [
+        {
           "observedAt" : 100,
           "session" : {
             "resetsAt" : 1000,
@@ -511,26 +786,10 @@
             "resetsAt" : 9000,
             "usedPercentage" : 20
           }
-        }
-      },
-      "name" : "merge: the same numbers within 15 s write nothing"
-    },
-    {
-      "expected" : {
-        "observedAt" : 130,
-        "session" : {
-          "resetsAt" : 1000,
-          "usedPercentage" : 60
         },
-        "weekly" : {
-          "resetsAt" : 9000,
-          "usedPercentage" : 20
-        }
-      },
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
-          "observedAt" : 0,
+        null,
+        {
+          "observedAt" : 130,
           "session" : {
             "resetsAt" : 1000,
             "usedPercentage" : 60
@@ -539,51 +798,133 @@
             "resetsAt" : 9000,
             "usedPercentage" : 20
           }
-        },
-        "now" : 130,
-        "saved" : {
+        }
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : null,
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 100,
+            "report" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 20
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 110,
+            "report" : {
+              "observedAt" : 110,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 20
+              }
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 130,
+            "report" : {
+              "observedAt" : 130,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 60
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 20
+              }
+            }
+          }
+        ]
+      },
+      "name" : "fold: the same numbers confirm the reading at most every 15 s"
+    },
+    {
+      "expected" : [
+        {
           "observedAt" : 100,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 60
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
-          }
-        }
-      },
-      "name" : "merge: the same numbers after 15 s confirm the reading (observedAt moves)"
-    },
-    {
-      "expected" : null,
-      "input" : {
-        "fn" : "merge",
-        "fresh" : {
-          "observedAt" : 0,
           "session" : {
             "resetsAt" : 1000,
             "usedPercentage" : 40
           },
           "weekly" : {
             "resetsAt" : 9000,
-            "usedPercentage" : 20
+            "usedPercentage" : 18
           }
         },
-        "now" : 130,
-        "saved" : {
-          "observedAt" : 100,
+        {
+          "observedAt" : 9000,
           "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 60
+            "resetsAt" : 19000,
+            "usedPercentage" : 1
           },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
+          "weekly" : null
+        },
+        null
+      ],
+      "input" : {
+        "fn" : "fold",
+        "saved" : null,
+        "steps" : [
+          {
+            "from" : "a",
+            "now" : 100,
+            "report" : {
+              "observedAt" : 100,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 40
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 18
+              }
+            }
+          },
+          {
+            "from" : "b",
+            "now" : 9000,
+            "report" : {
+              "observedAt" : 9000,
+              "session" : {
+                "resetsAt" : 19000,
+                "usedPercentage" : 1
+              },
+              "weekly" : null
+            }
+          },
+          {
+            "from" : "a",
+            "now" : 9001,
+            "report" : {
+              "observedAt" : 9001,
+              "session" : {
+                "resetsAt" : 1000,
+                "usedPercentage" : 40
+              },
+              "weekly" : {
+                "resetsAt" : 9000,
+                "usedPercentage" : 18
+              }
+            }
           }
-        }
+        ]
       },
-      "name" : "merge: an older session's smaller number confirms nothing"
+      "name" : "fold: a session is forgotten once its windows reset, and its old numbers still change nothing"
     },
     {
       "expected" : {
@@ -629,39 +970,78 @@
         "observedAt" : 150,
         "session" : {
           "resetsAt" : 1000,
-          "usedPercentage" : 70
+          "usedPercentage" : 0
         },
         "weekly" : {
           "resetsAt" : 9000,
-          "usedPercentage" : 20
+          "usedPercentage" : 11
         }
       },
       "input" : {
         "a" : {
-          "observedAt" : 150,
-          "session" : {
-            "resetsAt" : 1000,
-            "usedPercentage" : 64
-          },
-          "weekly" : {
-            "resetsAt" : 9000,
-            "usedPercentage" : 20
-          }
-        },
-        "b" : {
           "observedAt" : 100,
           "session" : {
             "resetsAt" : 1000,
-            "usedPercentage" : 70
+            "usedPercentage" : 0
           },
           "weekly" : {
             "resetsAt" : 9000,
-            "usedPercentage" : 20
+            "usedPercentage" : 22
+          }
+        },
+        "b" : {
+          "observedAt" : 150,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 0
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
           }
         },
         "fn" : "newest"
       },
-      "name" : "newest: within a window an older higher number stays"
+      "name" : "newest: the newer number also when it is lower"
+    },
+    {
+      "expected" : {
+        "observedAt" : 150,
+        "session" : {
+          "resetsAt" : 1000,
+          "usedPercentage" : 0
+        },
+        "weekly" : {
+          "resetsAt" : 9000,
+          "usedPercentage" : 11
+        }
+      },
+      "input" : {
+        "a" : {
+          "observedAt" : 100,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 0
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 11
+          }
+        },
+        "b" : {
+          "observedAt" : 150,
+          "session" : {
+            "resetsAt" : 1000,
+            "usedPercentage" : 0
+          },
+          "weekly" : {
+            "resetsAt" : 9000,
+            "usedPercentage" : 10
+          }
+        },
+        "fn" : "newest"
+      },
+      "name" : "newest: one point lower is rounding"
     },
     {
       "expected" : {

@@ -18,18 +18,18 @@ static class StatusLineMode
         UsageReading? reading;
         if (ReadSaved(paths.UsageFile, out var saved))
         {
-            reading = saved;
-            if (fresh?.MergedInto(saved, now) is { } merged)
+            reading = saved?.Reading;
+            if (fresh is not null && StatusLineUsage.Folding(fresh, StatusLineUsage.SessionId(input), saved, now) is { } folded)
             {
-                reading = merged;
-                try { AtomicFile.Write(paths.UsageFile, Encoding.UTF8.GetBytes(merged.ToJson())); }
+                reading = folded.Reading;
+                try { AtomicFile.Write(paths.UsageFile, Encoding.UTF8.GetBytes(folded.ToJson())); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // still print the line
             }
         }
         else
         {
             // Another session's helper holds the file: show what Claude Code just sent, and leave the file
-            // alone (writing an unmerged reading could lower a higher saved number).
+            // alone (writing would lose what the other sessions reported).
             reading = fresh;
         }
         var previous = previousArgument is not null && StatusLineInstaller.PreviousCommand(previousArgument) is { } command
@@ -42,10 +42,10 @@ static class StatusLineMode
     }
 
     /// <summary>
-    /// The saved reading (null when there is none yet); false when the file exists but can't be read even
+    /// The saved usage (null when there is none yet); false when the file exists but can't be read even
     /// after a few short tries (Windows refuses to open a file another process is replacing).
     /// </summary>
-    static bool ReadSaved(string path, out UsageReading? saved)
+    static bool ReadSaved(string path, out StatusLineUsage? saved)
     {
         saved = null;
         for (var attempt = 0; ; attempt++)
@@ -53,7 +53,7 @@ static class StatusLineMode
             try
             {
                 if (!File.Exists(path)) return true;
-                saved = UsageReading.FromJson(File.ReadAllBytes(path));
+                saved = StatusLineUsage.FromJson(File.ReadAllBytes(path));
                 return true;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
